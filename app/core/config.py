@@ -7,6 +7,6 @@ class Settings:
     PROJECT_NAME: str = "Fridge-Vision API"
     VERSION: str = "1.0.0"
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./fridge.db")
-    GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
 
 settings = Settings()

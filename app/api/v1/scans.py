@@ -39,7 +39,7 @@ async def upload_and_process_scan(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"GitHub Models Vision processing failed: {str(e)}"
+            detail=f"Vision processing failed: {str(e)}"
         )
 
     # TODO 7:
