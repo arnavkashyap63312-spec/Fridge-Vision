@@ -11,6 +11,8 @@ uvicorn app.main:app --reload         # API on :8000
 cd frontend && npm run dev            # UI on http://localhost:5173
 ```
 
+Set `LOG_LEVEL=DEBUG` in `.env` to see raw Gemini output in the backend logs (default `INFO`).
+
 ## Backend (FastAPI)
 
 ```bash

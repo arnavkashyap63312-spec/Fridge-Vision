@@ -6,8 +6,10 @@ from datetime import datetime
 from app.core.database import get_db
 from app.schemas.fridge import FridgeItemResponse, FridgeItemPayload
 from app.models.fridge import FridgeItemModel
+from app.core.logger import get_logger
 
 router = APIRouter()
+logger = get_logger(__name__)
 
 # ---------------------------------------------------------------------
 # ENDPOINT 1: GET /fridge-items (COMPLETED)
@@ -37,6 +39,10 @@ def add_item(payload: FridgeItemPayload, db: Session = Depends(get_db)):
     db.add(new_item)
     db.commit()
     db.refresh(new_item)
+
+    # LOG TODO 1: Log at INFO that an item was added. Include the item's name, quantity and unit.
+    # Hint: logger.info("Added item %s (%s %s)", new_item.item_name, new_item.quantity, new_item.unit)
+
     return new_item
 
 # POST /scans
@@ -52,6 +58,8 @@ def update_item(item_id: str, payload: FridgeItemPayload, db: Session = Depends(
     ).first()
 
     if not db_item:
+        # LOG TODO 2: Log at WARNING that an update was attempted on a missing item. Include item_id.
+        # Hint: logger.warning("Update failed: item %s not found", item_id)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Item not found in the fridge"
@@ -70,6 +78,12 @@ def update_item(item_id: str, payload: FridgeItemPayload, db: Session = Depends(
 
     db.commit()
     db.refresh(db_item)
+
+    # LOG TODO 3: Log at INFO that the item was updated. Include item_id and the new quantity.
+    # If quantity hit 0 (db_item.is_consumed is now True), say it was auto-consumed instead.
+    # Hint: if db_item.is_consumed: logger.info("Item %s auto-consumed (quantity 0)", item_id)
+    #       else: logger.info("Updated item %s (quantity=%s)", item_id, db_item.quantity)
+
     return db_item
 
 # ---------------------------------------------------------------------
@@ -93,4 +107,8 @@ def consume_item(item_id: str, db: Session = Depends(get_db)):
     db_item.updated_at = datetime.now().isoformat()
 
     db.commit()
+
+    # LOG TODO 4: Log at INFO that the item was consumed. Include item_id and item_name.
+    # Hint: logger.info("Consumed item %s (%s)", item_id, db_item.item_name)
+
     return {"message": f"Successfully consumed {db_item.item_name}!"}

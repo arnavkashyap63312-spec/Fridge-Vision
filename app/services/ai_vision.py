@@ -6,6 +6,9 @@ import re
 from tenacity import retry, wait_exponential, stop_after_attempt
 from app.core.config import settings
 from app.schemas.fridge import ScanType, VisionScanResult
+from app.core.logger import get_logger
+
+logger = get_logger(__name__)
 
 FRIDGE_PROMPT = f"""
 You are an expert computer vision assistant for a smart kitchen app.
@@ -45,56 +48,53 @@ class AIVisionService:
         gemini_api_key = settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY")
         if not gemini_api_key:
             raise RuntimeError("GEMINI_API_KEY environment variable is missing in .env")
-       #TODO 1:
-        self.client = genai.Client(
-            api_key=gemini_api_key
-        )
+        self.client = genai.Client(api_key=gemini_api_key)
         # Creates a connection to the grok server ai using our private key.
 
-    @retry(wait=wait_exponential(multiplier=1, min=2, max=10), stop=stop_after_attempt(4))
+    # LOG TODO 9: Log a WARNING each time Gemini is retried, so flaky API calls are visible.
+    # tenacity has a built-in helper for this. Add these imports at the top of the file:
+    #     import logging
+    #     from tenacity import before_sleep_log
+    # then add this argument to the @retry(...) decorator below:
+    #     before_sleep=before_sleep_log(logger, logging.WARNING)
+    @retry(
+        wait=wait_exponential(multiplier=1, min=2, max=10), stop=stop_after_attempt(4)
+    )
     def _call_gemini_with_retry(self, image_part, system_instruction):
         return self.client.models.generate_content(
-            model="gemini-3.7-flash", # Or whichever model variant is active
-            contents=[
-                "Extract all grocery items from this scan.",
-                image_part
-            ],
+            model="gemini-3.7-flash",  # Or whichever model variant is active
+            contents=["Extract all grocery items from this scan.", image_part],
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
                 response_mime_type="application/json",
                 response_schema=VisionScanResult,
-            )
+            ),
         )
 
-    def process_scan(self, image_bytes: bytes, mime_type: str, scan_type: ScanType) -> VisionScanResult:
+    def process_scan(
+        self, image_bytes: bytes, mime_type: str, scan_type: ScanType
+    ) -> VisionScanResult:
         schema_dict = VisionScanResult.model_json_schema()
         schema_str = json.dumps(schema_dict, indent=2)
 
         base_instruction = VisionStrategyFactory.get_instruction(scan_type)
         system_instruction = f"{base_instruction}\n\nOutput your response strictly as valid JSON matching this exact schema:\n{schema_str}"
 
-        # print("successfully retrieved instruction")
-
-        # TODO 2:
         image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
-        #Translate the image content into a base64 byte format with a label so that the ai we send it to can read it.
+        # Translate the image content into a base64 byte format with a label so that the ai we send it to can read it.
 
-        # TODO 3: 
         response = self._call_gemini_with_retry(image_part, system_instruction)
-        #Chooses the qwen model to use and and gives the ai the prompt and makes sure the ai responds in the pre-chosen format.
-        
-        print("AI response received")
+        # Chooses the qwen model to use and and gives the ai the prompt and makes sure the ai responds in the pre-chosen format.
+
+        # Worked example of the logger replacing print(): INFO for the event, DEBUG for the noisy payload.
+        logger.info("AI response received for %s scan", scan_type.value)
 
         raw_text = response.text
-
-        print("\n" + "="*50, flush=True)
-        print("RAW LLM OUTPUT FOR DEBUGGING:", flush=True)
-        print("="*50, flush=True)
-        print(raw_text, flush=True)
-        print("="*50 + "\n", flush=True)
+        logger.debug(
+            "Raw LLM output:\n%s", raw_text
+        )  # visible only with LOG_LEVEL=DEBUG
 
         parsed_result = VisionScanResult.model_validate_json(raw_text)
 
-        # TODO 4:
+        # Returns the condensed info and the result of what the AI told us after prompting it.
         return parsed_result
-        #Returns the condensed info and the result of what the AI told us after prompting it.
