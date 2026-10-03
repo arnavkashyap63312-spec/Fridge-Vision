@@ -7,6 +7,9 @@ from tenacity import retry, wait_exponential, stop_after_attempt
 from app.core.config import settings
 from app.schemas.fridge import ScanType, VisionScanResult
 from app.core.logger import get_logger
+import logging
+from tenacity import before_sleep_log
+@retry(before_sleep=before_sleep_log(logger, logging.WARNING))
 
 logger = get_logger(__name__)
 
@@ -92,7 +95,7 @@ class AIVisionService:
         raw_text = response.text
         logger.debug(
             "Raw LLM output:\n%s", raw_text
-        )  # visible only with LOG_LEVEL=DEBUG
+        )
 
         parsed_result = VisionScanResult.model_validate_json(raw_text)
 

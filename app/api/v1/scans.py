@@ -26,6 +26,7 @@ async def upload_and_process_scan(
     db: Session = Depends(get_db),
 ):
     if file.content_type not in ["image/jpeg", "image/png", "image/webp"]:
+        logger.warning("rejected scan upload %s: unsupported type %s", file.filename, file.content_type)
         # LOG TODO 5: Log at WARNING that a file was rejected. Include file.filename and file.content_type.
         # Hint: logger.warning("Rejected scan upload %s: unsupported type %s", file.filename, file.content_type)
         raise HTTPException(
@@ -38,7 +39,7 @@ async def upload_and_process_scan(
 
     # LOG TODO 6: Log at INFO that a scan was received. Include scan_type.value, file.filename and the size in bytes.
     # Hint: logger.info("Scan received: type=%s file=%s size=%d bytes", scan_type.value, file.filename, len(image_bytes))
-
+    logger.info("Scan received: type=%s file=%s size=%d bytes", scan_type.value, file.filename, len(image_bytes))
     try:
         scan_result: VisionScanResult = ai_service.process_scan(
             image_bytes=image_bytes, mime_type=file.content_type, scan_type=scan_type
@@ -48,6 +49,7 @@ async def upload_and_process_scan(
     except Exception as e:
         # LOG TODO 7: Log at ERROR that vision processing failed. Pass exc_info=True so the traceback is included.
         # Hint: logger.error("Vision processing failed for %s", file.filename, exc_info=True)
+        logger.error("Vision processings failed for %s", file.filename, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Vision processing failed: {str(e)}",
@@ -69,6 +71,6 @@ async def upload_and_process_scan(
 
     # LOG TODO 8: Log at INFO how many items were saved, plus the AI's one-line summary.
     # Hint: logger.info("Scan saved %d items: %s", len(saved_db_items), scan_result.scan_summary)
-
+    logger.info("Scan saved %d items: %s", len(saved_db_items), scan_result.scan_summary)
     # Loops through all the items in the scan result and makes sure it is all in the right format and then adds to database and then commits to finalize change.
     return saved_db_items
