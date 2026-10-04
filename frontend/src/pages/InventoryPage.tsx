@@ -1,20 +1,77 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useMemo } from 'react'
 import ItemCard from '../components/ItemCard'
-import ItemForm from '../components/ItemForm'
 import ExpirationTracker from '../components/ExpirationTracker'
+import CategoryFilter from '../components/CategoryFilter'
+import { getCategoryIcon } from '../utils/categories'
 import { useInventory } from '../hooks/useInventory'
+import { CATEGORIES } from '../api/types'
 import {
   type ExpirationCategory,
   getItemCategory,
   sortByExpiration,
 } from '../utils/expiration'
 
-export default function InventoryPage() {
-  const { items, loading, error, add, update, consume } = useInventory()
+interface Props {
+  onNavigateToAdd?: () => void
+}
+
+export default function InventoryPage({ onNavigateToAdd }: Props) {
+  const { items, loading, error, update, consume } = useInventory()
   const [selectedCategory, setSelectedCategory] = useState<ExpirationCategory | null>(null)
+  const [groupByCategory, setGroupByCategory] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
 
-  const handleSelectCategory = (cat: ExpirationCategory | null) => {
+  // Dynamically include categories from items (both user-chosen and AI-extracted)
+  const allCategories = useMemo(() => {
+    const set = new Set<string>(CATEGORIES)
+    for (const item of items) {
+      if (item.category && item.category.trim()) {
+        set.add(item.category.trim())
+      }
+    }
+    return Array.from(set)
+  }, [items])
+
+  // Track explicitly disabled categories (default: none disabled)
+  const [disabledCategories, setDisabledCategories] = useState<Set<string>>(() => new Set())
+
+  const activeCategories = useMemo(
+    () => new Set(allCategories.filter((c) => !disabledCategories.has(c))),
+    [allCategories, disabledCategories]
+  )
+
+  const handleToggleCategory = (category: string) => {
+    setDisabledCategories((prev) => {
+      const next = new Set(prev)
+      if (next.has(category)) {
+        next.delete(category)
+      } else {
+        next.add(category)
+      }
+      return next
+    })
+  }
+
+  const handleToggleAllCategories = (enableAll: boolean) => {
+    if (enableAll) {
+      setDisabledCategories(new Set())
+    } else {
+      setDisabledCategories(new Set(allCategories))
+    }
+  }
+
+  // Count items per category
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const cat of allCategories) {
+      counts[cat] = items.filter(
+        (i) => (i.category || 'Other').toLowerCase() === cat.toLowerCase()
+      ).length
+    }
+    return counts
+  }, [allCategories, items])
+
+  const handleSelectExpirationBlock = (cat: ExpirationCategory | null) => {
     setSelectedCategory(cat)
     if (cat) {
       setTimeout(() => {
@@ -23,18 +80,32 @@ export default function InventoryPage() {
     }
   }
 
+  // 1. Sort all items by expiration date (soonest first)
   const sortedItems = sortByExpiration(items)
-  const displayItems = selectedCategory
+
+  // 2. Filter by expiration category if clicked in tracker
+  const expirationFiltered = selectedCategory
     ? sortedItems.filter((i) => getItemCategory(i) === selectedCategory)
     : sortedItems
 
+  // 3. Filter by active category switches
+  const displayItems = expirationFiltered.filter((i) =>
+    activeCategories.has(i.category || 'Other')
+  )
+
+  // Categories that have matching items for grouped view
+  const activeCategoriesWithItems = useMemo(() => {
+    return allCategories.filter(
+      (cat) =>
+        activeCategories.has(cat) &&
+        displayItems.some(
+          (i) => (i.category || 'Other').toLowerCase() === cat.toLowerCase()
+        )
+    )
+  }, [allCategories, activeCategories, displayItems])
+
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-        <h2 className="mb-3 font-semibold">Add item</h2>
-        <ItemForm submitLabel="Add" onSubmit={add} />
-      </section>
-
       {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       {/* Center Expiration Tracker Block */}
@@ -42,27 +113,52 @@ export default function InventoryPage() {
         <ExpirationTracker
           items={items}
           selectedCategory={selectedCategory}
-          onSelectCategory={handleSelectCategory}
+          onSelectCategory={handleSelectExpirationBlock}
         />
       )}
 
+      {/* Category Sorting & Visibility Switch Section */}
+      {!loading && items.length > 0 && (
+        <CategoryFilter
+          categories={allCategories}
+          activeCategories={activeCategories}
+          onToggleCategory={handleToggleCategory}
+          onToggleAll={handleToggleAllCategories}
+          groupByCategory={groupByCategory}
+          onToggleGroupBy={setGroupByCategory}
+          categoryCounts={categoryCounts}
+        />
+      )}
+
+      {/* Inventory List Section */}
       <section ref={listRef} className="scroll-mt-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-gray-900">
-            In the fridge {!loading && <span className="font-normal text-gray-500">({items.length})</span>}
+            In the fridge {!loading && <span className="font-normal text-gray-500">({items.length} total, {displayItems.length} shown)</span>}
           </h2>
-          {selectedCategory && (
-            <button
-              type="button"
-              onClick={() => setSelectedCategory(null)}
-              className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline"
-            >
-              Clear filter (Show all {items.length})
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {selectedCategory && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory(null)}
+                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline"
+              >
+                Clear expiration filter
+              </button>
+            )}
+            {onNavigateToAdd && (
+              <button
+                type="button"
+                onClick={onNavigateToAdd}
+                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline"
+              >
+                + Add item
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Filter announcement banner if a block is clicked */}
+        {/* Filter announcement banner if an expiration block is clicked */}
         {selectedCategory === 'red' && (
           <div className="mb-3 flex items-center justify-between rounded-lg border border-red-200 bg-red-100/90 px-3.5 py-2 text-xs font-semibold text-red-950">
             <span>🔴 Showing items expiring in ≤ 10 days ({displayItems.length})</span>
@@ -90,24 +186,74 @@ export default function InventoryPage() {
 
         {loading ? (
           <p className="text-sm text-gray-500">Loading…</p>
-        ) : displayItems.length === 0 ? (
-          <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500 shadow-sm">
-            {selectedCategory ? (
-              <div>
-                <p className="mb-2">No items found in this expiration range.</p>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory(null)}
-                  className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
-                >
-                  View all items
-                </button>
-              </div>
-            ) : (
-              <p>Nothing here yet. Add an item or scan a photo.</p>
+        ) : items.length === 0 ? (
+          <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 shadow-sm">
+            <p className="text-base font-semibold text-gray-700 mb-1">Your fridge is empty</p>
+            <p className="text-xs text-gray-500 mb-4">Add items manually or scan a photo to get started.</p>
+            {onNavigateToAdd && (
+              <button
+                type="button"
+                onClick={onNavigateToAdd}
+                className="rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                + Add your first item
+              </button>
             )}
           </div>
+        ) : displayItems.length === 0 ? (
+          <div className="rounded-xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-500 shadow-sm">
+            <p className="mb-2 font-medium text-gray-700">No items match your active filters.</p>
+            <p className="text-xs text-gray-500 mb-4">
+              Check if categories are turned off or try clearing your filters.
+            </p>
+            <div className="flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory(null)
+                  handleToggleAllCategories(true)
+                }}
+                className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
+              >
+                Reset all filters
+              </button>
+            </div>
+          </div>
+        ) : groupByCategory ? (
+          /* Grouped by Category View */
+          <div className="space-y-4">
+            {activeCategoriesWithItems.map((cat) => {
+              const catItems = displayItems.filter(
+                (i) => (i.category || 'Other').toLowerCase() === cat.toLowerCase()
+              )
+              return (
+                <div key={cat} className="rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
+                  <div className="mb-3 flex items-center justify-between border-b border-gray-100 pb-2">
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
+                      <span>{getCategoryIcon(cat)}</span>
+                      <span>{cat}</span>
+                    </h3>
+                    <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                      {catItems.length} item{catItems.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                  <ul className="space-y-2">
+                    {catItems.map((item) => (
+                      <ItemCard
+                        key={item.id}
+                        item={item}
+                        onUpdate={update}
+                        onConsume={consume}
+                        activeCategory={selectedCategory}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              )
+            })}
+          </div>
         ) : (
+          /* Standard Continuous Sorted List */
           <ul className="space-y-2">
             {displayItems.map((item) => (
               <ItemCard
