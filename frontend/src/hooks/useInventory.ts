@@ -41,6 +41,24 @@ export function useInventory() {
     refresh,
     add: (p: FridgeItemPayload) => run(() => api.addItem(p)),
     update: (id: string, p: FridgeItemPayload) => run(() => api.updateItem(id, p)),
-    consume: (id: string) => run(() => api.consumeItem(id)),
+    consume: (id: string, amount?: number) =>
+      run(async () => {
+        const item = items.find((i) => i.id === id)
+        if (!item || amount === undefined || amount >= item.quantity) {
+          return api.consumeItem(id)
+        }
+        const remaining = Math.max(0, parseFloat((item.quantity - amount).toFixed(4)))
+        if (remaining <= 0) {
+          return api.consumeItem(id)
+        }
+        return api.updateItem(id, {
+          item_name: item.item_name,
+          category: item.category,
+          quantity: remaining,
+          unit: item.unit,
+          image_url: item.image_url,
+          expiration_date: item.expiration_date,
+        })
+      }),
   }
 }

@@ -9,9 +9,11 @@ from app.schemas.fridge import ScanType, VisionScanResult
 from app.core.logger import get_logger
 import logging
 from tenacity import before_sleep_log
-@retry(before_sleep=before_sleep_log(logger, logging.WARNING))
+
 
 logger = get_logger(__name__)
+
+
 
 FRIDGE_PROMPT = f"""
 You are an expert computer vision assistant for a smart kitchen app.
@@ -61,7 +63,7 @@ class AIVisionService:
     # then add this argument to the @retry(...) decorator below:
     #     before_sleep=before_sleep_log(logger, logging.WARNING)
     @retry(
-        wait=wait_exponential(multiplier=1, min=2, max=10), stop=stop_after_attempt(4)
+        wait=wait_exponential(multiplier=1, min=2, max=10), stop=stop_after_attempt(4), before_sleep=before_sleep_log(logger, logging.WARNING)
     )
     def _call_gemini_with_retry(self, image_part, system_instruction):
         return self.client.models.generate_content(
