@@ -17,7 +17,7 @@ const EMPTY: FridgeItemPayload = {
 }
 
 const input =
-  'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500'
+  'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
 
 export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
   const [form, setForm] = useState<FridgeItemPayload>(initial ?? EMPTY)
@@ -42,7 +42,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
   return (
     <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-3">
       <label className="col-span-2 text-sm">
-        <span className="mb-1 block font-medium text-gray-700">Item name</span>
+        <span className="mb-1 block font-medium text-gray-700 dark:text-gray-300">Item name</span>
         <input
           className={input}
           required
@@ -52,15 +52,15 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
         />
       </label>
       <label className="text-sm">
-        <span className="mb-1 block font-medium text-gray-700">Category</span>
+        <span className="mb-1 block font-medium text-gray-700 dark:text-gray-300">Category</span>
         <select className={input} value={form.category} onChange={(e) => set('category', e.target.value)}>
           {CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
+            <option key={c} className="dark:bg-gray-800 dark:text-gray-100">{c}</option>
           ))}
         </select>
       </label>
       <label className="text-sm">
-        <span className="mb-1 block font-medium text-gray-700">Expires</span>
+        <span className="mb-1 block font-medium text-gray-700 dark:text-gray-300">Expires</span>
         <input
           className={input}
           type="date"
@@ -69,7 +69,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
         />
       </label>
       <label className="text-sm">
-        <span className="mb-1 block font-medium text-gray-700">Quantity</span>
+        <span className="mb-1 block font-medium text-gray-700 dark:text-gray-300">Quantity</span>
         <input
           className={input}
           type="number"
@@ -81,7 +81,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
         />
       </label>
       <label className="text-sm">
-        <span className="mb-1 block font-medium text-gray-700">Unit</span>
+        <span className="mb-1 block font-medium text-gray-700 dark:text-gray-300">Unit</span>
         <input
           className={input}
           required
@@ -92,7 +92,11 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
       </label>
       <div className="col-span-2 flex justify-end gap-2 pt-1">
         {onCancel && (
-          <button type="button" onClick={onCancel} className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+          >
             Cancel
           </button>
         )}

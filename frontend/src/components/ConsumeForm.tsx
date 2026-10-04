@@ -38,22 +38,26 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
 
   return (
     <div>
-      <h2 className="mb-1 text-lg font-semibold text-gray-900">Consume {item.item_name}</h2>
-      <p className="mb-4 text-sm text-gray-500">
+      <h2 className="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-100">
+        Consume {item.item_name}
+      </h2>
+      <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
         Select the quantity you want to consume and remove from inventory.
       </p>
 
-      <div className="mb-4 flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
-        <span className="text-gray-600">Available in fridge:</span>
-        <span className="font-semibold text-gray-900">
+      <div className="mb-4 flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm dark:border-gray-800 dark:bg-gray-800/80">
+        <span className="text-gray-600 dark:text-gray-400">Available in fridge:</span>
+        <span className="font-semibold text-gray-900 dark:text-gray-100">
           {item.quantity} {item.unit}
         </span>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Amount to consume</label>
-          <div className="flex rounded-md shadow-sm">
+          <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            Amount to consume
+          </label>
+          <div className="flex rounded-md shadow-xs">
             <input
               type="number"
               step="any"
@@ -62,9 +66,9 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
               required
-              className="block w-full rounded-l-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="block w-full rounded-l-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
             />
-            <span className="inline-flex items-center rounded-r-md border border-l-0 border-gray-300 bg-gray-50 px-3 text-sm text-gray-500">
+            <span className="inline-flex items-center rounded-r-md border border-l-0 border-gray-300 bg-gray-50 px-3 text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
               {item.unit}
             </span>
           </div>
@@ -77,8 +81,8 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
                 onClick={() => setAmountInput('1')}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                   amountInput === '1'
-                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                    : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950/70 dark:text-emerald-300'
+                    : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
                 }`}
               >
                 1 {item.unit}
@@ -93,8 +97,8 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
                 }}
                 className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                   numericAmount === Math.round((item.quantity / 2) * 100) / 100
-                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                    : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950/70 dark:text-emerald-300'
+                    : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
                 }`}
               >
                 Half ({Math.round((item.quantity / 2) * 100) / 100} {item.unit})
@@ -105,8 +109,8 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
               onClick={() => setAmountInput(String(item.quantity))}
               className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                 numericAmount === item.quantity
-                  ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                  : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                  ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950/70 dark:text-emerald-300'
+                  : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
               }`}
             >
               All ({item.quantity} {item.unit})
@@ -116,31 +120,31 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
 
         {/* Feedback & Preview */}
         {!isNumber || !isPositive ? (
-          <div className="rounded-md bg-red-50 p-2.5 text-xs text-red-700">
+          <div className="rounded-md bg-red-50 p-2.5 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-300 border border-transparent dark:border-red-800">
             Please enter an amount greater than 0.
           </div>
         ) : !isWithinStock ? (
-          <div className="rounded-md bg-red-50 p-2.5 text-xs text-red-700">
+          <div className="rounded-md bg-red-50 p-2.5 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-300 border border-transparent dark:border-red-800">
             Cannot consume more than available stock ({item.quantity} {item.unit}).
           </div>
         ) : isConsumingAll ? (
-          <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
+          <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
             ⚠️ Consuming all {item.quantity} {item.unit}. This item will be removed from your inventory.
           </div>
         ) : (
-          <div className="rounded-md border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800">
+          <div className="rounded-md border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
             Remaining in inventory: <strong className="font-semibold">{remaining} {item.unit}</strong>
           </div>
         )}
 
-        {error && <p className="rounded-md bg-red-50 p-2.5 text-xs text-red-700">{error}</p>}
+        {error && <p className="rounded-md bg-red-50 p-2.5 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-300">{error}</p>}
 
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50"
+            className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-800"
           >
             Cancel
           </button>
