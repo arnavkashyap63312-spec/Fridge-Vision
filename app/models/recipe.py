@@ -14,15 +14,18 @@ class RecipeModel(Base):
     user_id = Column(String, default="user-123")
 
     # Item details
-    item_name = Column(String, nullable=False)
+    title = Column(String, nullable=False)
     category = Column(String, nullable=False)
+    ingredients = Column(List, nullable=False)
     quantity = Column(Float, nullable=False)
     unit = Column(String, nullable=False)
-    image_url = Column(String, nullable=True)
-    expiration_date = Column(String, nullable=True)
-
-    # Soft delete flag
-    is_consumed = Column(Boolean, default=False)
+    image_url = Column(String, nullable=False)
+    expiration_date = Column(String, nullable=False)
+    optional_ingredients = Column(String, nullable=True)
+    missing_ingredients = Column(String, nullable=True)
+    user_request = Column(String, nullable=True)
+    meal_type = Column(String, nullable=True)
+    dietary_filters = Column(String, nullable=True)
 
     # Timestamps
     created_at = Column(String, default=lambda: datetime.now().isoformat())
