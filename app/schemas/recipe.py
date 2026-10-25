@@ -26,6 +26,9 @@ class GeneratedRecipe(BaseModel):
     ingredients: List[RecipeIngredient]
 
 
+class RecipePayload(GeneratedRecipe):
+    image_url: Optional[str] = None
+
 # API Output
 class RecipeResponse(GeneratedRecipe):
     created_at: str
@@ -34,4 +37,10 @@ class RecipeResponse(GeneratedRecipe):
     user_id: str
     image_url: Optional[str] = None
     
+    class Config:
+        form_attributes = True
+
+
+class RecipeWithStatus(RecipeResponse):
     ingredients: List[RecipeIngredientStatus]
+    can_make: bool

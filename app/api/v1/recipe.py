@@ -5,7 +5,7 @@ from datetime import datetime
 
 from app.models.fridge import FridgeItemModel
 from app.models.recipe import RecipeModel
-from app.schemas.recipe import RecipeResponse, GeneratedRecipe
+from app.schemas.recipe import RecipeResponse, GeneratedRecipe, RecipePayload
 from app.core.database import get_db
 
 from app.core.logger import get_logger
@@ -30,44 +30,43 @@ def get_inventory(db: Session = Depends(get_db)):
 
     recipes = []
     for recipe in all_recipes:
-        ingredient = [
+        # single recipe: recipe
+        ingredients = [
             {**i, "in_fridge": i["name"].strip().lower() in fridge_names}
             for i in recipe.ingredients
-        ]
-        
-        continue
+        # for all ingredients in the recipe, we take the ingredients that 
+        # have names inside of the list of item names iin the fridge and
+        # mark "in_fridge" as true, false otherwise
+         ]
+        can_make = all(i["in_fridge"] for i in ingredients if not i.get("optional"))
+        recipes.append(
+            {**recipe.__dict__, "ingredients": ingredients, "can_make": can_make}
+        )
     
-
-    # Mark certain recipes as creatable
-
     return recipes
 
 @router.get("/recipes", response_model=List[RecipeResponse])
 def get_inventory(item_id: str, db: Session = Depends(get_db)):
-    active_items = db.query(RecipeModel).filter(
+    dp_recipe = db.query(RecipeModel).filter(
         RecipeModel.id == item_id
-    ).all()
-    return active_items
+    ).first()
+    # same thing as above but for single item. 
+    
+    return {**dp_recipe.__dict__,  "ingredients": ingredients, "can_make": can_make}
+
 # ---------------------------------------------------------------------
 # ENDPOINT 2: POST /fridge-items (COMPLETED)
 # Adds a new item from payload and generates backend fields.
 # ---------------------------------------------------------------------
 @router.post("/recipes", response_model=RecipeResponse, status_code=status.HTTP_201_CREATED)
-def add_item(payload: RecipeModel, db: Session = Depends(get_db)):
-    new_recipe = RecipeModel(
-        recipe_name=payload.title,
-        category=payload.category,
-        ingredients=payload.ingredients
-        prep_minutes=payload.prep_minutes
-        image_url=payload.image_url,
-        expiration_date=payload.expiration_date
-        steps=payload.steps
-    )
+def add_item(payload: RecipePayload, db: Session = Depends(get_db)):
+    new_recipe = RecipeModel(**payload.model_dump())
+  
     db.add(new_recipe)
     db.commit()
     db.refresh(new_recipe)
 
-    logger.info("Added %s (%s %s)", new_recipe.item_name, new_recipe.prep_minutes, new_recipe.ingredients)
+    logger.info("Added %s (%s)", new_recipe.id, new_recipe.title)
 
     return new_recipe
 
@@ -77,8 +76,8 @@ def add_item(payload: RecipeModel, db: Session = Depends(get_db)):
 # ENDPOINT 3: PUT /fridge-items/{item_id} (ARNAV'S TASK)
 # Goal: Update an existing item by ID.
 # ---------------------------------------------------------------------
-@router.put("/fridge-items/{item_id}", response_model=RecipeResponse)
-def update_item(item_id: str, payload: RecipeModel, db: Session = Depends(get_db)):
+@router.put("/recipes/{item_id}", response_model=RecipeResponse)
+def update_item(item_id: str, payload: RecipePayload, db: Session = Depends(get_db)):
     db_recipe = db.query(RecipeModel).filter(
         RecipeModel.id == item_id
     ).first()
@@ -87,24 +86,18 @@ def update_item(item_id: str, payload: RecipeModel, db: Session = Depends(get_db
         logger.warning("Update failed: Recipe %s not found", item_id)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Item not found in the fridge"
+            detail="Recipe not found in database"
         )
 
     # Update fields from incoming payload
-    db_recipe.recipe_name = payload.recipe_name
-    db_recipe.category = payload.category
-    db_recipe.ingredients = payload.ingredients
-    db_recipe.steps = payload.steps
-    db_recipe.prep_minutes = payload.prep_minutes
-    db_recipe.image_url = payload.image_url
-    db_recipe.expiration_date = payload.expiration_date
+    for field, value in payload.model_dump().items():
+        setattr(db_recipe, field, value)
     db_recipe.updated_at = datetime.now().isoformat()
-    
 
     db.commit()
     db.refresh(db_recipe)
 
-    
+    logger.info("Updated recipe %s (%s)", item_id, db_recipe.title)    
 
     return db_recipe
 
@@ -112,7 +105,7 @@ def update_item(item_id: str, payload: RecipeModel, db: Session = Depends(get_db
 # ENDPOINT 4: DELETE /fridge-items/{item_id} (ARNAV'S TASK)
 # Goal: Soft delete by setting is_consumed = True.
 # ---------------------------------------------------------------------
-@router.delete("/fridge-items/{item_id}")
+@router.delete("/recipes/{item_id}")
 def consume_item(item_id: str, db: Session = Depends(get_db)):
     db_recipe = db.query(RecipeModel).filter(
         RecipeModel.id == item_id
@@ -124,8 +117,8 @@ def consume_item(item_id: str, db: Session = Depends(get_db)):
             detail="Recipe not found"
         )
 
-
+    db.delete(db_recipe)
     db.commit()
-    logger.info("consumed item %s (%s)", item_id, db_recipe.item_name)
+    logger.info("Deleted recipe %s (%s)", item_id, db_recipe.title)
 
-    return {"message": f"Successfully consumed {db_recipe.item_name}!"}
+    return {"message": f"Successfully deleted {db_recipe.title}!"}
