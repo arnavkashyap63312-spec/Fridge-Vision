@@ -38,7 +38,7 @@ class RecipeResponse(GeneratedRecipe):
     image_url: Optional[str] = None
     
     class Config:
-        form_attributes = True
+        from_attributes = True
 
 
 class RecipeWithStatus(RecipeResponse):

@@ -2,7 +2,6 @@ import os
 import json
 from google import genai
 from google.genai import types
-import re
 from tenacity import retry, wait_exponential, stop_after_attempt
 from app.core.config import settings
 from app.schemas.fridge import ScanType, VisionScanResult

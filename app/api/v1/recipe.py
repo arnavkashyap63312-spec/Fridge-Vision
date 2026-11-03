@@ -1,11 +1,11 @@
 from fastapi import APIRouter, HTTPException, status, Depends
 from sqlalchemy.orm import Session
-from typing import Optional, List
+from typing import List
 from datetime import datetime
 
 from app.models.fridge import FridgeItemModel
 from app.models.recipe import RecipeModel
-from app.schemas.recipe import RecipeResponse, GeneratedRecipe, RecipePayload
+from app.schemas.recipe import RecipeResponse, RecipePayload, RecipeWithStatus
 from app.core.database import get_db
 
 from app.core.logger import get_logger
@@ -45,14 +45,32 @@ def get_inventory(db: Session = Depends(get_db)):
     
     return recipes
 
-@router.get("/recipes", response_model=List[RecipeResponse])
+@router.get("/recipes/{item_id}", response_model=RecipeWithStatus)
 def get_inventory(item_id: str, db: Session = Depends(get_db)):
-    dp_recipe = db.query(RecipeModel).filter(
+    db_recipe = db.query(RecipeModel).filter(
         RecipeModel.id == item_id
     ).first()
-    # same thing as above but for single item. 
+
+    if not db_recipe:
+        logger.warning("Get failed: Recipe %s not found", item_id)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Recipe not found in database"
+        )
+
+    fridge_item_names = db.query(FridgeItemModel.item_name).filter(
+        FridgeItemModel.is_consumed == False
+    ).all()
+    fridge_names = {
+        name.strip().lower() for (name, ) in fridge_item_names
+    }
+
+    ingredients = [
+        {**i, "in_fridge": i["name"].strip().lower() in fridge_names}
+        for i in db_recipe.ingredients]
+    can_make = all(i["in_fridge"] for i in ingredients if not i.get("optional"))
     
-    return {**dp_recipe.__dict__,  "ingredients": ingredients, "can_make": can_make}
+    return {**db_recipe.__dict__,  "ingredients": ingredients, "can_make": can_make}
 
 # ---------------------------------------------------------------------
 # ENDPOINT 2: POST /fridge-items (COMPLETED)
