@@ -2,10 +2,11 @@ import { useState } from 'react'
 import InventoryPage from './pages/InventoryPage'
 import AddItemPage from './pages/AddItemPage'
 import ScanPage from './pages/ScanPage'
+import RecipesPage from './pages/RecipesPage'
 import SettingsPage from './pages/SettingsPage'
 import { SettingsProvider } from './context/SettingsProvider'
 
-type Tab = 'inventory' | 'add' | 'scan' | 'settings'
+type Tab = 'inventory' | 'add' | 'scan' | 'recipes' | 'settings'
 
 function MainContent() {
   const [tab, setTab] = useState<Tab>('inventory')
@@ -32,6 +33,9 @@ function MainContent() {
             <button className={tabClass('scan')} onClick={() => setTab('scan')}>
               Scan
             </button>
+            <button className={tabClass('recipes')} onClick={() => setTab('recipes')}>
+              Recipes
+            </button>
             <button className={tabClass('settings')} onClick={() => setTab('settings')}>
               Settings
             </button>
@@ -45,6 +49,8 @@ function MainContent() {
           <AddItemPage onViewInventory={() => setTab('inventory')} />
         ) : tab === 'scan' ? (
           <ScanPage onViewInventory={() => setTab('inventory')} />
+        ) : tab === 'recipes' ? (
+          <RecipesPage />
         ) : (
           <SettingsPage />
         )}

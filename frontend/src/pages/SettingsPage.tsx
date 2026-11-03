@@ -1,4 +1,8 @@
+import { useMemo } from 'react'
 import { useSettings } from '../context/useSettings'
+import { useInventory } from '../hooks/useInventory'
+import { CATEGORIES } from '../api/types'
+import { getCategoryIcon } from '../utils/categories'
 
 export default function SettingsPage() {
   const {
@@ -6,7 +10,37 @@ export default function SettingsPage() {
     toggleDarkMode,
     sortByCategory,
     toggleSortByCategory,
+    disabledCategories,
+    toggleCategory,
+    setAllCategoriesEnabled,
+    isCategoryActive,
   } = useSettings()
+
+  const { items } = useInventory()
+
+  // Dynamic categories including default and those in current items
+  const allCategories = useMemo(() => {
+    const set = new Set<string>(CATEGORIES)
+    for (const item of items) {
+      if (item.category && item.category.trim()) {
+        set.add(item.category.trim())
+      }
+    }
+    return Array.from(set)
+  }, [items])
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const cat of allCategories) {
+      counts[cat] = items.filter(
+        (i) => (i.category || 'Other').toLowerCase() === cat.toLowerCase()
+      ).length
+    }
+    return counts
+  }, [allCategories, items])
+
+  const allEnabled = allCategories.length > 0 && allCategories.every((c) => isCategoryActive(c))
+  const noneEnabled = allCategories.every((c) => !isCategoryActive(c))
 
   return (
     <div className="space-y-6">
@@ -137,6 +171,95 @@ export default function SettingsPage() {
                 }`}
               />
             </button>
+          </div>
+
+          {/* Preference 3: Categories Toggle & Visibility */}
+          <div className="py-5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-base">🗂️</span>
+                  <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                    Category Visibility
+                  </span>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    {allCategories.length - disabledCategories.length} / {allCategories.length} active
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
+                  Toggle which food categories are displayed on the main inventory dashboard.
+                </p>
+              </div>
+
+              <div className="flex gap-2 text-xs">
+                <button
+                  type="button"
+                  disabled={allEnabled}
+                  onClick={() => setAllCategoriesEnabled(allCategories, true)}
+                  className="font-medium text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 disabled:opacity-40 underline"
+                >
+                  Turn all on
+                </button>
+                <span className="text-gray-300 dark:text-gray-600">|</span>
+                <button
+                  type="button"
+                  disabled={noneEnabled}
+                  onClick={() => setAllCategoriesEnabled(allCategories, false)}
+                  className="font-medium text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-300 disabled:opacity-40 underline"
+                >
+                  Turn all off
+                </button>
+              </div>
+            </div>
+
+            {/* Switches Grid */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 pt-2">
+              {allCategories.map((category) => {
+                const isEnabled = isCategoryActive(category)
+                const count = categoryCounts[category] ?? 0
+
+                return (
+                  <div
+                    key={category}
+                    className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs transition-colors ${
+                      isEnabled
+                        ? 'border-emerald-200 bg-emerald-50/40 text-gray-900 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-200'
+                        : 'border-gray-200 bg-gray-50/70 text-gray-400 dark:border-gray-800 dark:bg-gray-800/30 dark:text-gray-600'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5 pr-2">
+                      <span className="text-sm shrink-0">{getCategoryIcon(category)}</span>
+                      <span className="truncate font-semibold">{category}</span>
+                      <span
+                        className={`shrink-0 rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                          isEnabled
+                            ? 'bg-emerald-200/80 text-emerald-950 dark:bg-emerald-900/80 dark:text-emerald-200'
+                            : 'bg-gray-200 text-gray-500 dark:bg-gray-800 dark:text-gray-500'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isEnabled}
+                      onClick={() => toggleCategory(category)}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                        isEnabled ? 'bg-emerald-600' : 'bg-gray-300 dark:bg-gray-700'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                          isEnabled ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
           </div>
         </div>
       </div>

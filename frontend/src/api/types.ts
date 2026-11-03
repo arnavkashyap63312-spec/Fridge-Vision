@@ -20,3 +20,29 @@ export interface FridgeItem extends FridgeItemPayload {
   created_at: string
   updated_at: string
 }
+
+export interface RecipeIngredient {
+  name: string
+  quantity?: number | null
+  unit?: string | null
+  optional?: boolean
+  in_fridge?: boolean
+}
+
+export interface RecipePayload {
+  title: string
+  steps: string[]
+  prep_minutes?: number | null
+  meal_type?: string | null
+  category?: string | null
+  ingredients: RecipeIngredient[]
+  image_url?: string | null
+}
+
+export interface Recipe extends RecipePayload {
+  id: string
+  user_id: string
+  created_at: string
+  updated_at: string
+  can_make?: boolean
+}

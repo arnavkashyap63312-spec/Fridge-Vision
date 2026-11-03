@@ -40,6 +40,39 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     })
   }
 
+  const [disabledCategories, setDisabledCategories] = useState<string[]>(() => {
+    try {
+      const stored = localStorage.getItem('fv_disabled_categories')
+      return stored ? JSON.parse(stored) : []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    localStorage.setItem('fv_disabled_categories', JSON.stringify(disabledCategories))
+  }, [disabledCategories])
+
+  const toggleCategory = (category: string) => {
+    setDisabledCategories((prev) =>
+      prev.includes(category)
+        ? prev.filter((c) => c !== category)
+        : [...prev, category]
+    )
+  }
+
+  const setAllCategoriesEnabled = (categories: string[], enableAll: boolean) => {
+    if (enableAll) {
+      setDisabledCategories((prev) => prev.filter((c) => !categories.includes(c)))
+    } else {
+      setDisabledCategories((prev) => Array.from(new Set([...prev, ...categories])))
+    }
+  }
+
+  const isCategoryActive = (category: string) => {
+    return !disabledCategories.includes(category)
+  }
+
   return (
     <SettingsContext.Provider
       value={{
@@ -49,6 +82,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         sortByCategory,
         setSortByCategory,
         toggleSortByCategory,
+        disabledCategories,
+        toggleCategory,
+        setAllCategoriesEnabled,
+        isCategoryActive,
       }}
     >
       {children}

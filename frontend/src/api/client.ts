@@ -1,4 +1,4 @@
-import type { FridgeItem, FridgeItemPayload, ScanType } from './types'
+import type { FridgeItem, FridgeItemPayload, Recipe, RecipePayload, ScanType } from './types'
 
 const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api/v1`
 
@@ -39,3 +39,16 @@ export function uploadScan(scanType: ScanType, file: File) {
   form.append('file', file)
   return request<FridgeItem[]>('/scans', { method: 'POST', body: form })
 }
+
+export const listRecipes = () => request<Recipe[]>('/recipes')
+
+export const getRecipe = (id: string) => request<Recipe>(`/recipes/${id}`)
+
+export const createRecipe = (payload: RecipePayload) =>
+  request<Recipe>('/recipes', json('POST', payload))
+
+export const updateRecipe = (id: string, payload: RecipePayload) =>
+  request<Recipe>(`/recipes/${id}`, json('PUT', payload))
+
+export const deleteRecipe = (id: string) =>
+  request<{ message: string }>(`/recipes/${id}`, { method: 'DELETE' })

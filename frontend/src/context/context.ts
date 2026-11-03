@@ -7,6 +7,10 @@ export interface SettingsContextType {
   sortByCategory: boolean
   setSortByCategory: (value: boolean) => void
   toggleSortByCategory: () => void
+  disabledCategories: string[]
+  toggleCategory: (category: string) => void
+  setAllCategoriesEnabled: (categories: string[], enableAll: boolean) => void
+  isCategoryActive: (category: string) => boolean
 }
 
 export const SettingsContext = createContext<SettingsContextType | null>(null)
