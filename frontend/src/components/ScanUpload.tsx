@@ -8,9 +8,9 @@ interface Props {
 
 export default function ScanUpload({ onScanned }: Props) {
   const [scanType, setScanType] = useState<ScanType>('fridge_photo')
-  const [file, setFile] = useState<File | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [file,     setFile]     = useState<File | null>(null)
+  const [busy,     setBusy]     = useState(false)
+  const [error,    setError]    = useState<string | null>(null)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -29,44 +29,78 @@ export default function ScanUpload({ onScanned }: Props) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Duolingo tactile segment selector */}
       <fieldset className="flex gap-2">
         {(['fridge_photo', 'receipt'] as const).map((t) => (
-          <label
+          <button
             key={t}
-            className={`flex-1 cursor-pointer rounded-md border px-3 py-2 text-center text-sm transition-colors ${
+            type="button"
+            onClick={() => setScanType(t)}
+            className={`flex-1 py-2.5 px-3 text-xs font-black cursor-pointer rounded-2xl ${
               scanType === t
-                ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950/70 dark:text-emerald-300'
-                : 'border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                ? 'duo-btn-emerald'
+                : 'duo-btn-neutral text-gray-600 dark:text-gray-300'
             }`}
           >
-            <input type="radio" className="sr-only" checked={scanType === t} onChange={() => setScanType(t)} />
-            {t === 'fridge_photo' ? 'Fridge photo' : 'Receipt'}
-          </label>
+            {t === 'fridge_photo' ? '📷 Fridge Photo' : '🧾 Receipt'}
+          </button>
         ))}
       </fieldset>
 
-      <label className="block text-sm">
-        <span className="mb-1 block font-medium text-gray-700 dark:text-gray-300">Image (JPEG, PNG, WEBP)</span>
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          capture="environment"
-          required
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm hover:file:bg-gray-200 dark:file:bg-gray-800 dark:file:text-gray-200 dark:hover:file:bg-gray-700 dark:text-gray-400"
-        />
+      {/* File upload drop area */}
+      <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
+        <span className="mb-1.5 block">Select Image (JPEG, PNG, WEBP)</span>
+        <div className="relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-300 p-6 text-center hover:border-emerald-500 hover:bg-emerald-50/20 dark:border-white/10 dark:hover:border-emerald-500/50 transition-all cursor-pointer">
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            capture="environment"
+            required
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            className="absolute inset-0 opacity-0 cursor-pointer"
+          />
+          <span className="text-3xl mb-1">📸</span>
+          <span className="text-xs font-extrabold text-gray-700 dark:text-gray-200">
+            {file ? file.name : 'Click or drag image to upload'}
+          </span>
+          <span className="text-[10px] text-gray-400 mt-0.5">
+            Supports camera capture on mobile
+          </span>
+        </div>
       </label>
 
-      {file && <img src={URL.createObjectURL(file)} alt="preview" className="max-h-64 rounded-md object-contain border border-gray-200 dark:border-gray-800" />}
+      {/* Image preview */}
+      {file && (
+        <div className="animate-jelly-pop overflow-hidden rounded-2xl border border-gray-200 dark:border-white/10 max-h-64 flex justify-center bg-gray-50 dark:bg-black/20">
+          <img
+            src={URL.createObjectURL(file)}
+            alt="preview"
+            className="h-auto max-h-60 w-auto object-contain rounded-xl"
+          />
+        </div>
+      )}
 
-      {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300 dark:border dark:border-red-800">{error}</p>}
+      {/* Error */}
+      {error && (
+        <p className="rounded-2xl bg-red-100 p-3 text-xs font-bold text-red-800 border border-red-300">
+          ⚠️ {error}
+        </p>
+      )}
 
+      {/* Submit Button */}
       <button
         type="submit"
         disabled={busy || !file}
-        className="w-full rounded-md bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+        className="duo-btn-emerald w-full py-3 text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
       >
-        {busy ? 'Scanning… this can take a few seconds' : 'Scan'}
+        {busy ? (
+          <>
+            <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+            <span>Scanning… AI is analyzing items</span>
+          </>
+        ) : (
+          <span>✨ Analyze with AI</span>
+        )}
       </button>
     </form>
   )

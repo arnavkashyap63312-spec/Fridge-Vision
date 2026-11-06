@@ -9,15 +9,15 @@ interface Props {
 }
 
 const EMPTY: FridgeItemPayload = {
-  item_name: '',
-  category: CATEGORIES[0],
-  quantity: 1,
-  unit: 'items',
+  item_name:       '',
+  category:        CATEGORIES[0],
+  quantity:        1,
+  unit:            'items',
   expiration_date: '',
 }
 
-const input =
-  'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
+const inputCls =
+  'w-full rounded-2xl border border-gray-200 px-3.5 py-2.5 text-sm font-semibold transition-all focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-white/10 dark:bg-white/5 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-emerald-500 dark:focus:bg-white/8'
 
 export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
   const [form, setForm] = useState<FridgeItemPayload>(initial ?? EMPTY)
@@ -33,45 +33,48 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
       await onSubmit({ ...form, expiration_date: form.expiration_date || null })
       if (!initial) setForm(EMPTY)
     } catch {
-      // error is surfaced by the caller's banner
+      // error surfaced by caller
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-3">
-      <label className="col-span-2 text-sm">
-        <span className="mb-1 block font-medium text-gray-700 dark:text-gray-300">Item name</span>
+    <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-3.5">
+      <label className="col-span-2 text-xs font-bold text-gray-700 dark:text-gray-300">
+        <span className="mb-1.5 block">Item Name</span>
         <input
-          className={input}
+          className={inputCls}
           required
           value={form.item_name}
           onChange={(e) => set('item_name', e.target.value)}
-          placeholder="Whole Milk"
+          placeholder="e.g. Greek Yogurt, Cheddar Cheese"
         />
       </label>
-      <label className="text-sm">
-        <span className="mb-1 block font-medium text-gray-700 dark:text-gray-300">Category</span>
-        <select className={input} value={form.category} onChange={(e) => set('category', e.target.value)}>
+
+      <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+        <span className="mb-1.5 block">Category</span>
+        <select className={inputCls} value={form.category} onChange={(e) => set('category', e.target.value)}>
           {CATEGORIES.map((c) => (
-            <option key={c} className="dark:bg-gray-800 dark:text-gray-100">{c}</option>
+            <option key={c} className="dark:bg-gray-900 dark:text-gray-100">{c}</option>
           ))}
         </select>
       </label>
-      <label className="text-sm">
-        <span className="mb-1 block font-medium text-gray-700 dark:text-gray-300">Expires</span>
+
+      <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+        <span className="mb-1.5 block">Expires On</span>
         <input
-          className={input}
+          className={inputCls}
           type="date"
           value={form.expiration_date ?? ''}
           onChange={(e) => set('expiration_date', e.target.value)}
         />
       </label>
-      <label className="text-sm">
-        <span className="mb-1 block font-medium text-gray-700 dark:text-gray-300">Quantity</span>
+
+      <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+        <span className="mb-1.5 block">Quantity</span>
         <input
-          className={input}
+          className={inputCls}
           type="number"
           min={0}
           step="any"
@@ -80,22 +83,24 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
           onChange={(e) => set('quantity', Number(e.target.value))}
         />
       </label>
-      <label className="text-sm">
-        <span className="mb-1 block font-medium text-gray-700 dark:text-gray-300">Unit</span>
+
+      <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+        <span className="mb-1.5 block">Unit</span>
         <input
-          className={input}
+          className={inputCls}
           required
           value={form.unit}
           onChange={(e) => set('unit', e.target.value)}
-          placeholder="items, lbs, oz"
+          placeholder="items, lbs, oz, pack"
         />
       </label>
-      <div className="col-span-2 flex justify-end gap-2 pt-1">
+
+      <div className="col-span-2 flex justify-end gap-2.5 pt-2">
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-md px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+            className="duo-btn-neutral px-4 py-2 text-xs cursor-pointer"
           >
             Cancel
           </button>
@@ -103,7 +108,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
         <button
           type="submit"
           disabled={busy}
-          className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="duo-btn-emerald px-5 py-2 text-xs cursor-pointer disabled:opacity-50"
         >
           {busy ? 'Saving…' : submitLabel}
         </button>

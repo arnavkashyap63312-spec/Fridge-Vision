@@ -8,103 +8,118 @@ interface Props {
 }
 
 export default function RecipeCard({ recipe, onView, onEdit, onDelete }: Props) {
-  const inFridgeCount = recipe.ingredients.filter((i) => i.in_fridge).length
+  const inFridgeCount    = recipe.ingredients.filter((i) => i.in_fridge).length
   const totalIngredients = recipe.ingredients.length
+  const pct              = totalIngredients > 0 ? (inFridgeCount / totalIngredients) * 100 : 0
 
   return (
-    <li className="flex flex-col justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-all hover:border-gray-300 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700">
+    <li className="card-hover animate-duo-slide-up flex flex-col justify-between gap-4 rounded-3xl border border-gray-200/90 bg-white p-5 shadow-xs dark:border-white/8 dark:bg-[#1e2330]">
+
+      {/* ── Top section ───────────────────────────────────────── */}
       <div>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-base font-bold text-gray-900 dark:text-gray-100">
-              {recipe.title}
+            <h3 className="truncate text-base font-extrabold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
+              <span>{recipe.title}</span>
             </h3>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
               {recipe.prep_minutes != null && recipe.prep_minutes > 0 && (
-                <span className="inline-flex items-center gap-1 rounded bg-gray-100 px-2 py-0.5 font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                <span className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-2 py-0.5 font-bold text-gray-700 dark:bg-white/8 dark:text-gray-300">
                   ⏱️ {recipe.prep_minutes} min
                 </span>
               )}
               {recipe.meal_type && (
-                <span className="inline-flex items-center rounded bg-blue-50 px-2 py-0.5 font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                <span className="inline-flex items-center rounded-lg bg-blue-100/80 px-2 py-0.5 font-bold text-blue-800 dark:bg-blue-950/70 dark:text-blue-300">
                   {recipe.meal_type}
                 </span>
               )}
-              {recipe.category && (
-                <span className="inline-flex items-center rounded bg-purple-50 px-2 py-0.5 font-medium text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
+              {recipe.category && recipe.category !== 'string' && (
+                <span className="inline-flex items-center rounded-lg bg-purple-100/80 px-2 py-0.5 font-bold text-purple-800 dark:bg-purple-950/70 dark:text-purple-300">
                   {recipe.category}
                 </span>
               )}
             </div>
           </div>
 
-          <div>
+          {/* Duolingo Ready / Missing badge with animated glow */}
+          <div className="shrink-0">
             {recipe.can_make ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Ready to Cook
+              <span className="animate-badge-bounce inline-flex items-center gap-1.5 rounded-full border border-emerald-400 bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-800 shadow-xs glow-emerald dark:border-emerald-600 dark:bg-emerald-950 dark:text-emerald-300">
+                <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+                ✨ Ready to Cook
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/80 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:border-amber-700 dark:bg-amber-950/80 dark:text-amber-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                Missing Ingredients
+                Missing Items
               </span>
             )}
           </div>
         </div>
 
-        {/* Ingredients status pill bar */}
-        <div className="mt-3">
-          <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-1.5">
-            <span>Ingredients in fridge</span>
-            <span className="font-semibold text-gray-700 dark:text-gray-300">
-              {inFridgeCount} / {totalIngredients}
+        {/* ── Candy Gloss Progress bar ──────────────────────────── */}
+        <div className="mt-3.5">
+          <div className="mb-1.5 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+            <span className="font-medium">Fridge match</span>
+            <span className="font-extrabold text-gray-800 dark:text-gray-200">
+              {inFridgeCount} / {totalIngredients} ({Math.round(pct)}%)
             </span>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {recipe.ingredients.slice(0, 4).map((ing, idx) => (
-              <span
-                key={idx}
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium border ${
-                  ing.in_fridge
-                    ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                    : 'border-gray-200 bg-gray-50 text-gray-500 dark:border-gray-800 dark:bg-gray-800/40 dark:text-gray-400'
-                }`}
-              >
-                <span>{ing.in_fridge ? '✓' : '✗'}</span>
-                <span>{ing.name}</span>
-                {ing.optional && <span className="opacity-60 text-[9px]">(opt)</span>}
-              </span>
-            ))}
-            {totalIngredients > 4 && (
-              <span className="inline-flex items-center rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] text-gray-500 dark:border-gray-800 dark:bg-gray-800/40 dark:text-gray-400">
-                +{totalIngredients - 4} more
-              </span>
-            )}
+          {/* Candy Gleam Fill Track */}
+          <div className="candy-bar-track h-2.5 w-full">
+            <div
+              className="candy-bar-fill"
+              style={{ width: `${Math.max(pct, inFridgeCount > 0 ? 8 : 0)}%` }}
+            />
           </div>
         </div>
 
-        {/* Step count summary */}
-        <div className="mt-2.5 text-xs text-gray-500 dark:text-gray-400">
+        {/* ── Bouncy Ingredient pills ──────────────────────────── */}
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {recipe.ingredients.slice(0, 4).map((ing, idx) => (
+            <span
+              key={idx}
+              className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold border transition-all duration-150 hover:scale-105 ${
+                ing.in_fridge
+                  ? 'border-emerald-300 bg-emerald-50/90 text-emerald-900 shadow-xs dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+                  : 'border-gray-200 bg-gray-50 text-gray-500 dark:border-white/8 dark:bg-white/4 dark:text-gray-400'
+              }`}
+            >
+              <span className="font-black text-xs">{ing.in_fridge ? '✓' : '✗'}</span>
+              <span>{ing.name}</span>
+              {ing.optional && <span className="opacity-60 text-[9px] font-normal">(opt)</span>}
+            </span>
+          ))}
+          {totalIngredients > 4 && (
+            <span className="inline-flex items-center rounded-xl border border-gray-200 bg-gray-50 px-2 py-1 text-[11px] font-semibold text-gray-500 dark:border-white/8 dark:bg-white/4 dark:text-gray-400">
+              +{totalIngredients - 4} more
+            </span>
+          )}
+        </div>
+
+        {/* Step count */}
+        <div className="mt-2.5 text-xs text-gray-400 dark:text-gray-500 font-medium">
           📝 {recipe.steps.length} step{recipe.steps.length === 1 ? '' : 's'}
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-t border-gray-100 pt-3 dark:border-gray-800">
+      {/* ── Footer actions with Duolingo 3D Tactile Buttons ───── */}
+      <div className="flex items-center justify-between border-t border-gray-100/90 pt-3.5 dark:border-white/6">
         <button
           type="button"
           onClick={() => onView(recipe)}
-          className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+          className="duo-btn-emerald px-4 py-2 text-xs cursor-pointer flex items-center gap-1.5"
         >
-          View Recipe
+          <span>View Recipe</span>
+          <span>→</span>
         </button>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => onEdit(recipe)}
-            className="rounded-md border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800 transition-colors"
+            className="duo-btn-neutral px-3 py-1.5 text-xs cursor-pointer"
           >
             Edit
           </button>
@@ -115,7 +130,7 @@ export default function RecipeCard({ recipe, onView, onEdit, onDelete }: Props) 
                 onDelete(recipe.id)
               }
             }}
-            className="rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-950/40 transition-colors"
+            className="duo-btn-red px-3 py-1.5 text-xs cursor-pointer"
           >
             Delete
           </button>

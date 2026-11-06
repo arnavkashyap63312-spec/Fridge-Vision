@@ -138,16 +138,16 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
         if (e.target === e.currentTarget && !saving) onClose()
       }}
     >
-      <div className="relative my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900 text-gray-900 dark:text-gray-100 max-h-[90vh] overflow-y-auto border border-gray-200 dark:border-gray-800">
-        <div className="flex items-center justify-between border-b border-gray-100 pb-4 dark:border-gray-800">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-            {initial ? '✏️ Edit Recipe' : '🍳 Create New Recipe'}
+      <div className="animate-jelly-pop relative my-8 w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl dark:bg-[#1e2330] text-gray-900 dark:text-gray-100 max-h-[90vh] overflow-y-auto border border-gray-200/90 dark:border-white/10">
+        <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/6 pb-4">
+          <h2 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+            <span>{initial ? '✏️ Edit Recipe' : '🍳 Create Recipe'}</span>
           </h2>
           <button
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200 disabled:opacity-50"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:bg-white/6 dark:hover:bg-white/12 dark:text-gray-300 transition-all cursor-pointer disabled:opacity-50"
           >
             ✕
           </button>
@@ -363,21 +363,21 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
           </div>
 
           {/* Form Actions */}
-          <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+          <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 dark:border-white/6 pt-4">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
+              className="duo-btn-neutral px-4 py-2 text-xs cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+              className="duo-btn-emerald px-5 py-2 text-xs cursor-pointer disabled:opacity-50"
             >
-              {saving ? 'Saving...' : initial ? 'Save Changes' : 'Create Recipe'}
+              {saving ? 'Saving…' : initial ? 'Save Changes' : 'Create Recipe'}
             </button>
           </div>
         </form>

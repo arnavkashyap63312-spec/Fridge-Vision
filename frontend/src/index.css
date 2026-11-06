@@ -1,3 +1,440 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* ─────────────────────────────────────────────
+   Duolingo-Grade Animation System & Design Tokens
+   ───────────────────────────────────────────── */
+
+@theme {
+  /* Off-white / slate-charcoal surface palette */
+  --color-surface-50:  #f8f7f4;
+  --color-surface-100: #f1efea;
+  --color-surface-800: #1e2330;
+  --color-surface-900: #161b27;
+  --color-surface-950: #0f1319;
+
+  /* Elastic & spring easings inspired by Disney & Duolingo */
+  --ease-spring:       cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-spring-snappy: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --ease-jelly:        cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --ease-smooth:       cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out-expo:     cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ─────────────────────────────────────────────
+   Keyframe Animation Library
+   ───────────────────────────────────────────── */
+
+/* Playful cartoon wobble/jiggle (e.g. mascot head tilt) */
+@keyframes duo-wiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20%      { transform: rotate(-10deg) scale(1.12); }
+  40%      { transform: rotate(8deg) scale(1.1); }
+  60%      { transform: rotate(-5deg) scale(1.06); }
+  80%      { transform: rotate(3deg) scale(1.02); }
+}
+
+/* Squash and stretch jelly bounce */
+@keyframes jelly-pop {
+  0%   { transform: scale(0.7, 0.7); opacity: 0; }
+  45%  { transform: scale(1.18, 0.88); opacity: 1; }
+  65%  { transform: scale(0.92, 1.08); }
+  80%  { transform: scale(1.04, 0.96); }
+  100% { transform: scale(1, 1); opacity: 1; }
+}
+
+/* Fanfare celebration tada shake */
+@keyframes tada {
+  0% { transform: scale(1); }
+  10%, 20% { transform: scale(0.92) rotate(-4deg); }
+  30%, 50%, 70%, 90% { transform: scale(1.1) rotate(4deg); }
+  40%, 60%, 80% { transform: scale(1.1) rotate(-4deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* Gentle cartoon floating bob */
+@keyframes duo-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-6px) rotate(1.5deg); }
+}
+
+/* Twinkle star animation */
+@keyframes sparkle-twinkle {
+  0%, 100% { transform: scale(0) rotate(0deg); opacity: 0; }
+  50%      { transform: scale(1.2) rotate(90deg); opacity: 1; }
+}
+
+/* Candy gloss light sweep across progress bars */
+@keyframes candy-gleam {
+  0%   { transform: translateX(-100%); }
+  40%  { transform: translateX(200%); }
+  100% { transform: translateX(200%); }
+}
+
+/* Cheerful pulse glow ring */
+@keyframes duo-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+  50%      { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+}
+
+@keyframes urgent-pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.05); }
+}
+
+/* Confetti particle burst */
+@keyframes confetti-burst {
+  0%   { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, -60px)) scale(0) rotate(360deg); opacity: 0; }
+}
+
+/* Entrance smooth slide-fade */
+@keyframes duo-slide-up {
+  0%   { opacity: 0; transform: translateY(18px) scale(0.96); }
+  60%  { opacity: 1; transform: translateY(-2px) scale(1.01); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Badge bounce */
+@keyframes badge-bounce {
+  0%, 100% { transform: scale(1); }
+  40%      { transform: scale(1.3) translateY(-2px); }
+  70%      { transform: scale(0.9); }
+}
+
+/* Accordion open */
+@keyframes accordion-open {
+  from { opacity: 0; transform: translateY(-8px) scaleY(0.96); }
+  to   { opacity: 1; transform: translateY(0)   scaleY(1); }
+}
+
+/* Shimmer skeleton */
+@keyframes shimmer {
+  from { background-position: -300% center; }
+  to   { background-position:  300% center; }
+}
+
+/* ─────────────────────────────────────────────
+   Animation Utility Classes
+   ───────────────────────────────────────────── */
+
+.animate-jelly-pop     { animation: jelly-pop 0.48s var(--ease-spring) both; }
+.animate-duo-slide-up  { animation: duo-slide-up 0.42s var(--ease-spring) both; }
+.animate-duo-float     { animation: duo-float 3.2s ease-in-out infinite; }
+.animate-duo-wiggle    { animation: duo-wiggle 0.7s var(--ease-spring); }
+.animate-tada          { animation: tada 0.85s ease-in-out both; }
+.animate-badge-bounce  { animation: badge-bounce 0.45s var(--ease-spring) both; }
+.animate-accordion     { animation: accordion-open 0.3s var(--ease-smooth) both; }
+.animate-fade-up       { animation: duo-slide-up 0.38s var(--ease-spring) both; }
+.animate-pop-in        { animation: jelly-pop 0.4s var(--ease-spring) both; }
+
+/* Interactive wiggle on hover */
+.hover-wiggle:hover {
+  animation: duo-wiggle 0.6s var(--ease-spring);
+}
+
+/* Glow rings */
+.glow-emerald { animation: duo-glow 2.4s infinite; }
+.urgent-throb { animation: urgent-pulse 1.8s ease-in-out infinite; }
+
+/* Staggered lists */
+.stagger-children > *:nth-child(1)  { animation-delay: 0.03s; }
+.stagger-children > *:nth-child(2)  { animation-delay: 0.07s; }
+.stagger-children > *:nth-child(3)  { animation-delay: 0.11s; }
+.stagger-children > *:nth-child(4)  { animation-delay: 0.15s; }
+.stagger-children > *:nth-child(5)  { animation-delay: 0.19s; }
+.stagger-children > *:nth-child(6)  { animation-delay: 0.23s; }
+.stagger-children > *:nth-child(n+7){ animation-delay: 0.27s; }
+
+/* ─────────────────────────────────────────────
+   Duolingo Iconic 3D Push-Down Tactile Buttons
+   ───────────────────────────────────────────── */
+
+/* Primary Emerald 3D Button */
+.duo-btn-emerald {
+  position: relative;
+  background-color: #10b981;
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 0.875rem;
+  box-shadow: 0 4px 0 #059669, 0 6px 12px rgba(16, 185, 129, 0.25);
+  transition: transform 0.1s var(--ease-spring), box-shadow 0.1s var(--ease-spring), filter 0.15s ease;
+  user-select: none;
+}
+.duo-btn-emerald:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 #059669, 0 8px 16px rgba(16, 185, 129, 0.3);
+}
+.duo-btn-emerald:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 #059669, 0 2px 4px rgba(16, 185, 129, 0.15);
+}
+
+/* Secondary Neutral 3D Button */
+.duo-btn-neutral {
+  position: relative;
+  background-color: #ffffff;
+  color: #374151;
+  font-weight: 700;
+  border-radius: 0.875rem;
+  border: 2px solid #e5e7eb;
+  box-shadow: 0 3px 0 #d1d5db;
+  transition: transform 0.1s var(--ease-spring), box-shadow 0.1s var(--ease-spring), background-color 0.15s ease;
+  user-select: none;
+}
+.dark .duo-btn-neutral {
+  background-color: #1e2330;
+  color: #e5e7eb;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+}
+.duo-btn-neutral:hover:not(:disabled) {
+  background-color: #f9fafb;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #d1d5db;
+}
+.dark .duo-btn-neutral:hover:not(:disabled) {
+  background-color: #262c3d;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+}
+.duo-btn-neutral:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 #d1d5db;
+}
+.dark .duo-btn-neutral:active:not(:disabled) {
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0.4);
+}
+
+/* Red / Danger 3D Button */
+.duo-btn-red {
+  position: relative;
+  background-color: #ef4444;
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 0.875rem;
+  box-shadow: 0 4px 0 #b91c1c, 0 6px 12px rgba(239, 68, 68, 0.25);
+  transition: transform 0.1s var(--ease-spring), box-shadow 0.1s var(--ease-spring), filter 0.15s ease;
+  user-select: none;
+}
+.duo-btn-red:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 #b91c1c;
+}
+.duo-btn-red:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 #b91c1c;
+}
+
+/* Amber 3D Button */
+.duo-btn-amber {
+  position: relative;
+  background-color: #f59e0b;
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 0.875rem;
+  box-shadow: 0 4px 0 #b45309, 0 6px 12px rgba(245, 158, 11, 0.25);
+  transition: transform 0.1s var(--ease-spring), box-shadow 0.1s var(--ease-spring), filter 0.15s ease;
+  user-select: none;
+}
+.duo-btn-amber:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 #b45309;
+}
+.duo-btn-amber:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 #b45309;
+}
+
+/* Purple 3D Button */
+.duo-btn-purple {
+  position: relative;
+  background-color: #8b5cf6;
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 0.875rem;
+  box-shadow: 0 4px 0 #6d28d9, 0 6px 12px rgba(139, 92, 246, 0.25);
+  transition: transform 0.1s var(--ease-spring), box-shadow 0.1s var(--ease-spring), filter 0.15s ease;
+  user-select: none;
+}
+.duo-btn-purple:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 #6d28d9;
+}
+.duo-btn-purple:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 #6d28d9;
+}
+
+/* Subtle Duolingo Nav Pill Tab */
+.duo-tab {
+  position: relative;
+  border-radius: 0.75rem;
+  font-weight: 700;
+  transition: all 0.16s var(--ease-spring);
+  user-select: none;
+}
+.duo-tab-active {
+  background-color: #10b981;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #059669;
+  transform: translateY(-1px);
+}
+.duo-tab-inactive {
+  color: #64748b;
+  border: 1px solid transparent;
+}
+.duo-tab-inactive:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+  color: #0f172a;
+  transform: translateY(-1px);
+}
+.dark .duo-tab-inactive {
+  color: #94a3b8;
+}
+.dark .duo-tab-inactive:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+.duo-tab:active {
+  transform: translateY(2px) scale(0.97);
+}
+
+/* ─────────────────────────────────────────────
+   Juicy Card Hover Physics (Squish & Spring)
+   ───────────────────────────────────────────── */
+
+.card-hover {
+  transition:
+    transform 0.24s var(--ease-spring),
+    box-shadow 0.24s var(--ease-spring),
+    border-color 0.18s ease;
+}
+.card-hover:hover {
+  transform: translateY(-3px) scale(1.008);
+  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05);
+}
+.dark .card-hover:hover {
+  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.55), 0 4px 8px -2px rgba(0, 0, 0, 0.35);
+}
+
+/* Press feedback */
+.btn-press {
+  transition: transform 0.12s var(--ease-spring), box-shadow 0.12s ease;
+}
+.btn-press:active {
+  transform: scale(0.94);
+}
+
+/* ─────────────────────────────────────────────
+   Candy Gloss Progress Bar
+   ───────────────────────────────────────────── */
+
+.candy-bar-track {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: rgba(0, 0, 0, 0.06);
+}
+.dark .candy-bar-track {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.candy-bar-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #10b981 100%);
+  background-size: 200% 100%;
+  transition: width 0.6s var(--ease-spring);
+  overflow: hidden;
+}
+
+.candy-bar-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 100%
+  );
+  animation: candy-gleam 2.8s infinite;
+}
+
+/* ─────────────────────────────────────────────
+   Interactive Toggle Switch
+   ───────────────────────────────────────────── */
+
+.toggle-switch-track {
+  transition: background-color 0.25s var(--ease-spring), box-shadow 0.2s ease;
+}
+.toggle-switch-thumb {
+  transition: transform 0.28s var(--ease-spring);
+}
+
+/* ─────────────────────────────────────────────
+   Dialog & Modal Pop
+   ───────────────────────────────────────────── */
+
+dialog[open] {
+  animation: jelly-pop 0.38s var(--ease-spring) both;
+}
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: fade-backdrop 0.25s ease both;
+}
+@keyframes fade-backdrop {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ─────────────────────────────────────────────
+   Loading Shimmer
+   ───────────────────────────────────────────── */
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.05) 25%,
+    rgba(0, 0, 0, 0.1) 50%,
+    rgba(0, 0, 0, 0.05) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+.dark .skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 25%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.05) 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); }
+
+

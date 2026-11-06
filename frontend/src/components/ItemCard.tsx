@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import type { FridgeItem, FridgeItemPayload } from '../api/types'
 import ItemForm from './ItemForm'
 import ConsumeForm from './ConsumeForm'
+import { getCategoryIcon } from '../utils/categories'
 import {
   type ExpirationCategory,
   getItemCategory,
@@ -22,31 +23,28 @@ export default function ItemCard({ item, onUpdate, onConsume, activeCategory }: 
   const category = getItemCategory(item)
   const expiration = formatExpiration(item.expiration_date)
 
-  let cardStyle = 'border-gray-200 bg-white hover:border-gray-300 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700'
-  let badgeStyle = 'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700'
-  let consumeBtnStyle = 'bg-gray-800 text-white hover:bg-gray-900 dark:bg-gray-700 dark:hover:bg-gray-600'
-  let editBtnStyle = 'border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'
+  /* ── Color variants per expiration urgency ──────────────────── */
+  let cardBorder = 'border-gray-200/90 dark:border-white/8'
+  let cardBg     = 'bg-white dark:bg-[#1e2330]'
+  let badgeStyle = 'bg-gray-100 text-gray-700 border-gray-200 dark:bg-white/8 dark:text-gray-300 dark:border-white/10'
 
   if (category === 'red') {
-    cardStyle = 'border-red-300 bg-red-50/70 hover:border-red-400 shadow-xs dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:hover:border-emerald-600'
-    badgeStyle = 'bg-red-100 text-red-900 border-red-300 dark:bg-emerald-900/80 dark:text-emerald-200 dark:border-emerald-700'
-    consumeBtnStyle = 'bg-red-700 text-white hover:bg-red-800 dark:bg-emerald-700 dark:hover:bg-emerald-600'
-    editBtnStyle = 'border-red-300 text-red-900 bg-white hover:bg-red-50 dark:border-emerald-700 dark:text-emerald-200 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60'
+    cardBorder = 'border-red-300/80 dark:border-emerald-700/60'
+    cardBg     = 'bg-red-50/70 dark:bg-emerald-950/40'
+    badgeStyle = 'bg-red-100 text-red-900 border-red-300 dark:bg-emerald-900/80 dark:text-emerald-200 dark:border-emerald-700/60 urgent-throb'
   } else if (category === 'yellow') {
-    cardStyle = 'border-amber-300 bg-amber-50/70 hover:border-amber-400 shadow-xs dark:border-sky-700/60 dark:bg-sky-950/40 dark:hover:border-sky-600'
-    badgeStyle = 'bg-amber-100 text-amber-950 border-amber-300 dark:bg-sky-900/80 dark:text-sky-200 dark:border-sky-700'
-    consumeBtnStyle = 'bg-amber-700 text-white hover:bg-amber-800 dark:bg-sky-700 dark:hover:bg-sky-600'
-    editBtnStyle = 'border-amber-300 text-amber-950 bg-white hover:bg-amber-50 dark:border-sky-700 dark:text-sky-200 dark:bg-sky-950/60 dark:hover:bg-sky-900/60'
+    cardBorder = 'border-amber-300/80 dark:border-sky-700/60'
+    cardBg     = 'bg-amber-50/70 dark:bg-sky-950/40'
+    badgeStyle = 'bg-amber-100 text-amber-950 border-amber-300 dark:bg-sky-900/80 dark:text-sky-200 dark:border-sky-700/60'
   } else if (category === 'green') {
-    cardStyle = 'border-emerald-300 bg-emerald-50/70 hover:border-emerald-400 shadow-xs dark:border-purple-800/70 dark:bg-purple-950/50 dark:hover:border-purple-600'
-    badgeStyle = 'bg-emerald-100 text-emerald-950 border-emerald-300 dark:bg-purple-900/90 dark:text-purple-200 dark:border-purple-800'
-    consumeBtnStyle = 'bg-emerald-700 text-white hover:bg-emerald-800 dark:bg-purple-800 dark:hover:bg-purple-700'
-    editBtnStyle = 'border-emerald-300 text-emerald-950 bg-white hover:bg-emerald-50 dark:border-purple-800 dark:text-purple-200 dark:bg-purple-950/60 dark:hover:bg-purple-900/60'
+    cardBorder = 'border-emerald-300/80 dark:border-purple-800/70'
+    cardBg     = 'bg-emerald-50/70 dark:bg-purple-950/40'
+    badgeStyle = 'bg-emerald-100 text-emerald-950 border-emerald-300 dark:bg-purple-900/80 dark:text-purple-200 dark:border-purple-800/60'
   }
 
-  // Extra ring when specifically filtered
+  /* ── Filtered ring highlight ────────────────────────────────── */
   const ringStyle = activeCategory
-    ? 'ring-2 ring-offset-1 ' +
+    ? 'ring-2 ring-offset-2 ' +
       (activeCategory === 'red'
         ? 'ring-red-400 dark:ring-emerald-400'
         : activeCategory === 'yellow'
@@ -55,45 +53,65 @@ export default function ItemCard({ item, onUpdate, onConsume, activeCategory }: 
     : ''
 
   return (
-    <li className={`flex items-center justify-between gap-3 rounded-lg border p-4 shadow-sm transition-all ${cardStyle} ${ringStyle}`}>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="truncate font-semibold text-gray-900 dark:text-gray-100">{item.item_name}</p>
-          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${badgeStyle}`}>
-            {expiration.text}
-          </span>
+    <li
+      className={[
+        'card-hover animate-duo-slide-up',
+        'flex items-center justify-between gap-3.5 rounded-2xl border p-4 shadow-xs',
+        cardBorder, cardBg, ringStyle,
+      ].join(' ')}
+    >
+      <div className="flex items-center gap-3 min-w-0 flex-1">
+        {/* Playful Food Icon with hover wiggle */}
+        <div className="hover-wiggle flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gray-100/80 text-2xl shadow-xs transition-transform dark:bg-white/6">
+          {getCategoryIcon(item.category || '')}
         </div>
-        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-          <span className="font-medium text-gray-800 dark:text-gray-200">{item.category}</span> · {item.quantity} {item.unit}
-        </p>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="truncate font-bold text-gray-900 dark:text-gray-100 text-sm sm:text-base">
+              {item.item_name}
+            </p>
+            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${badgeStyle}`}>
+              {expiration.text}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            <span className="font-semibold text-gray-700 dark:text-gray-300">{item.category || 'Uncategorised'}</span>
+            {' · '}
+            <span className="font-medium">{item.quantity} {item.unit}</span>
+          </p>
+        </div>
       </div>
-      <div className="flex shrink-0 gap-2">
+
+      {/* Tactile Duolingo 3D Push-Buttons */}
+      <div className="flex shrink-0 items-center gap-2">
         <button
           onClick={() => editDialog.current?.showModal()}
-          className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${editBtnStyle}`}
+          className="duo-btn-neutral px-3 py-1.5 text-xs cursor-pointer"
         >
           Edit
         </button>
         <button
           onClick={() => consumeDialog.current?.showModal()}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${consumeBtnStyle}`}
+          className="duo-btn-emerald px-3.5 py-1.5 text-xs cursor-pointer"
         >
           Consume
         </button>
       </div>
 
+      {/* ── Edit dialog ────────────────────────────────────────── */}
       <dialog
         ref={editDialog}
         onClick={(e) => e.target === editDialog.current && editDialog.current.close()}
-        className="m-auto w-full max-w-md rounded-xl p-0 shadow-xl backdrop:bg-black/60 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100"
+        className="m-auto w-full max-w-md rounded-3xl border border-gray-200/80 p-0 shadow-2xl backdrop:bg-black/60 bg-white dark:border-white/10 dark:bg-[#1e2330] text-gray-900 dark:text-gray-100 overflow-hidden"
       >
-        <div className="p-5">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-gray-100">
-            Edit {item.item_name}
+        <div className="p-6">
+          <h2 className="mb-4 text-lg font-extrabold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+            <span>✏️ Edit {item.item_name}</span>
           </h2>
           <ItemForm
             initial={item}
-            submitLabel="Save"
+            submitLabel="Save Changes"
             onCancel={() => editDialog.current?.close()}
             onSubmit={async (p) => {
               await onUpdate(item.id, p)
@@ -103,12 +121,13 @@ export default function ItemCard({ item, onUpdate, onConsume, activeCategory }: 
         </div>
       </dialog>
 
+      {/* ── Consume dialog ─────────────────────────────────────── */}
       <dialog
         ref={consumeDialog}
         onClick={(e) => e.target === consumeDialog.current && consumeDialog.current.close()}
-        className="m-auto w-full max-w-md rounded-xl p-0 shadow-xl backdrop:bg-black/60 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100"
+        className="m-auto w-full max-w-md rounded-3xl border border-gray-200/80 p-0 shadow-2xl backdrop:bg-black/60 bg-white dark:border-white/10 dark:bg-[#1e2330] text-gray-900 dark:text-gray-100 overflow-hidden"
       >
-        <div className="p-5">
+        <div className="p-6">
           <ConsumeForm
             key={`${item.id}-${item.quantity}`}
             item={item}
