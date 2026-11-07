@@ -29,11 +29,8 @@ function MainContent() {
           <div className="flex items-center gap-2.5 group cursor-pointer" onClick={() => setTab('inventory')}>
             <Mascot size="sm" mood={tab === 'recipes' ? 'excited' : 'happy'} speech="Stay frosty!" />
             <div>
-              <h1 className="text-base font-extrabold tracking-tight text-gray-900 dark:text-white flex items-center gap-1.5">
+              <h1 className="text-base font-extrabold tracking-tight text-gray-900 dark:text-white">
                 Fridge Vision
-                <span className="hidden sm:inline-block rounded-md bg-emerald-100 px-1.5 py-0.2 text-[10px] font-extrabold uppercase text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                  Pro
-                </span>
               </h1>
             </div>
           </div>
