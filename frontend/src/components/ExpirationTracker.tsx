@@ -67,7 +67,7 @@ export default function ExpirationTracker({
           className={`${blockBase} ${
             selectedCategory === 'red'
               ? 'border-red-500 bg-red-100 shadow-[0_2px_0_#ef4444] translate-y-1 ring-2 ring-red-400 dark:border-emerald-400 dark:bg-emerald-950/90 dark:ring-emerald-400 dark:shadow-[0_2px_0_#10b981]'
-              : 'border-red-300 bg-red-50/70 shadow-[0_4px_0_#fca5a5] hover:-translate-y-0.5 hover:shadow-[0_5px_0_#f87171] dark:border-emerald-800/80 dark:bg-emerald-950/40 dark:shadow-[0_4px_0_#065f46]'
+              : 'border-red-300 bg-red-50/70 shadow-[0_4px_0_#fca5a5] hover:-translate-y-0.5 hover:shadow-[0_5px_0_#f87171] dark:border-emerald-800/80 dark:bg-emerald-950/40 dark:shadow-[0_4px_0_#065f46] dark:hover:shadow-[0_5px_0_#059669]'
           }`}
         >
           <div>
@@ -121,7 +121,7 @@ export default function ExpirationTracker({
           className={`${blockBase} ${
             selectedCategory === 'yellow'
               ? 'border-amber-500 bg-amber-100 shadow-[0_2px_0_#f59e0b] translate-y-1 ring-2 ring-amber-400 dark:border-sky-400 dark:bg-sky-950/90 dark:ring-sky-400 dark:shadow-[0_2px_0_#0284c7]'
-              : 'border-amber-300 bg-amber-50/70 shadow-[0_4px_0_#fde68a] hover:-translate-y-0.5 hover:shadow-[0_5px_0_#fcd34d] dark:border-sky-800/80 dark:bg-sky-950/40 dark:shadow-[0_4px_0_#075985]'
+              : 'border-amber-300 bg-amber-50/70 shadow-[0_4px_0_#fde68a] hover:-translate-y-0.5 hover:shadow-[0_5px_0_#fcd34d] dark:border-sky-800/80 dark:bg-sky-950/40 dark:shadow-[0_4px_0_#075985] dark:hover:shadow-[0_5px_0_#0284c7]'
           }`}
         >
           <div>
@@ -175,7 +175,7 @@ export default function ExpirationTracker({
           className={`${blockBase} ${
             selectedCategory === 'green'
               ? 'border-emerald-500 bg-emerald-100 shadow-[0_2px_0_#10b981] translate-y-1 ring-2 ring-emerald-400 dark:border-purple-400 dark:bg-purple-950/90 dark:ring-purple-400 dark:shadow-[0_2px_0_#7c3aed]'
-              : 'border-emerald-300 bg-emerald-50/70 shadow-[0_4px_0_#a7f3d0] hover:-translate-y-0.5 hover:shadow-[0_5px_0_#6ee7b7] dark:border-purple-800/80 dark:bg-purple-950/40 dark:shadow-[0_4px_0_#581c87]'
+              : 'border-emerald-300 bg-emerald-50/70 shadow-[0_4px_0_#a7f3d0] hover:-translate-y-0.5 hover:shadow-[0_5px_0_#6ee7b7] dark:border-purple-800/80 dark:bg-purple-950/40 dark:shadow-[0_4px_0_#581c87] dark:hover:shadow-[0_5px_0_#7c3aed]'
           }`}
         >
           <div>

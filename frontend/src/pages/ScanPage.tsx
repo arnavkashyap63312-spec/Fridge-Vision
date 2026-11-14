@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import ScanUpload from '../components/ScanUpload'
-import Mascot from '../components/Mascot'
 import Confetti from '../components/Confetti'
 import type { FridgeItem } from '../api/types'
 
@@ -24,16 +23,13 @@ export default function ScanPage({ onViewInventory }: Props) {
       <Confetti trigger={showConfetti} onComplete={() => setShowConfetti(false)} />
 
       <section className="animate-duo-slide-up rounded-3xl border border-gray-200/90 bg-white p-6 shadow-xs dark:border-white/8 dark:bg-[#1e2330]">
-        <div className="flex items-center gap-3 mb-4">
-          <Mascot size="sm" mood="thinking" speech="Show me!" />
-          <div>
-            <h2 className="text-base font-black text-gray-900 dark:text-gray-100">
-              Scan Photo or Receipt
-            </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Our AI vision instantly logs items and predicts expiration times.
-            </p>
-          </div>
+        <div className="mb-4">
+          <h2 className="text-base font-black text-gray-900 dark:text-gray-100">
+            Scan Photo or Receipt
+          </h2>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Our AI vision instantly logs items and predicts expiration times.
+          </p>
         </div>
 
         <ScanUpload onScanned={handleScanned} />

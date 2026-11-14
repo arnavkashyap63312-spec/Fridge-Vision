@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { useSettings } from '../context/useSettings'
 import { useInventory } from '../hooks/useInventory'
-import Mascot from '../components/Mascot'
 import { CATEGORIES } from '../api/types'
 import { getCategoryIcon } from '../utils/categories'
 
@@ -43,16 +42,13 @@ export default function SettingsPage() {
   return (
     <div className="space-y-5">
       <div className="animate-duo-slide-up rounded-3xl border border-gray-200/90 bg-white p-6 shadow-xs dark:border-white/8 dark:bg-[#1e2330]">
-        <div className="flex items-center gap-3">
-          <Mascot size="sm" mood="happy" speech="Customise!" />
-          <div>
-            <h2 className="text-base font-black text-gray-900 dark:text-gray-100">
-              Settings &amp; Preferences
-            </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Tune your fridge vision experience to suit your kitchen habits.
-            </p>
-          </div>
+        <div>
+          <h2 className="text-base font-black text-gray-900 dark:text-gray-100">
+            Settings &amp; Preferences
+          </h2>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Tune your fridge vision experience to suit your kitchen habits.
+          </p>
         </div>
 
         <div className="mt-6 divide-y divide-gray-100 dark:divide-white/6">

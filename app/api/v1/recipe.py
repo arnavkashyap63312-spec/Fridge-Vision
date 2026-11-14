@@ -163,6 +163,13 @@ def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
     # RECIPE TODO 8: If the fridge is empty there's nothing to cook with, so stop here.
     # Raise a 400 Bad Request with a message telling the user to add items first.
     # Hint: copy the HTTPException shape from update_recipe, but with a different status code.
+    if not fridge_items:
+        logger.warning("Recipe generation failed: Fridge is empty.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your fridge is empty, please add items before generating recipes."
+        )
+
 
     # RECIPE TODO 9: Turn each fridge item into one readable line for the AI, e.g. "Eggs (6 items)".
     # The quantity stops the AI from planning 6 eggs when there are only 2.
@@ -179,5 +186,6 @@ def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
         raise
 
     # RECIPE TODO 11: Log at INFO how many recipes the AI generated.
-
+    logger.info("Successfully generated %s recipes.", recipes)
+    
     return recipes

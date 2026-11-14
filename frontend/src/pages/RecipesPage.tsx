@@ -3,7 +3,6 @@ import { useRecipes } from '../hooks/useRecipes'
 import RecipeCard from '../components/RecipeCard'
 import RecipeDetailModal from '../components/RecipeDetailModal'
 import RecipeFormModal from '../components/RecipeFormModal'
-import Mascot from '../components/Mascot'
 import Confetti from '../components/Confetti'
 import type { Recipe, RecipePayload } from '../api/types'
 
@@ -77,21 +76,18 @@ export default function RecipesPage() {
 
       {/* ── Top Header ─────────────────────────────────────────── */}
       <div className="animate-duo-slide-up flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Mascot size="sm" mood="excited" speech="Yum!" />
-          <div>
-            <h2 className="text-lg font-black text-gray-900 dark:text-gray-100 flex items-center gap-2">
-              <span>Recipes</span>
-              {!loading && (
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                  {recipes.length}
-                </span>
-              )}
-            </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Cook delicious meals with what you already have.
-            </p>
-          </div>
+        <div>
+          <h2 className="text-lg font-black text-gray-900 dark:text-gray-100 flex items-center gap-2">
+            <span>Recipes</span>
+            {!loading && (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                {recipes.length}
+              </span>
+            )}
+          </h2>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Cook delicious meals with what you already have.
+          </p>
         </div>
 
         <button
@@ -211,8 +207,8 @@ export default function RecipesPage() {
           </ul>
         ) : recipes.length === 0 ? (
           <div className="animate-duo-slide-up flex flex-col items-center justify-center rounded-3xl border border-gray-200/90 bg-white p-8 sm:p-12 text-center shadow-xs dark:border-white/8 dark:bg-[#1e2330]">
-            <Mascot mood="excited" size="lg" speech="Let's cook something!" />
-            <p className="mt-3 text-base font-extrabold text-gray-800 dark:text-gray-100">
+            <span className="text-4xl mb-2">🍳</span>
+            <p className="mt-1 text-base font-extrabold text-gray-800 dark:text-gray-100">
               No recipes saved yet
             </p>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 mb-5 max-w-sm">

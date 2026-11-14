@@ -1,7 +1,6 @@
 import { useState, useRef, useMemo } from 'react'
 import ItemCard from '../components/ItemCard'
 import ExpirationTracker from '../components/ExpirationTracker'
-import Mascot from '../components/Mascot'
 import Confetti from '../components/Confetti'
 import { getCategoryIcon } from '../utils/categories'
 import { useInventory } from '../hooks/useInventory'
@@ -181,8 +180,8 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
               </div>
             ) : items.length === 0 ? (
               <div className="animate-duo-slide-up flex flex-col items-center justify-center rounded-3xl border border-gray-100 bg-gray-50/70 p-8 text-center dark:border-white/6 dark:bg-white/3">
-                <Mascot mood="waving" size="lg" speech="Your fridge is empty!" />
-                <p className="mt-3 text-base font-extrabold text-gray-800 dark:text-gray-100">
+                <span className="text-4xl mb-2">🧊</span>
+                <p className="mt-1 text-base font-extrabold text-gray-800 dark:text-gray-100">
                   Ready to stock up?
                 </p>
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 mb-5 max-w-xs">

@@ -20,6 +20,9 @@ For each recipe:
 - When an ingredient comes from the fridge, use the fridge item name exactly as listed, without the quantity in parentheses.
 - Basic staples (salt, pepper, oil, water) are fine. Mark garnishes and nice-to-have extras as optional.
 - Keep steps short, one action per step, in order.
+- Do NOT use more of an item than the fridge currently has. (e.g. Making a recipe for six eggs whilst the fridge only contains two.)
+- Follow the meal type and dietary filters when they're given. If they are given perform multiple checks to make sure they follow.
+- Make sure to give a realistic prep_minutes, check with multiple sources before givign the correct prep_minutes. 
 """
 # RECIPE TODO 3: Add at least 3 more rules to RECIPE_PROMPT above, each as a "- " line. Cover:
 #   - not using MORE of an item than the fridge has (e.g. 6 eggs when there are 2)
@@ -74,8 +77,12 @@ class AIRecipeService:
 
         # RECIPE TODO 6: Log at INFO that the AI responded, and at DEBUG the raw text (response.text).
         # Hint: process_scan in ai_vision.py does the same two log lines.
+        logger.info("AI response received for recipe generation.")
+        logger.debug("Raw LLM output:\n%s", response.text)
 
         # RECIPE TODO 7: response.text is a JSON string. Turn it into a GeneratedRecipeList and
         # return just its list of recipes.
         # Hint: process_scan uses VisionScanResult.model_validate_json(raw_text). Use the same method here.
-        return []
+        recipes = List[GeneratedRecipeList.model_validate_json(response.text)]
+       
+        return recipes

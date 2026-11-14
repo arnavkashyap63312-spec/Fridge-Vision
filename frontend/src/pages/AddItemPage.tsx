@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import ItemForm from '../components/ItemForm'
-import Mascot from '../components/Mascot'
 import Confetti from '../components/Confetti'
 import { useInventory } from '../hooks/useInventory'
 
@@ -19,14 +18,11 @@ export default function AddItemPage({ onViewInventory }: Props) {
 
       <section className="animate-duo-slide-up rounded-3xl border border-gray-200/90 bg-white p-6 shadow-xs dark:border-white/8 dark:bg-[#1e2330]">
         <div className="mb-5 flex items-center justify-between border-b border-gray-100 pb-4 dark:border-white/6">
-          <div className="flex items-center gap-3">
-            <Mascot size="sm" mood="happy" speech="Fresh!" />
-            <div>
-              <h2 className="text-base font-black text-gray-900 dark:text-gray-100">Add Item</h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                Log a food item with quantity and expiration details.
-              </p>
-            </div>
+          <div>
+            <h2 className="text-base font-black text-gray-900 dark:text-gray-100">Add Item</h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Log a food item with quantity and expiration details.
+            </p>
           </div>
           <button
             type="button"
