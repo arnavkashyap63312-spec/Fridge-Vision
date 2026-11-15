@@ -1,57 +1,159 @@
-import type { SVGProps } from 'react'
-
 export type NavIconType = 'inventory' | 'add' | 'scan' | 'recipes' | 'settings'
 
-interface NavIconProps extends SVGProps<SVGSVGElement> {
+interface NavIconProps {
   active?: boolean
   className?: string
 }
 
-export function InventoryIcon({ active = false, className = 'w-6 h-6', ...props }: NavIconProps) {
+export function InventoryIcon({ active = false, className = 'w-6 h-6' }: NavIconProps) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
+    <div
+      className={`relative inline-flex items-center justify-center shrink-0 ${className}`}
+      style={{
+        perspective: '90px',
+        perspectiveOrigin: '82% 50%',
+      }}
       aria-hidden="true"
-      {...props}
     >
-      <defs>
-        <linearGradient id="fv-fridge-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={active ? '#a5f3fc' : '#7dd3fc'} />
-          <stop offset="30%" stopColor={active ? '#38bdf8' : '#38bdf8'} />
-          <stop offset="85%" stopColor="#0284c7" />
-          <stop offset="100%" stopColor="#0369a1" />
-        </linearGradient>
-        <linearGradient id="fv-handle-grad" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="100%" stopColor="#bae6fd" />
-        </linearGradient>
-      </defs>
-      {/* Ground Soft Shadow */}
-      <ellipse cx="12" cy="21.5" rx="7" ry="1.4" fill="#000000" opacity="0.28" />
-      {/* 3D Depth / Bottom Bevel */}
-      <rect x="4.5" y="3.8" width="15" height="17" rx="3.5" fill="#0369a1" />
-      {/* Front Face */}
-      <rect x="4.5" y="2.8" width="15" height="17" rx="3.5" fill="url(#fv-fridge-grad)" />
-      {/* Top Specular Highlight */}
-      <path
-        d="M7.5 3.8h9c1.6 0 2.5 0.8 2.5 2v0.5c0-1.2-0.9-2-2.5-2h-9c-1.6 0-2.5 0.8-2.5 2V5.8c0-1.2 0.9-2 2.5-2z"
-        fill="#ffffff"
-        opacity={active ? 0.6 : 0.45}
-      />
-      {/* Horizontal Door Split (Freezer vs Main) */}
-      <line x1="4.5" y1="9.5" x2="19.5" y2="9.5" stroke="#0369a1" strokeWidth="1.2" strokeLinecap="round" />
-      <line x1="4.5" y1="10.3" x2="19.5" y2="10.3" stroke="#bae6fd" strokeWidth="0.7" opacity="0.8" strokeLinecap="round" />
-      {/* Top Digital Display Badge */}
-      <rect x="13.2" y="5.2" width="4.6" height="2.2" rx="1.1" fill="#0f172a" opacity="0.85" />
-      <rect x="14" y="5.8" width="1.8" height="0.9" rx="0.45" fill={active ? '#67e8f9' : '#38bdf8'} />
-      {/* Top Freezer Handle */}
-      <rect x="6.2" y="5.2" width="1.6" height="2.6" rx="0.8" fill="url(#fv-handle-grad)" />
-      {/* Bottom Fridge Handle */}
-      <rect x="6.2" y="11.5" width="1.6" height="4.8" rx="0.8" fill="url(#fv-handle-grad)" />
-    </svg>
+      {/* Refrigerator Body & Stationary Interior with Shelves, Apple & Cheese */}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="w-full h-full block"
+      >
+        <defs>
+          <linearGradient id="fv-f-body-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#7dd3fc" />
+            <stop offset="28%" stopColor="#38bdf8" />
+            <stop offset="85%" stopColor="#0284c7" />
+            <stop offset="100%" stopColor="#0369a1" />
+          </linearGradient>
+          <linearGradient id="fv-f-cavity-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#075985" />
+            <stop offset="100%" stopColor="#0369a1" />
+          </linearGradient>
+          <radialGradient id="fv-f-lamp" cx="50%" cy="0%" r="85%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity={active ? 0.95 : 0.3} />
+            <stop offset="45%" stopColor="#bae6fd" stopOpacity={active ? 0.65 : 0.15} />
+            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* Soft Ground Shadow */}
+        <ellipse cx="11.2" cy="22" rx="7.2" ry="1.4" fill="#000000" opacity="0.28" />
+
+        {/* 3D Outer Shell Depth */}
+        <rect x="3.5" y="3.2" width="14.5" height="18" rx="3.5" fill="#0369a1" />
+        {/* 3D Outer Shell Face */}
+        <rect x="3.5" y="2.2" width="14.5" height="18" rx="3.5" fill="url(#fv-f-body-grad)" />
+
+        {/* Specular Highlight on Shell */}
+        <path
+          d="M6.5 3h8.5c1.4 0 2.2 0.7 2.2 1.8v0.4c0-1.1-0.8-1.8-2.2-1.8H6.5c-1.4 0-2.2 0.7-2.2 1.8V4.8C4.3 3.7 5.1 3 6.5 3z"
+          fill="#ffffff"
+          opacity={active ? 0.65 : 0.5}
+        />
+
+        {/* Top Section (Freezer) */}
+        <rect x="11.8" y="4.5" width="4.5" height="2.2" rx="1.1" fill="#0f172a" opacity="0.88" />
+        <rect x="12.5" y="5.1" width="1.8" height="1" rx="0.5" fill={active ? '#67e8f9' : '#38bdf8'} />
+
+        {/* Horizontal Divider Ridge between Freezer & Fridge */}
+        <line x1="3.5" y1="9.2" x2="18" y2="9.2" stroke="#0369a1" strokeWidth="1.2" strokeLinecap="round" />
+        <line x1="3.5" y1="9.8" x2="18" y2="9.8" stroke="#bae6fd" strokeWidth="0.7" opacity="0.8" strokeLinecap="round" />
+
+        {/* FIXED INTERIOR CAVITY (Revealed when lower door swings open) */}
+        <rect x="4.6" y="10.2" width="12.4" height="9.4" rx="1.6" fill="url(#fv-f-cavity-grad)" />
+        {/* Overhead Light Glow with smooth fade */}
+        <rect
+          x="4.6"
+          y="10.2"
+          width="12.4"
+          height="6.2"
+          rx="1.6"
+          fill="url(#fv-f-lamp)"
+          className="transition-opacity duration-300"
+          style={{ opacity: active ? 1 : 0.2 }}
+        />
+
+        {/* Fixed Interior Shelf */}
+        <line x1="4.6" y1="14.8" x2="17" y2="14.8" stroke="#ffffff" strokeWidth="0.8" strokeLinecap="round" />
+        <line x1="4.6" y1="15.4" x2="17" y2="15.4" stroke="#0284c7" strokeWidth="0.4" strokeLinecap="round" />
+
+        {/* UPPER SHELF: Shiny Red Apple with Green Stem */}
+        <circle cx="13.2" cy="12.8" r="1.6" fill="#ef4444" />
+        <circle cx="12.7" cy="12.2" r="0.5" fill="#ffffff" opacity="0.75" />
+        <path d="M13.2 11.2c0.2-0.5 0.7-0.6 1.1-0.4" stroke="#22c55e" strokeWidth="0.6" strokeLinecap="round" />
+
+        {/* LOWER SHELF: Yellow Cheese Block */}
+        <rect x="11.2" y="16.8" width="4.4" height="2.2" rx="0.5" fill="#fbbf24" />
+        <rect x="11.5" y="17.1" width="3.8" height="0.5" rx="0.25" fill="#fef08a" opacity="0.85" />
+        <circle cx="12.4" cy="18.2" r="0.35" fill="#d97706" opacity="0.45" />
+      </svg>
+
+      {/* SINGLE LOWER DOOR (Hinged consistently on the right edge, rotating in 3D) */}
+      <div
+        className="absolute pointer-events-none fridge-door-flap"
+        style={{
+          top: '40%',
+          left: '14.5%',
+          width: '60.4%',
+          height: '47.5%',
+          transform: active ? 'rotateY(-82deg)' : 'rotateY(0deg)',
+        }}
+      >
+        <svg
+          viewBox="0 0 14.5 11.4"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className="w-full h-full block overflow-visible"
+        >
+          <defs>
+            <linearGradient id="fv-f-door-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#7dd3fc" />
+              <stop offset="30%" stopColor="#38bdf8" />
+              <stop offset="85%" stopColor="#0284c7" />
+              <stop offset="100%" stopColor="#0369a1" />
+            </linearGradient>
+            <linearGradient id="fv-f-handle-grad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="100%" stopColor="#bae6fd" />
+            </linearGradient>
+          </defs>
+          {/* Door 3D Base */}
+          <path
+            d="M0 0.6h14.2c0.2 0 0.3 0.2 0.3 0.4v9.2c0 0.7-0.5 1.2-1.2 1.2H2.2C1 11.4 0 10.4 0 9.2V0.6z"
+            fill="#0369a1"
+          />
+          {/* Door Front Face */}
+          <path
+            d="M0 0h14.2c0.2 0 0.3 0.2 0.3 0.4v9c0 0.7-0.5 1.2-1.2 1.2H2.2C1 10.6 0 9.6 0 8.4V0z"
+            fill="url(#fv-f-door-grad)"
+          />
+          {/* Bottom-Left Specular Highlight */}
+          <path
+            d="M0 3.8v4.6c0 1.2 0.9 2.2 2.2 2.2H5.2"
+            stroke="#ffffff"
+            strokeWidth="0.7"
+            opacity="0.45"
+            strokeLinecap="round"
+          />
+          {/* Vertical White Pill Handle on Left Edge */}
+          <rect
+            x="1.8"
+            y="1.8"
+            width="1.6"
+            height="4.8"
+            rx="0.8"
+            fill="url(#fv-f-handle-grad)"
+            filter="drop-shadow(0 1px 1px rgba(0,0,0,0.25))"
+          />
+          {/* Hinge Edge Depth on Right */}
+          <rect x="13.7" y="0.2" width="0.8" height="10.2" fill="#bae6fd" opacity="0.3" />
+        </svg>
+      </div>
+    </div>
   )
 }
 

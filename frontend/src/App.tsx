@@ -23,9 +23,11 @@ function MainContent() {
   const [animKey, setAnimKey] = useState(0)
 
   const handleTabClick = (t: Tab) => {
-    setTab(t)
-    setAnimatingTab(t)
-    setAnimKey((prev) => prev + 1)
+    if (tab !== t) {
+      setTab(t)
+      setAnimatingTab(t)
+      setAnimKey((prev) => prev + 1)
+    }
   }
 
   return (
@@ -58,11 +60,10 @@ function MainContent() {
                   {/* Duolingo-style celebration sparks on active tab */}
                   {active && <NavSparks key={`sparks-${t}-${animKey}`} />}
 
-                  {/* 3D Dimensional Nav Icon with Antigravity click animation */}
+                  {/* 3D Dimensional Nav Icon with Antigravity / Door animation */}
                   <span
-                    key={`icon-${t}-${isAnimating ? animKey : 'idle'}`}
                     className={`inline-flex items-center justify-center shrink-0 w-6 h-6 ${
-                      isAnimating
+                      isAnimating && t !== 'inventory'
                         ? 'animate-nav-antigravity'
                         : active
                         ? 'scale-105'
