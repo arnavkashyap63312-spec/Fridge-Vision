@@ -508,13 +508,584 @@ dialog::backdrop {
   background-size: 200% 100%;
 }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.15);
-  border-radius: 9999px;
+/* Scrollbar — hidden */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
+/* ─────────────────────────────────────────────
+   Add Item — Refined Grocery Toss Animation
+   Sequence: Idle -> Anticipation -> Launch -> Airborne Apex -> Falling Gravity -> Catch -> Settle
+   Ultra-smooth with dense keyframe interpolation across the jump trajectory
+   ───────────────────────────────────────────── */
+
+@keyframes additem-basket-toss {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  7% {
+    /* Anticipation start: basket begins coiling down */
+    transform: translateY(0.6px) scale(1.03, 0.96);
+  }
+  13% {
+    /* Full anticipation squash */
+    transform: translateY(1.3px) scale(1.07, 0.91);
+  }
+  19% {
+    /* Launch upward thrust */
+    transform: translateY(-0.8px) scale(0.97, 1.03);
+  }
+  25% {
+    /* Snappy launch apex */
+    transform: translateY(-1.5px) scale(0.96, 1.05);
+  }
+  33% {
+    /* Recovering smoothly */
+    transform: translateY(-0.5px) scale(0.99, 1.01);
+  }
+  40% {
+    /* Neutral resting upright while groceries are airborne */
+    transform: translateY(0) scale(1, 1);
+  }
+  72% {
+    /* Ready to receive groceries */
+    transform: translateY(0) scale(1, 1);
+  }
+  78% {
+    /* Apple catch impact */
+    transform: translateY(1.0px) scale(1.05, 0.93);
+  }
+  81% {
+    /* Carrot catch impact - full satisfying squish */
+    transform: translateY(1.6px) scale(1.08, 0.90);
+  }
+  86% {
+    /* Spring rebound overshoot */
+    transform: translateY(-0.9px) scale(0.97, 1.03);
+  }
+  92% {
+    /* Cushioned settle */
+    transform: translateY(0.3px) scale(1.01, 0.99);
+  }
+  97% {
+    /* Micro dampening */
+    transform: translateY(-0.1px) scale(1, 1);
+  }
+  100% {
+    /* Fully settled idle */
+    transform: translateY(0) scale(1, 1);
+  }
 }
-.dark ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); }
+
+@keyframes additem-apple-toss {
+  0% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  7% {
+    /* Anticipation dip */
+    transform: translate(0px, 0.4px) rotate(0deg);
+  }
+  13% {
+    /* Maximum anticipation crouch */
+    transform: translate(0px, 0.95px) rotate(0deg);
+  }
+  18% {
+    /* Initial launch pop upward */
+    transform: translate(-0.4px, -1.6px) rotate(-3deg);
+  }
+  24% {
+    /* Rapid upward acceleration */
+    transform: translate(-0.9px, -3.8px) rotate(-6.5deg);
+  }
+  30% {
+    /* Curving smoothly leftward */
+    transform: translate(-1.5px, -5.6px) rotate(-10deg);
+  }
+  36% {
+    /* Continuing upward arc */
+    transform: translate(-1.9px, -6.9px) rotate(-13deg);
+  }
+  42% {
+    /* Decelerating against gravity */
+    transform: translate(-2.3px, -7.8px) rotate(-15.5deg);
+  }
+  48% {
+    /* Approaching apex float */
+    transform: translate(-2.55px, -8.3px) rotate(-17.5deg);
+  }
+  53% {
+    /* Apex float (weightless suspension) */
+    transform: translate(-2.6px, -8.4px) rotate(-18.5deg);
+  }
+  58% {
+    /* Cresting apex */
+    transform: translate(-2.4px, -8.1px) rotate(-17deg);
+  }
+  63% {
+    /* Beginning gravity descent */
+    transform: translate(-2.0px, -7.0px) rotate(-14.5deg);
+  }
+  68% {
+    /* Accelerating downward */
+    transform: translate(-1.5px, -5.4px) rotate(-11deg);
+  }
+  72% {
+    /* Dropping toward basket rim */
+    transform: translate(-0.9px, -3.4px) rotate(-7deg);
+  }
+  75% {
+    /* Passing behind front rim */
+    transform: translate(-0.3px, -1.2px) rotate(-2deg);
+  }
+  78% {
+    /* Landing impact inside basket */
+    transform: translate(0px, 0.7px) rotate(1.5deg);
+  }
+  83% {
+    /* Absorbing catch squish */
+    transform: translate(0px, 0.4px) rotate(0.8deg);
+  }
+  88% {
+    /* Rebound micro-bounce */
+    transform: translate(0px, -0.6px) rotate(-0.8deg);
+  }
+  94% {
+    /* Micro dampening */
+    transform: translate(0px, 0.2px) rotate(0.2deg);
+  }
+  100% {
+    /* Fully settled */
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+}
+
+@keyframes additem-carrot-toss {
+  0% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  7% {
+    /* Anticipation dip */
+    transform: translate(0px, 0.4px) rotate(0deg);
+  }
+  13% {
+    /* Maximum anticipation crouch */
+    transform: translate(0px, 0.95px) rotate(0deg);
+  }
+  18% {
+    /* Initial launch pop upward */
+    transform: translate(0.4px, -1.8px) rotate(3.5deg);
+  }
+  24% {
+    /* Rapid upward acceleration */
+    transform: translate(0.9px, -4.0px) rotate(7.5deg);
+  }
+  30% {
+    /* Curving smoothly rightward */
+    transform: translate(1.5px, -6.0px) rotate(12deg);
+  }
+  36% {
+    /* Continuing upward arc */
+    transform: translate(2.0px, -7.5px) rotate(16.5deg);
+  }
+  42% {
+    /* Decelerating against gravity */
+    transform: translate(2.4px, -8.5px) rotate(20.5deg);
+  }
+  48% {
+    /* Approaching apex float */
+    transform: translate(2.7px, -9.1px) rotate(24deg);
+  }
+  55% {
+    /* Apex float (staggered slightly higher than apple) */
+    transform: translate(2.8px, -9.3px) rotate(26.5deg);
+  }
+  60% {
+    /* Cresting apex */
+    transform: translate(2.6px, -8.9px) rotate(25deg);
+  }
+  65% {
+    /* Beginning gravity descent */
+    transform: translate(2.2px, -7.8px) rotate(21.5deg);
+  }
+  70% {
+    /* Accelerating downward */
+    transform: translate(1.6px, -5.9px) rotate(16deg);
+  }
+  74% {
+    /* Dropping toward basket rim */
+    transform: translate(1.0px, -3.7px) rotate(10deg);
+  }
+  78% {
+    /* Passing behind front rim */
+    transform: translate(0.3px, -1.2px) rotate(4deg);
+  }
+  81% {
+    /* Landing impact inside basket */
+    transform: translate(0px, 0.7px) rotate(-1.5deg);
+  }
+  86% {
+    /* Absorbing catch squish */
+    transform: translate(0px, 0.3px) rotate(-0.6deg);
+  }
+  90% {
+    /* Rebound micro-bounce */
+    transform: translate(0px, -0.6px) rotate(0.8deg);
+  }
+  95% {
+    /* Micro dampening */
+    transform: translate(0px, 0.2px) rotate(-0.2deg);
+  }
+  100% {
+    /* Fully settled */
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+}
+
+/* Animation utility classes with high-rate interpolation */
+.additem-basket-toss {
+  animation: additem-basket-toss 0.88s cubic-bezier(0.25, 0.1, 0.25, 1) both;
+  will-change: transform;
+}
+
+.additem-apple-toss {
+  animation: additem-apple-toss 0.88s cubic-bezier(0.25, 0.1, 0.25, 1) both;
+  will-change: transform;
+}
+
+.additem-carrot-toss {
+  animation: additem-carrot-toss 0.88s cubic-bezier(0.25, 0.1, 0.25, 1) both;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .additem-basket-toss,
+  .additem-apple-toss,
+  .additem-carrot-toss {
+    animation: none !important;
+  }
+}
+
+/* ─────────────────────────────────────────────
+   Scan Icon — Camera Flash & Starburst Animation
+   Paced at 620ms based on the 24-frame reference sheet:
+   Phase 1: Idle
+   Phase 2 (0-16%): Flash preparation (tiny glint begins at upper-right flash area)
+   Phase 3 (16-42%): Flash activation (rays expand outward)
+   Phase 4 (42-56%): Maximum flash peak (brightest white-blue starburst)
+   Phase 5 (56-100%): Fade out & dissolve smoothly back to original appearance
+   ───────────────────────────────────────────── */
+
+@keyframes scan-starburst {
+  0% {
+    transform: scale(0) rotate(0deg);
+    opacity: 0;
+  }
+  14% {
+    /* Preparation: tiny blue-white spark */
+    transform: scale(0.25) rotate(4deg);
+    opacity: 0.65;
+  }
+  28% {
+    /* Flash activation: rapid outward expansion */
+    transform: scale(0.85) rotate(14deg);
+    opacity: 0.95;
+  }
+  44% {
+    /* Maximum flash peak */
+    transform: scale(1.05) rotate(20deg);
+    opacity: 1;
+    filter: drop-shadow(0 0 3px #38bdf8) drop-shadow(0 0 6px #ffffff);
+  }
+  54% {
+    /* Sustained bright peak */
+    transform: scale(1.0) rotate(22deg);
+    opacity: 0.98;
+    filter: drop-shadow(0 0 2px #38bdf8);
+  }
+  68% {
+    /* Starburst shrinking and fading */
+    transform: scale(0.65) rotate(27deg);
+    opacity: 0.6;
+  }
+  84% {
+    /* Residual glint */
+    transform: scale(0.3) rotate(32deg);
+    opacity: 0.25;
+  }
+  100% {
+    transform: scale(0) rotate(36deg);
+    opacity: 0;
+  }
+}
+
+@keyframes scan-halo {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  14% {
+    transform: scale(0.35);
+    opacity: 0.45;
+  }
+  32% {
+    transform: scale(0.95);
+    opacity: 0.85;
+  }
+  44% {
+    /* Maximum radial bloom */
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  54% {
+    transform: scale(1.05);
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(0.65);
+    opacity: 0.45;
+  }
+  86% {
+    transform: scale(0.3);
+    opacity: 0.15;
+  }
+  100% {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+}
+
+@keyframes scan-lens-glint {
+  0%, 14% {
+    opacity: 0;
+  }
+  32% {
+    opacity: 0.6;
+  }
+  44%, 54% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.4;
+  }
+  90%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes scan-bevel-glint {
+  0%, 14% {
+    opacity: 0;
+  }
+  32% {
+    opacity: 0.55;
+  }
+  44%, 54% {
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.35;
+  }
+  90%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes scan-flash-window {
+  0% {
+    filter: brightness(1);
+  }
+  44%, 54% {
+    filter: brightness(2.4) drop-shadow(0 0 4px #ffffff);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
+@keyframes scan-wiggle {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  16% {
+    /* Tactile shutter press */
+    transform: translateY(0.6px) rotate(-1.8deg) scale(0.98);
+  }
+  32% {
+    /* Flash pop recoil */
+    transform: translateY(-0.8px) rotate(2.2deg) scale(1.02);
+  }
+  48% {
+    /* Flash peak kick */
+    transform: translateY(0.4px) rotate(-1.5deg) scale(1.01);
+  }
+  64% {
+    /* Spring rebound */
+    transform: translateY(-0.3px) rotate(1.0deg) scale(1);
+  }
+  80% {
+    /* Micro settle */
+    transform: translateY(0.1px) rotate(-0.4deg) scale(1);
+  }
+  100% {
+    /* Settled */
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+.animate-scan-starburst {
+  animation: scan-starburst 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-scan-halo {
+  animation: scan-halo 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-scan-lens-glint {
+  animation: scan-lens-glint 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-scan-bevel-glint {
+  animation: scan-bevel-glint 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-scan-flash-window {
+  animation: scan-flash-window 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-scan-wiggle {
+  animation: scan-wiggle 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-scan-starburst,
+  .animate-scan-halo,
+  .animate-scan-lens-glint,
+  .animate-scan-bevel-glint,
+  .animate-scan-flash-window,
+  .animate-scan-wiggle {
+    animation: none !important;
+  }
+}
+
+/* ─────────────────────────────────────────────
+   Recipes Cookbook Smooth Opening & Closing Animation
+   ───────────────────────────────────────────── */
+
+.cookbook-cover {
+  transform-origin: 6.6px 11px;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.38s cubic-bezier(0.34, 1.25, 0.64, 1),
+    opacity 0.28s ease;
+  will-change: transform, opacity;
+}
+
+.cookbook-cover.is-closed {
+  transform: scale(1) rotateY(0deg) translateX(0);
+  opacity: 1;
+}
+
+.cookbook-cover.is-open {
+  transform: scale(0.85) rotateY(-85deg) translateX(-4.5px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cookbook-pages {
+  transform-origin: 12px 11px;
+  transition:
+    transform 0.38s cubic-bezier(0.34, 1.4, 0.64, 1),
+    opacity 0.28s ease;
+  will-change: transform, opacity;
+}
+
+.cookbook-pages.is-open {
+  transform: scaleX(1) scaleY(1);
+  opacity: 1;
+}
+
+.cookbook-pages.is-closed {
+  transform: scaleX(0.18) scaleY(0.85);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cookbook-ribbon {
+  transform-origin: 12px 16px;
+  transition:
+    transform 0.40s cubic-bezier(0.34, 1.5, 0.64, 1),
+    opacity 0.28s ease;
+  will-change: transform, opacity;
+}
+
+.cookbook-ribbon.is-open {
+  transform: scaleY(1) rotate(0deg);
+  opacity: 1;
+}
+
+.cookbook-ribbon.is-closed {
+  transform: scaleY(0.3) rotate(-14deg);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cookbook-cover,
+  .cookbook-pages,
+  .cookbook-ribbon {
+    transition: none !important;
+    transform: none !important;
+  }
+}
 
 
+
+
+/* ─────────────────────────────────────────────
+   Settings Gear Spin Animation
+   ───────────────────────────────────────────── */
+
+@keyframes gear-spin {
+  0%   { transform: rotate(0deg); }
+  70%  { transform: rotate(390deg); }
+  85%  { transform: rotate(350deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes gear-glow-pulse {
+  0%   { opacity: 0; }
+  25%  { opacity: 1; }
+  75%  { opacity: 0.6; }
+  100% { opacity: 0; }
+}
+
+@keyframes gear-ring-pulse {
+  0%   { stroke: #34d399; stroke-width: 0.85px; }
+  30%  { stroke: #6ee7b7; stroke-width: 1.5px; }
+  70%  { stroke: #34d399; stroke-width: 1.1px; }
+  100% { stroke: #34d399; stroke-width: 0.85px; }
+}
+
+.animate-gear-spin {
+  animation: gear-spin 0.60s cubic-bezier(0.34, 1.3, 0.64, 1) both;
+  will-change: transform;
+}
+
+.animate-gear-glow {
+  animation: gear-glow-pulse 0.60s ease-out both;
+  will-change: opacity;
+}
+
+.animate-gear-ring-pulse {
+  animation: gear-ring-pulse 0.60s ease-out both;
+  will-change: stroke, stroke-width;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gear-spin,
+  .animate-gear-glow,
+  .animate-gear-ring-pulse {
+    animation: none !important;
+  }
+}
