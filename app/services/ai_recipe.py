@@ -35,6 +35,8 @@ For each recipe:
 class AIRecipeService:
     def __init__(self):
         gemini_api_key = settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY")
+        if not gemini_api_key:
+                    raise RuntimeError("GEMINI_API_KEY environment variable is missing in .env")
         # RECIPE TODO 4: If there is no API key, stop right away with a clear error instead of
         # failing later on the first request.
         # Hint: AIVisionService.__init__ in ai_vision.py does exactly this. Raise a RuntimeError.
@@ -60,6 +62,12 @@ class AIRecipeService:
         schema_str = json.dumps(GeneratedRecipeList.model_json_schema(), indent=2)
         system_instruction = f"{RECIPE_PROMPT}\n\nOutput your response strictly as valid JSON matching this exact schema:\n{schema_str}"
 
+        # print(fridge_items)
+
+        # print(request.user_request)
+        # print(request.meal_type)
+        # print(request.dietary_filters)
+
         # RECIPE TODO 5: Build the message we send the AI: what's in the fridge plus what the user asked for.
         # For fridge_items = ["Eggs (6 items)", "Milk (1 gallons)"] and a request with meal_type="breakfast",
         # contents should look like:
@@ -71,7 +79,25 @@ class AIRecipeService:
         #   User request: none
         # Use 'any' / 'none' when the user left a field empty.
         # Hint: "\n".join(...) puts each item on its own line; `request.meal_type or 'any'` handles empty values.
-        contents = ""
+        contents = "Fridge contents:"
+
+        for item in fridge_items:
+            contents += f"\n- {item}"
+
+        contents += f"\nMeal type: {request.meal_type}\nDietary filters:" 
+
+
+        if request.dietary_filters == []: 
+            contents += " None"
+        else:
+            for i, filter in enumerate(request.dietary_filters):
+                contents += f" {filter}"
+                if i != len(request.dietary_filters) - 1:
+                     contents += ","
+        
+        contents += f"\nUser request: {request.user_request}"
+
+        # print(contents)
 
         response = self._call_gemini_with_retry(contents, system_instruction)
 
@@ -83,6 +109,4 @@ class AIRecipeService:
         # RECIPE TODO 7: response.text is a JSON string. Turn it into a GeneratedRecipeList and
         # return just its list of recipes.
         # Hint: process_scan uses VisionScanResult.model_validate_json(raw_text). Use the same method here.
-        recipes = List[GeneratedRecipeList.model_validate_json(response.text)]
-       
-        return recipes
+        return GeneratedRecipeList.model_validate_json(response.text).recipes

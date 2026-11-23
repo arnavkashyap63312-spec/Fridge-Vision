@@ -17,7 +17,7 @@ class RecipeIngredientStatus(RecipeIngredient):
 class RecipeRequest(BaseModel):
     user_request: Optional[str] = None
     meal_type: Optional[str] = None
-    dietary_filters: Optional[bool] = False
+    dietary_filters: List[str] = []
     # RECIPE TODO 1: Add the 3 fields the user can send when asking the AI for recipes.
     # All must be optional so the user can hit "Generate" with nothing filled in.
     #   user_request     free text, e.g. "something quick with chicken"
@@ -38,7 +38,7 @@ class GeneratedRecipe(BaseModel):
 
 # Gemini output wrapper: the AI returns ONE JSON object holding a list of recipes.
 class GeneratedRecipeList(BaseModel):
-    recipe: List[GeneratedRecipe]
+    recipes: List[GeneratedRecipe]
     # RECIPE TODO 2: Add a single field named `recipes` that holds a list of GeneratedRecipe.
     # Hint: VisionScanResult in app/schemas/fridge.py wraps a list of ExtractedFridgeItem the same way.
 
