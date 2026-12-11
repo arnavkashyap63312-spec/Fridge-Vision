@@ -84,18 +84,11 @@ class AIRecipeService:
         for item in fridge_items:
             contents += f"\n- {item}"
 
-        contents += f"\nMeal type: {request.meal_type}\nDietary filters:" 
+        meal_type = request.meal_type.strip() if request.meal_type and request.meal_type.strip() else "any"
+        dietary = ", ".join(request.dietary_filters) if request.dietary_filters else "none"
+        user_req = request.user_request.strip() if request.user_request and request.user_request.strip() else "none"
 
-
-        if request.dietary_filters == []: 
-            contents += " None"
-        else:
-            for i, filter in enumerate(request.dietary_filters):
-                contents += f" {filter}"
-                if i != len(request.dietary_filters) - 1:
-                     contents += ","
-        
-        contents += f"\nUser request: {request.user_request}"
+        contents += f"\nMeal type: {meal_type}\nDietary filters: {dietary}\nUser request: {user_req}"
 
         # print(contents)
 

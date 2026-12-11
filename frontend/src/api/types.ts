@@ -46,3 +46,18 @@ export interface Recipe extends RecipePayload {
   updated_at: string
   can_make?: boolean
 }
+
+export interface RecipeGenerateRequest {
+  user_request?: string | null
+  meal_type?: string | null
+  dietary_filters?: string[]
+}
+
+export interface GeneratedRecipe {
+  title: string
+  steps: string[]
+  prep_minutes?: number | null
+  meal_type?: string | null
+  category?: string | null
+  ingredients: RecipeIngredient[]
+}

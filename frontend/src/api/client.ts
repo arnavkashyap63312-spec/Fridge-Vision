@@ -1,4 +1,12 @@
-import type { FridgeItem, FridgeItemPayload, Recipe, RecipePayload, ScanType } from './types'
+import type {
+  FridgeItem,
+  FridgeItemPayload,
+  GeneratedRecipe,
+  Recipe,
+  RecipeGenerateRequest,
+  RecipePayload,
+  ScanType,
+} from './types'
 
 const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api/v1`
 
@@ -52,3 +60,6 @@ export const updateRecipe = (id: string, payload: RecipePayload) =>
 
 export const deleteRecipe = (id: string) =>
   request<{ message: string }>(`/recipes/${id}`, { method: 'DELETE' })
+
+export const generateRecipes = (payload: RecipeGenerateRequest) =>
+  request<GeneratedRecipe[]>('/recipes/generate', json('POST', payload))

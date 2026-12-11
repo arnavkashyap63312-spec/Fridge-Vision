@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { Recipe, RecipeIngredient, RecipePayload } from '../api/types'
 
 interface Props {
-  initial?: Recipe | null
+  initial?: Recipe | RecipePayload | null
   isOpen: boolean
   onClose: () => void
   onSubmit: (payload: RecipePayload) => Promise<void>
@@ -12,6 +12,7 @@ const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert']
 const COMMON_CATEGORIES = ['Italian', 'Mexican', 'Asian', 'American', 'Mediterranean', 'Salad', 'Soup', 'Quick & Easy']
 
 export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: Props) {
+  const isEditing = Boolean(initial && 'id' in initial && initial.id)
   const [title, setTitle] = useState(initial?.title ?? '')
   const [prepMinutes, setPrepMinutes] = useState<string>(
     initial?.prep_minutes ? String(initial.prep_minutes) : ''
@@ -141,7 +142,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
       <div className="animate-jelly-pop relative my-8 w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl dark:bg-[#1e2330] text-gray-900 dark:text-gray-100 max-h-[90vh] overflow-y-auto border border-gray-200/90 dark:border-white/10">
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/6 pb-4">
           <h2 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
-            <span>{initial ? '✏️ Edit Recipe' : '🍳 Create Recipe'}</span>
+            <span>{isEditing ? '✏️ Edit Recipe' : '🍳 Create Recipe'}</span>
           </h2>
           <button
             type="button"
@@ -377,7 +378,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
               disabled={saving}
               className="duo-btn-emerald px-5 py-2 text-xs cursor-pointer disabled:opacity-50"
             >
-              {saving ? 'Saving…' : initial ? 'Save Changes' : 'Create Recipe'}
+              {saving ? 'Saving…' : isEditing ? 'Save Changes' : 'Create Recipe'}
             </button>
           </div>
         </form>

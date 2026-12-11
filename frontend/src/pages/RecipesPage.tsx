@@ -3,6 +3,7 @@ import { useRecipes } from '../hooks/useRecipes'
 import RecipeCard from '../components/RecipeCard'
 import RecipeDetailModal from '../components/RecipeDetailModal'
 import RecipeFormModal from '../components/RecipeFormModal'
+import AIRecipeModal from '../components/AIRecipeModal'
 import Confetti from '../components/Confetti'
 import type { Recipe, RecipePayload } from '../api/types'
 
@@ -16,9 +17,13 @@ export default function RecipesPage() {
   const [selectedMealType, setSelectedMealType] = useState<string>('all')
   const [showConfetti,     setShowConfetti]     = useState(false)
 
-  const [viewingRecipe, setViewingRecipe] = useState<Recipe | null>(null)
-  const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null)
-  const [isCreateOpen,  setIsCreateOpen]  = useState(false)
+  const [viewingRecipe,    setViewingRecipe]    = useState<Recipe | null>(null)
+  const [editingRecipe,    setEditingRecipe]    = useState<Recipe | null>(null)
+  const [isCreateOpen,     setIsCreateOpen]     = useState(false)
+  const [draftRecipe,      setDraftRecipe]      = useState<RecipePayload | null>(null)
+  const [draftKey,         setDraftKey]         = useState(0)
+  const [isAIGenerateOpen, setIsAIGenerateOpen] = useState(false)
+  const [aiModalKey,       setAiModalKey]       = useState(0)
 
   const mealTypes = useMemo(() => {
     const set = new Set<string>()
@@ -53,7 +58,25 @@ export default function RecipesPage() {
   const handleCreateRecipe = async (payload: RecipePayload) => {
     await create(payload)
     setIsCreateOpen(false)
+    setDraftRecipe(null)
     setShowConfetti(true)
+  }
+
+  const handleSaveGeneratedRecipe = async (payload: RecipePayload) => {
+    await create(payload)
+    setShowConfetti(true)
+  }
+
+  const handleEditGeneratedRecipe = (draft: RecipePayload) => {
+    setIsAIGenerateOpen(false)
+    setDraftRecipe(draft)
+    setDraftKey((k) => k + 1)
+    setIsCreateOpen(true)
+  }
+
+  const openAIGenerator = () => {
+    setAiModalKey((k) => k + 1)
+    setIsAIGenerateOpen(true)
   }
 
   const handleUpdateRecipe = async (payload: RecipePayload) => {
@@ -90,14 +113,27 @@ export default function RecipesPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsCreateOpen(true)}
-          className="duo-btn-emerald px-4 py-2 text-xs cursor-pointer flex items-center gap-1.5"
-        >
-          <span>➕</span>
-          <span>Add Recipe</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={openAIGenerator}
+            className="duo-btn-purple px-4 py-2 text-xs cursor-pointer flex items-center gap-1.5"
+          >
+            <span>✨</span>
+            <span>Generate with AI</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDraftRecipe(null)
+              setIsCreateOpen(true)
+            }}
+            className="duo-btn-emerald px-4 py-2 text-xs cursor-pointer flex items-center gap-1.5"
+          >
+            <span>➕</span>
+            <span>Add Recipe</span>
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -214,13 +250,25 @@ export default function RecipesPage() {
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 mb-5 max-w-sm">
               Add your favorite meals to get smart suggestions based on what's chilling in your fridge!
             </p>
-            <button
-              type="button"
-              onClick={() => setIsCreateOpen(true)}
-              className="duo-btn-emerald px-5 py-2.5 text-xs cursor-pointer"
-            >
-              ➕ Create Your First Recipe
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={openAIGenerator}
+                className="duo-btn-purple px-5 py-2.5 text-xs cursor-pointer"
+              >
+                ✨ Generate with AI
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftRecipe(null)
+                  setIsCreateOpen(true)
+                }}
+                className="duo-btn-emerald px-5 py-2.5 text-xs cursor-pointer"
+              >
+                ➕ Create Your First Recipe
+              </button>
+            </div>
           </div>
         ) : filteredRecipes.length === 0 ? (
           <div className="animate-duo-slide-up rounded-3xl border border-gray-200/90 bg-white p-8 text-center shadow-xs dark:border-white/8 dark:bg-[#1e2330]">
@@ -261,9 +309,21 @@ export default function RecipesPage() {
         onEdit={(r) => setEditingRecipe(r)}
         onDelete={remove}
       />
+      <AIRecipeModal
+        key={aiModalKey}
+        isOpen={isAIGenerateOpen}
+        onClose={() => setIsAIGenerateOpen(false)}
+        onSaveRecipe={handleSaveGeneratedRecipe}
+        onEditBeforeSave={handleEditGeneratedRecipe}
+      />
       <RecipeFormModal
+        key={draftRecipe ? `draft-${draftKey}` : 'new-recipe'}
+        initial={draftRecipe}
         isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
+        onClose={() => {
+          setIsCreateOpen(false)
+          setDraftRecipe(null)
+        }}
         onSubmit={handleCreateRecipe}
       />
       <RecipeFormModal

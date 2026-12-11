@@ -175,17 +175,27 @@ def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
     # The quantity stops the AI from planning 6 eggs when there are only 2.
     # Hint: a list comprehension over fridge_items using item.item_name, item.quantity and item.unit.
     #       Format the quantity with :g so 6.0 prints as "6" and 1.5 as "1.5".
-    names = []
+    names = [] # we want this to be a list of strings
+
+    # for item in fridge_items:
+    #     # item_str = str(item.item_name) + " (" + str(item.quantity) + " " + str(item.unit) + ")" 
+    #     item_str = f"{item.item_name} ({item.quantity:g} {item.unit})"
+    #     # construct the string e.g. "Eggs (6 items)"
+    #     print(item_str)
+
+    #     names.append(item_str)
+
+    names = [f"{item.item_name} ({item.quantity:g} {item.unit})" for item in fridge_items]
 
     try:
         recipes = ai_service.generate_recipes(names, request)
     except Exception as e:
-        # RECIPE TODO 10: The AI call failed. Log at ERROR with the traceback, then raise a
-        # 500 Internal Server Error whose detail includes str(e).
-        # Hint: the except block in upload_and_process_scan (scans.py) does exactly this.
-        raise
+        logger.error("Recipe generation failed", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"AI recipe generation failed: {str(e)}",
+        )
 
-    # RECIPE TODO 11: Log at INFO how many recipes the AI generated.
-    logger.info("Successfully generated %s recipes.", recipes)
+    logger.info("Successfully generated %d recipes.", len(recipes))
     
     return recipes
