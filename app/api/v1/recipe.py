@@ -177,6 +177,7 @@ def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
     #       Format the quantity with :g so 6.0 prints as "6" and 1.5 as "1.5".
     names = [] # we want this to be a list of strings
 
+
     # for item in fridge_items:
     #     # item_str = str(item.item_name) + " (" + str(item.quantity) + " " + str(item.unit) + ")" 
     #     item_str = f"{item.item_name} ({item.quantity:g} {item.unit})"
@@ -190,12 +191,16 @@ def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
     try:
         recipes = ai_service.generate_recipes(names, request)
     except Exception as e:
-        logger.error("Recipe generation failed", exc_info=True)
+        logger.error("Recipe Generation Failed")
+        # RECIPE TODO 10: The AI call failed. Log at ERROR with the traceback, then raise a
+        # 500 Internal Server Error whose detail includes str(e).
+        # Hint: the except block in upload_and_process_scan (scans.py) does exactly this.
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"AI recipe generation failed: {str(e)}",
+                    status_code=status.HTTP_500_Internal_Server_Error,
+                    detail="AI Call for Recipe Generation Failed",
         )
 
-    logger.info("Successfully generated %d recipes.", len(recipes))
+    # RECIPE TODO 11: Log at INFO how many recipes the AI generated.
+    logger.info("Successfully generated %s recipes.", recipes)
     
     return recipes
