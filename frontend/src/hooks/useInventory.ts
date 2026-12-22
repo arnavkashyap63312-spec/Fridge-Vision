@@ -58,6 +58,8 @@ export function useInventory() {
           unit: item.unit,
           image_url: item.image_url,
           expiration_date: item.expiration_date,
+          expiration_is_estimated: item.expiration_is_estimated,
+          icon_key: item.icon_key,
         })
       }),
   }

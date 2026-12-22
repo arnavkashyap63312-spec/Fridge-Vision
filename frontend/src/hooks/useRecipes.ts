@@ -24,14 +24,49 @@ export function useRecipes() {
     refresh()
   }, [refresh])
 
-  const run = async (fn: () => Promise<unknown>) => {
+  const create = async (p: RecipePayload): Promise<Recipe> => {
     try {
-      await fn()
+      const created = await api.createRecipe(p)
       await refresh()
+      return created
     } catch (e) {
       setError((e as Error).message)
       throw e
     }
+  }
+
+  const update = async (id: string, p: RecipePayload): Promise<Recipe> => {
+    try {
+      const updated = await api.updateRecipe(id, p)
+      await refresh()
+      return updated
+    } catch (e) {
+      setError((e as Error).message)
+      throw e
+    }
+  }
+
+  const remove = async (id: string) => {
+    try {
+      await api.deleteRecipe(id)
+      setRecipes((prev) => prev.filter((r) => r.id !== id))
+      setError(null)
+    } catch (e) {
+      setError((e as Error).message)
+      throw e
+    }
+  }
+
+  const toggleSave = async (id: string, is_saved: boolean): Promise<Recipe> => {
+    const updated = await api.setRecipeSaved(id, is_saved)
+    setRecipes((prev) => prev.map((r) => (r.id === id ? updated : r)))
+    return updated
+  }
+
+  const generateImage = async (id: string): Promise<Recipe> => {
+    const updated = await api.generateRecipeImage(id)
+    setRecipes((prev) => prev.map((r) => (r.id === id ? updated : r)))
+    return updated
   }
 
   return {
@@ -39,8 +74,10 @@ export function useRecipes() {
     loading,
     error,
     refresh,
-    create: (p: RecipePayload) => run(() => api.createRecipe(p)),
-    update: (id: string, p: RecipePayload) => run(() => api.updateRecipe(id, p)),
-    remove: (id: string) => run(() => api.deleteRecipe(id)),
+    create,
+    update,
+    remove,
+    toggleSave,
+    generateImage,
   }
 }

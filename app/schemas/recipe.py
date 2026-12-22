@@ -46,6 +46,10 @@ class GeneratedRecipeList(BaseModel):
 
 class RecipePayload(GeneratedRecipe):
     image_url: Optional[str] = None
+    is_saved: bool = False
+
+class RecipeSavePayload(BaseModel):
+    is_saved: bool
 
 # API Output
 class RecipeResponse(GeneratedRecipe):
@@ -54,6 +58,7 @@ class RecipeResponse(GeneratedRecipe):
     id: str
     user_id: str
     image_url: Optional[str] = None
+    is_saved: bool = False
     
     class Config:
         from_attributes = True  # Allows Pydantic to read ORM model objects directly

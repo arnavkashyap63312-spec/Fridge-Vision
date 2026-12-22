@@ -5,6 +5,7 @@ import type {
   Recipe,
   RecipeGenerateRequest,
   RecipePayload,
+  ScanPreviewResponse,
   ScanType,
 } from './types'
 
@@ -35,11 +36,21 @@ export const listItems = () => request<FridgeItem[]>('/fridge-items')
 export const addItem = (payload: FridgeItemPayload) =>
   request<FridgeItem>('/fridge-items', json('POST', payload))
 
+export const addItemsBulk = (payloads: FridgeItemPayload[]) =>
+  request<FridgeItem[]>('/fridge-items/bulk', json('POST', payloads))
+
 export const updateItem = (id: string, payload: FridgeItemPayload) =>
   request<FridgeItem>(`/fridge-items/${id}`, json('PUT', payload))
 
 export const consumeItem = (id: string) =>
   request<{ message: string }>(`/fridge-items/${id}`, { method: 'DELETE' })
+
+export function previewScan(scanType: ScanType, file: File) {
+  const form = new FormData()
+  form.append('scan_type', scanType)
+  form.append('file', file)
+  return request<ScanPreviewResponse>('/scans/preview', { method: 'POST', body: form })
+}
 
 export function uploadScan(scanType: ScanType, file: File) {
   const form = new FormData()
@@ -57,6 +68,12 @@ export const createRecipe = (payload: RecipePayload) =>
 
 export const updateRecipe = (id: string, payload: RecipePayload) =>
   request<Recipe>(`/recipes/${id}`, json('PUT', payload))
+
+export const setRecipeSaved = (id: string, is_saved: boolean) =>
+  request<Recipe>(`/recipes/${id}/save`, json('PATCH', { is_saved }))
+
+export const generateRecipeImage = (id: string) =>
+  request<Recipe>(`/recipes/${id}/image`, { method: 'POST' })
 
 export const deleteRecipe = (id: string) =>
   request<{ message: string }>(`/recipes/${id}`, { method: 'DELETE' })

@@ -1,6 +1,10 @@
 import { createContext } from 'react'
 
+export type ThemeMode = 'light' | 'dark' | 'system'
+
 export interface SettingsContextType {
+  theme: ThemeMode
+  setTheme: (value: ThemeMode) => void
   darkMode: boolean
   setDarkMode: (value: boolean) => void
   toggleDarkMode: () => void

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, JSON
+from sqlalchemy import Column, String, Integer, JSON, Boolean
 from datetime import datetime
 import uuid
 from app.core.database import Base
@@ -21,6 +21,7 @@ class RecipeModel(Base):
     steps = Column(JSON, nullable=False)
     prep_minutes = Column(Integer, nullable=True)
     image_url = Column(String, nullable=True)
+    is_saved = Column(Boolean, default=False, nullable=False)
 
     # Timestamps
     created_at = Column(String, default=lambda: datetime.now().isoformat())

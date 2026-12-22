@@ -1,16 +1,51 @@
-import { useState, type FormEvent } from 'react'
-import { uploadScan } from '../api/client'
-import type { FridgeItem, ScanType } from '../api/types'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
+import { AlertCircle, Camera, Loader2, ReceiptText, Upload, X } from 'lucide-react'
+import { previewScan } from '../api/client'
+import type { ScanPreviewResponse, ScanType } from '../api/types'
+import { Button } from './ui'
 
 interface Props {
-  onScanned: (items: FridgeItem[]) => void
+  onPreview: (preview: ScanPreviewResponse) => void
 }
 
-export default function ScanUpload({ onScanned }: Props) {
+const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+export default function ScanUpload({ onPreview }: Props) {
   const [scanType, setScanType] = useState<ScanType>('fridge_photo')
-  const [file,     setFile]     = useState<File | null>(null)
-  const [busy,     setBusy]     = useState(false)
-  const [error,    setError]    = useState<string | null>(null)
+  const [file, setFile] = useState<File | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const cameraInputRef = useRef<HTMLInputElement>(null)
+
+  const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    }
+  }, [previewUrl])
+
+  const selectFile = (candidate: File | null) => {
+    setError(null)
+    if (!candidate) {
+      setFile(null)
+      return
+    }
+    if (!ACCEPTED_TYPES.includes(candidate.type)) {
+      setError('Please choose a JPEG, PNG, or WEBP image.')
+      return
+    }
+    setFile(candidate)
+  }
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    setDragging(false)
+    const dropped = e.dataTransfer.files?.[0] ?? null
+    selectFile(dropped)
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -18,90 +53,186 @@ export default function ScanUpload({ onScanned }: Props) {
     setBusy(true)
     setError(null)
     try {
-      onScanned(await uploadScan(scanType, file))
-      setFile(null)
+      const result = await previewScan(scanType, file)
+      onPreview(result)
     } catch (err) {
-      setError((err as Error).message)
+      setError((err as Error).message || 'Scan failed. Please try another photo.')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Duolingo tactile segment selector */}
-      <fieldset className="flex gap-2">
-        {(['fridge_photo', 'receipt'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setScanType(t)}
-            className={`flex-1 py-2.5 px-3 text-xs font-black cursor-pointer rounded-2xl ${
-              scanType === t
-                ? 'duo-btn-emerald'
-                : 'duo-btn-neutral text-gray-600 dark:text-gray-300'
-            }`}
-          >
-            {t === 'fridge_photo' ? '📷 Fridge Photo' : '🧾 Receipt'}
-          </button>
-        ))}
+    <form onSubmit={handleSubmit} className="space-y-5">
+      {/* Fridge / Cart or Receipt toggle */}
+      <fieldset className="grid grid-cols-2 gap-2 rounded-[12px] border border-line bg-bg/70 p-1">
+        <legend className="sr-only">Scan type</legend>
+        {(
+          [
+            { id: 'fridge_photo', label: 'Fridge / Cart', icon: Camera },
+            { id: 'receipt', label: 'Receipt', icon: ReceiptText },
+          ] as const
+        ).map(({ id, label, icon: Icon }) => {
+          const active = scanType === id
+          return (
+            <button
+              key={id}
+              type="button"
+              disabled={busy}
+              onClick={() => setScanType(id)}
+              aria-pressed={active}
+              className={[
+                'flex items-center justify-center gap-2 rounded-[9px] px-3 py-2 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50',
+                active
+                  ? 'bg-primary text-primary-ink shadow-[var(--shadow-card)]'
+                  : 'text-muted hover:text-ink',
+              ].join(' ')}
+            >
+              <Icon size={16} strokeWidth={1.85} />
+              <span>{label}</span>
+            </button>
+          )
+        })}
       </fieldset>
 
-      {/* File upload drop area */}
-      <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
-        <span className="mb-1.5 block">Select Image (JPEG, PNG, WEBP)</span>
-        <div className="relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-300 p-6 text-center hover:border-emerald-500 hover:bg-emerald-50/20 dark:border-white/10 dark:hover:border-emerald-500/50 transition-all cursor-pointer">
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            capture="environment"
-            required
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="absolute inset-0 opacity-0 cursor-pointer"
-          />
-          <span className="text-3xl mb-1">📸</span>
-          <span className="text-xs font-extrabold text-gray-700 dark:text-gray-200">
-            {file ? file.name : 'Click or drag image to upload'}
-          </span>
-          <span className="text-[10px] text-gray-400 mt-0.5">
-            Supports camera capture on mobile
-          </span>
-        </div>
-      </label>
+      {/* Drag & drop zone or image preview */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(e) => selectFile(e.target.files?.[0] ?? null)}
+        className="sr-only"
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        capture="environment"
+        onChange={(e) => selectFile(e.target.files?.[0] ?? null)}
+        className="sr-only"
+      />
 
-      {/* Image preview */}
-      {file && (
-        <div className="animate-jelly-pop overflow-hidden rounded-2xl border border-gray-200 dark:border-white/10 max-h-64 flex justify-center bg-gray-50 dark:bg-black/20">
-          <img
-            src={URL.createObjectURL(file)}
-            alt="preview"
-            className="h-auto max-h-60 w-auto object-contain rounded-xl"
-          />
+      {!file ? (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault()
+            setDragging(true)
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={handleDrop}
+          onClick={() => fileInputRef.current?.click()}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click()
+          }}
+          className={[
+            'flex flex-col items-center justify-center rounded-[14px] border border-dashed px-6 py-10 text-center transition-colors cursor-pointer',
+            dragging
+              ? 'border-primary bg-primary-soft/50'
+              : 'border-line-strong bg-bg/50 hover:border-navy hover:bg-surface-hover',
+          ].join(' ')}
+        >
+          <span className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-[12px] border border-line bg-surface text-navy">
+            <Upload size={20} strokeWidth={1.75} />
+          </span>
+          <p className="text-sm font-medium text-ink">
+            {dragging ? 'Drop your image here' : 'Drag and drop a photo, or click to browse'}
+          </p>
+          <p className="mt-1 text-xs text-muted">JPEG, PNG, or WEBP</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={(e) => {
+                e.stopPropagation()
+                fileInputRef.current?.click()
+              }}
+            >
+              <Upload size={14} />
+              <span>Choose file</span>
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={(e) => {
+                e.stopPropagation()
+                cameraInputRef.current?.click()
+              }}
+            >
+              <Camera size={14} />
+              <span>Take photo</span>
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="relative overflow-hidden rounded-[14px] border border-line bg-bg/60 p-2">
+            {previewUrl && (
+              <img
+                src={previewUrl}
+                alt="Selected scan preview"
+                className="mx-auto max-h-72 w-auto rounded-[10px] object-contain"
+              />
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => selectFile(null)}
+              aria-label="Remove selected image"
+              className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/95 text-ink shadow-[var(--shadow-card)] hover:bg-surface-hover cursor-pointer disabled:opacity-50"
+            >
+              <X size={15} />
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-xs text-muted">
+            <span className="truncate">{file.name}</span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => fileInputRef.current?.click()}
+              className="shrink-0 font-medium text-navy hover:underline cursor-pointer disabled:opacity-50"
+            >
+              Replace image
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Error */}
+      {busy && (
+        <div className="flex items-center gap-3 rounded-[12px] border border-line bg-bg/70 px-4 py-3 text-sm text-ink">
+          <Loader2 size={17} className="shrink-0 animate-spin text-navy" />
+          <div>
+            <p className="font-medium">
+              {scanType === 'receipt' ? 'Reading your receipt…' : 'Looking for groceries…'}
+            </p>
+            <p className="text-xs text-muted">
+              This usually takes a few seconds. Nothing is saved until you review.
+            </p>
+          </div>
+        </div>
+      )}
+
       {error && (
-        <p className="rounded-2xl bg-red-100 p-3 text-xs font-bold text-red-800 border border-red-300">
-          ⚠️ {error}
-        </p>
+        <div className="flex items-start gap-2.5 rounded-[12px] border border-urgent-border bg-urgent-soft px-4 py-3 text-xs text-urgent-soft-ink">
+          <AlertCircle size={16} className="mt-0.5 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Couldn't scan this image</p>
+            <p className="mt-0.5 opacity-90">{error}</p>
+          </div>
+        </div>
       )}
 
-      {/* Submit Button */}
-      <button
-        type="submit"
-        disabled={busy || !file}
-        className="duo-btn-emerald w-full py-3 text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-      >
+      <Button type="submit" variant="primary" disabled={busy || !file} className="w-full py-3">
         {busy ? (
           <>
-            <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-            <span>Scanning… AI is analyzing items</span>
+            <Loader2 size={16} className="animate-spin" />
+            <span>Analyzing…</span>
           </>
         ) : (
-          <span>✨ Analyze with AI</span>
+          <span>Analyze with AI</span>
         )}
-      </button>
+      </Button>
     </form>
   )
 }

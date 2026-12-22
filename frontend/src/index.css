@@ -2,1090 +2,198 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ─────────────────────────────────────────────
-   Duolingo-Grade Animation System & Design Tokens
-   ───────────────────────────────────────────── */
+/* ─────────────────────────────────────────────────────────────
+   Fridge Vision — Warm Minimal Design System
+   Light mode is the default. Dark mode activates via `.dark`.
+   ───────────────────────────────────────────────────────────── */
 
-@theme {
-  /* Off-white / slate-charcoal surface palette */
-  --color-surface-50:  #f8f7f4;
-  --color-surface-100: #f1efea;
-  --color-surface-800: #1e2330;
-  --color-surface-900: #161b27;
-  --color-surface-950: #0f1319;
+:root {
+  color-scheme: light;
 
-  /* Elastic & spring easings inspired by Disney & Duolingo */
-  --ease-spring:       cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-spring-snappy: cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  --ease-jelly:        cubic-bezier(0.68, -0.55, 0.265, 1.55);
-  --ease-smooth:       cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-out-expo:     cubic-bezier(0.19, 1, 0.22, 1);
+  /* Core surfaces & ink */
+  --bg: #F7F2E8;
+  --surface: #FFFDF8;
+  --surface-subtle: #F1EBE0;
+  --surface-hover: #F5EFE4;
+  --text: #2B2D2F;
+  --text-muted: #66635C;
+  --border: #E6DDCC;
+  --border-strong: #D4C8B2;
+
+  /* Brand & semantic accents */
+  --primary: #F2A65A;
+  --primary-hover: #E99746;
+  --primary-ink: #2B2D2F;
+  --primary-soft: #FDEBD7;
+  --primary-soft-ink: #8C4E12;
+  --primary-border: #F2C99E;
+
+  --green: #2F5D46;
+  --green-soft: #E5EFE9;
+  --green-soft-ink: #244937;
+  --green-border: #BFD4C7;
+
+  --navy: #1F3A5F;
+  --navy-soft: #E8EEF5;
+
+  --urgent: #B4482F;
+  --urgent-soft: #F8E5DF;
+  --urgent-soft-ink: #8F3420;
+  --urgent-border: #E7BDB2;
+
+  --neutral-soft: #EFECE5;
+  --neutral-soft-ink: #57544D;
+  --neutral-border: #DDD7CB;
+
+  /* Radii & soft shadows */
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-soft: 0 1px 2px rgba(43, 45, 47, 0.04), 0 4px 12px rgba(43, 45, 47, 0.04);
+  --shadow-card: 0 1px 3px rgba(43, 45, 47, 0.04);
+  --shadow-modal: 0 16px 40px rgba(31, 58, 95, 0.14);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --bg: #1C1E21;
+  --surface: #26292D;
+  --surface-subtle: #2F3338;
+  --surface-hover: #2C3035;
+  --text: #F3EEE3;
+  --text-muted: #ABA69C;
+  --border: #3A3E43;
+  --border-strong: #4A4F56;
+
+  --primary: #F2A65A;
+  --primary-hover: #F5B472;
+  --primary-ink: #1C1E21;
+  --primary-soft: rgba(242, 166, 90, 0.16);
+  --primary-soft-ink: #F5BA7F;
+  --primary-border: rgba(242, 166, 90, 0.38);
+
+  --green: #7FB795;
+  --green-soft: rgba(127, 183, 149, 0.14);
+  --green-soft-ink: #9ACBA9;
+  --green-border: rgba(127, 183, 149, 0.34);
+
+  --navy: #8FB0DA;
+  --navy-soft: rgba(143, 176, 218, 0.14);
+
+  --urgent: #E58A72;
+  --urgent-soft: rgba(229, 138, 114, 0.15);
+  --urgent-soft-ink: #F0A38F;
+  --urgent-border: rgba(229, 138, 114, 0.36);
+
+  --neutral-soft: rgba(243, 238, 227, 0.07);
+  --neutral-soft-ink: #ABA69C;
+  --neutral-border: #3A3E43;
+
+  --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow-modal: 0 20px 48px rgba(0, 0, 0, 0.55);
+}
+
+@theme inline {
+  --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-hover: var(--surface-hover);
+  --color-ink: var(--text);
+  --color-muted: var(--text-muted);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-ink: var(--primary-soft-ink);
+  --color-primary-border: var(--primary-border);
+  --color-forest: var(--green);
+  --color-forest-soft: var(--green-soft);
+  --color-forest-soft-ink: var(--green-soft-ink);
+  --color-forest-border: var(--green-border);
+  --color-navy: var(--navy);
+  --color-navy-soft: var(--navy-soft);
+  --color-urgent: var(--urgent);
+  --color-urgent-soft: var(--urgent-soft);
+  --color-urgent-soft-ink: var(--urgent-soft-ink);
+  --color-urgent-border: var(--urgent-border);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-neutral-soft-ink: var(--neutral-soft-ink);
+  --color-neutral-border: var(--neutral-border);
 }
 
 html {
+  font-family: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ─────────────────────────────────────────────
-   Keyframe Animation Library
-   ───────────────────────────────────────────── */
-
-/* Playful cartoon wobble/jiggle (e.g. mascot head tilt) */
-@keyframes duo-wiggle {
-  0%, 100% { transform: rotate(0deg) scale(1); }
-  20%      { transform: rotate(-10deg) scale(1.12); }
-  40%      { transform: rotate(8deg) scale(1.1); }
-  60%      { transform: rotate(-5deg) scale(1.06); }
-  80%      { transform: rotate(3deg) scale(1.02); }
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Squash and stretch jelly bounce */
-@keyframes jelly-pop {
-  0%   { transform: scale(0.7, 0.7); opacity: 0; }
-  45%  { transform: scale(1.18, 0.88); opacity: 1; }
-  65%  { transform: scale(0.92, 1.08); }
-  80%  { transform: scale(1.04, 0.96); }
-  100% { transform: scale(1, 1); opacity: 1; }
+/* Native dialogs */
+dialog {
+  background-color: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
 }
 
-/* Fanfare celebration tada shake */
-@keyframes tada {
-  0% { transform: scale(1); }
-  10%, 20% { transform: scale(0.92) rotate(-4deg); }
-  30%, 50%, 70%, 90% { transform: scale(1.1) rotate(4deg); }
-  40%, 60%, 80% { transform: scale(1.1) rotate(-4deg); }
-  100% { transform: scale(1) rotate(0); }
-}
-
-/* Gentle cartoon floating bob */
-@keyframes duo-float {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50%      { transform: translateY(-6px) rotate(1.5deg); }
-}
-
-/* Twinkle star animation */
-@keyframes sparkle-twinkle {
-  0%, 100% { transform: scale(0) rotate(0deg); opacity: 0; }
-  50%      { transform: scale(1.2) rotate(90deg); opacity: 1; }
-}
-
-/* Candy gloss light sweep across progress bars */
-@keyframes candy-gleam {
-  0%   { transform: translateX(-100%); }
-  40%  { transform: translateX(200%); }
-  100% { transform: translateX(200%); }
-}
-
-/* Cheerful pulse glow ring */
-@keyframes duo-glow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
-  50%      { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-}
-
-@keyframes urgent-pulse {
-  0%, 100% { transform: scale(1); }
-  50%      { transform: scale(1.05); }
-}
-
-/* Confetti particle burst */
-@keyframes confetti-burst {
-  0%   { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
-  100% { transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, -60px)) scale(0) rotate(360deg); opacity: 0; }
-}
-
-/* Entrance smooth slide-fade */
-@keyframes duo-slide-up {
-  0%   { opacity: 0; transform: translateY(18px) scale(0.96); }
-  60%  { opacity: 1; transform: translateY(-2px) scale(1.01); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-/* Badge bounce */
-@keyframes badge-bounce {
-  0%, 100% { transform: scale(1); }
-  40%      { transform: scale(1.3) translateY(-2px); }
-  70%      { transform: scale(0.9); }
-}
-
-/* Accordion open */
-@keyframes accordion-open {
-  from { opacity: 0; transform: translateY(-8px) scaleY(0.96); }
-  to   { opacity: 1; transform: translateY(0)   scaleY(1); }
-}
-
-/* Shimmer skeleton */
-@keyframes shimmer {
-  from { background-position: -300% center; }
-  to   { background-position:  300% center; }
-}
-
-/* ─────────────────────────────────────────────
-   Animation Utility Classes
-   ───────────────────────────────────────────── */
-
-.animate-jelly-pop     { animation: jelly-pop 0.48s var(--ease-spring) both; }
-.animate-duo-slide-up  { animation: duo-slide-up 0.42s var(--ease-spring) both; }
-.animate-duo-float     { animation: duo-float 3.2s ease-in-out infinite; }
-.animate-duo-wiggle    { animation: duo-wiggle 0.7s var(--ease-spring); }
-.animate-tada          { animation: tada 0.85s ease-in-out both; }
-.animate-badge-bounce  { animation: badge-bounce 0.45s var(--ease-spring) both; }
-.animate-accordion     { animation: accordion-open 0.3s var(--ease-smooth) both; }
-.animate-fade-up       { animation: duo-slide-up 0.38s var(--ease-spring) both; }
-.animate-pop-in        { animation: jelly-pop 0.4s var(--ease-spring) both; }
-
-/* Interactive wiggle on hover */
-.hover-wiggle:hover {
-  animation: duo-wiggle 0.6s var(--ease-spring);
-}
-
-/* Glow rings */
-.glow-emerald { animation: duo-glow 2.4s infinite; }
-.urgent-throb { animation: urgent-pulse 1.8s ease-in-out infinite; }
-
-/* Staggered lists */
-.stagger-children > *:nth-child(1)  { animation-delay: 0.03s; }
-.stagger-children > *:nth-child(2)  { animation-delay: 0.07s; }
-.stagger-children > *:nth-child(3)  { animation-delay: 0.11s; }
-.stagger-children > *:nth-child(4)  { animation-delay: 0.15s; }
-.stagger-children > *:nth-child(5)  { animation-delay: 0.19s; }
-.stagger-children > *:nth-child(6)  { animation-delay: 0.23s; }
-.stagger-children > *:nth-child(n+7){ animation-delay: 0.27s; }
-
-/* ─────────────────────────────────────────────
-   Duolingo Iconic 3D Push-Down Tactile Buttons
-   ───────────────────────────────────────────── */
-
-/* Primary Emerald 3D Button */
-.duo-btn-emerald {
-  position: relative;
-  background-color: #10b981;
-  color: #ffffff;
-  font-weight: 700;
-  border-radius: 0.875rem;
-  box-shadow: 0 4px 0 #059669, 0 6px 12px rgba(16, 185, 129, 0.25);
-  transition: transform 0.1s var(--ease-spring), box-shadow 0.1s var(--ease-spring), filter 0.15s ease;
-  user-select: none;
-}
-.duo-btn-emerald:hover:not(:disabled) {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-  box-shadow: 0 5px 0 #059669, 0 8px 16px rgba(16, 185, 129, 0.3);
-}
-.duo-btn-emerald:active:not(:disabled) {
-  transform: translateY(4px);
-  box-shadow: 0 0 0 #059669, 0 2px 4px rgba(16, 185, 129, 0.15);
-}
-
-/* Secondary Neutral 3D Button */
-.duo-btn-neutral {
-  position: relative;
-  background-color: #ffffff;
-  color: #374151;
-  font-weight: 700;
-  border-radius: 0.875rem;
-  border: 2px solid #e5e7eb;
-  box-shadow: 0 3px 0 #d1d5db;
-  transition: transform 0.1s var(--ease-spring), box-shadow 0.1s var(--ease-spring), background-color 0.15s ease;
-  user-select: none;
-}
-.dark .duo-btn-neutral {
-  background-color: #1e2330;
-  color: #e5e7eb;
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
-}
-.duo-btn-neutral:hover:not(:disabled) {
-  background-color: #f9fafb;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 0 #d1d5db;
-}
-.dark .duo-btn-neutral:hover:not(:disabled) {
-  background-color: #262c3d;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
-}
-.duo-btn-neutral:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 0 0 #d1d5db;
-}
-.dark .duo-btn-neutral:active:not(:disabled) {
-  box-shadow: 0 0 0 rgba(0, 0, 0, 0.4);
-}
-
-/* Red / Danger 3D Button */
-.duo-btn-red {
-  position: relative;
-  background-color: #ef4444;
-  color: #ffffff;
-  font-weight: 700;
-  border-radius: 0.875rem;
-  box-shadow: 0 4px 0 #b91c1c, 0 6px 12px rgba(239, 68, 68, 0.25);
-  transition: transform 0.1s var(--ease-spring), box-shadow 0.1s var(--ease-spring), filter 0.15s ease;
-  user-select: none;
-}
-.duo-btn-red:hover:not(:disabled) {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-  box-shadow: 0 5px 0 #b91c1c;
-}
-.duo-btn-red:active:not(:disabled) {
-  transform: translateY(4px);
-  box-shadow: 0 0 0 #b91c1c;
-}
-
-/* Amber 3D Button */
-.duo-btn-amber {
-  position: relative;
-  background-color: #f59e0b;
-  color: #ffffff;
-  font-weight: 700;
-  border-radius: 0.875rem;
-  box-shadow: 0 4px 0 #b45309, 0 6px 12px rgba(245, 158, 11, 0.25);
-  transition: transform 0.1s var(--ease-spring), box-shadow 0.1s var(--ease-spring), filter 0.15s ease;
-  user-select: none;
-}
-.duo-btn-amber:hover:not(:disabled) {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-  box-shadow: 0 5px 0 #b45309;
-}
-.duo-btn-amber:active:not(:disabled) {
-  transform: translateY(4px);
-  box-shadow: 0 0 0 #b45309;
-}
-
-/* Purple 3D Button */
-.duo-btn-purple {
-  position: relative;
-  background-color: #8b5cf6;
-  color: #ffffff;
-  font-weight: 700;
-  border-radius: 0.875rem;
-  box-shadow: 0 4px 0 #6d28d9, 0 6px 12px rgba(139, 92, 246, 0.25);
-  transition: transform 0.1s var(--ease-spring), box-shadow 0.1s var(--ease-spring), filter 0.15s ease;
-  user-select: none;
-}
-.duo-btn-purple:hover:not(:disabled) {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-  box-shadow: 0 5px 0 #6d28d9;
-}
-.duo-btn-purple:active:not(:disabled) {
-  transform: translateY(4px);
-  box-shadow: 0 0 0 #6d28d9;
-}
-
-/* Subtle Duolingo Nav Pill Tab */
-.duo-tab {
-  position: relative;
-  border-radius: 0.75rem;
-  font-weight: 700;
-  transition: all 0.16s var(--ease-spring);
-  user-select: none;
-}
-.duo-tab-active {
-  background-color: #10b981;
-  color: #ffffff;
-  box-shadow: 0 3px 0 #059669, 0 6px 16px rgba(16, 185, 129, 0.32);
-  transform: translateY(-1px);
-}
-.duo-tab-inactive {
-  color: #64748b;
-  border: 1px solid transparent;
-}
-.duo-tab-inactive:hover {
-  background-color: rgba(0, 0, 0, 0.05);
-  color: #0f172a;
-  transform: translateY(-1px);
-}
-.dark .duo-tab-inactive {
-  color: #94a3b8;
-}
-.dark .duo-tab-inactive:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-  color: #f8fafc;
-}
-.duo-tab:active {
-  transform: translateY(2px) scale(0.97);
-}
-
-/* ─────────────────────────────────────────────
-   Inventory Refrigerator 3D Door Animation
-   ───────────────────────────────────────────── */
-
-.fridge-door-flap {
-  transform-origin: 100% 50%;
-  transform-style: preserve-3d;
-  transition: transform 0.38s cubic-bezier(0.34, 1.25, 0.64, 1);
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fridge-door-flap {
-    transition: none !important;
-  }
-}
-
-/* ─────────────────────────────────────────────
-   Antigravity Navigation Tab Icon Interaction
-   ───────────────────────────────────────────── */
-
-@keyframes nav-antigravity {
-  0% {
-    transform: translateY(0) scale(1);
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.12));
-  }
-  16% {
-    /* Frame 2 — Press: slight compression ~0.95 scale, quick tactile response */
-    transform: translateY(1.5px) scale(0.95);
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
-  }
-  50% {
-    /* Frame 3 — Antigravity: lifts 4-7px (~5.5px), scales 1.05-1.08 (~1.07), soft glow, brighter */
-    transform: translateY(-6px) scale(1.07);
-    filter: drop-shadow(0 8px 16px rgba(16, 185, 129, 0.75)) brightness(1.15);
-  }
-  76% {
-    /* Frame 4 — Bounce / Spring overshoot */
-    transform: translateY(-1px) scale(1.02);
-    filter: drop-shadow(0 3px 6px rgba(16, 185, 129, 0.4)) brightness(1.06);
-  }
-  100% {
-    /* Settle into selected position */
-    transform: translateY(0) scale(1);
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
-  }
-}
-
-.animate-nav-antigravity {
-  animation: nav-antigravity 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  will-change: transform, filter;
-}
-
-@keyframes nav-sparks-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0.3) translate(-2px, 2px);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.2) translate(0, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) translate(0, 0);
-  }
-}
-
-.animate-nav-sparks {
-  animation: nav-sparks-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-nav-antigravity,
-  .animate-nav-sparks {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-/* ─────────────────────────────────────────────
-   Juicy Card Hover Physics (Squish & Spring)
-   ───────────────────────────────────────────── */
-
-.card-hover {
-  transition:
-    transform 0.24s var(--ease-spring),
-    box-shadow 0.24s var(--ease-spring),
-    border-color 0.18s ease;
-}
-.card-hover:hover {
-  transform: translateY(-3px) scale(1.008);
-  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05);
-}
-.dark .card-hover:hover {
-  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.55), 0 4px 8px -2px rgba(0, 0, 0, 0.35);
-}
-
-/* Press feedback */
-.btn-press {
-  transition: transform 0.12s var(--ease-spring), box-shadow 0.12s ease;
-}
-.btn-press:active {
-  transform: scale(0.94);
-}
-
-/* ─────────────────────────────────────────────
-   Candy Gloss Progress Bar
-   ───────────────────────────────────────────── */
-
-.candy-bar-track {
-  position: relative;
-  overflow: hidden;
-  border-radius: 9999px;
-  background-color: rgba(0, 0, 0, 0.06);
-}
-.dark .candy-bar-track {
-  background-color: rgba(255, 255, 255, 0.08);
-}
-
-.candy-bar-fill {
-  position: relative;
-  height: 100%;
-  border-radius: 9999px;
-  background: linear-gradient(90deg, #10b981 0%, #34d399 50%, #10b981 100%);
-  background-size: 200% 100%;
-  transition: width 0.6s var(--ease-spring);
-  overflow: hidden;
-}
-
-.candy-bar-fill::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.45) 50%,
-    transparent 100%
-  );
-  animation: candy-gleam 2.8s infinite;
-}
-
-/* ─────────────────────────────────────────────
-   Interactive Toggle Switch
-   ───────────────────────────────────────────── */
-
-.toggle-switch-track {
-  transition: background-color 0.25s var(--ease-spring), box-shadow 0.2s ease;
-}
-.toggle-switch-thumb {
-  transition: transform 0.28s var(--ease-spring);
-}
-
-/* ─────────────────────────────────────────────
-   Dialog & Modal Pop
-   ───────────────────────────────────────────── */
-
-dialog[open] {
-  animation: jelly-pop 0.38s var(--ease-spring) both;
-}
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  animation: fade-backdrop 0.25s ease both;
-}
-@keyframes fade-backdrop {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  background: rgba(28, 30, 33, 0.48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
-/* ─────────────────────────────────────────────
-   Loading Shimmer
-   ───────────────────────────────────────────── */
+/* Subtle fade-in for page switches & collapsible content */
+@keyframes calm-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: calm-fade-in 0.2s ease-out both;
+}
+
+/* Loading skeleton */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
 
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    rgba(0, 0, 0, 0.05) 25%,
-    rgba(0, 0, 0, 0.1) 50%,
-    rgba(0, 0, 0, 0.05) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-}
-.dark .skeleton {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.05) 25%,
-    rgba(255, 255, 255, 0.12) 50%,
-    rgba(255, 255, 255, 0.05) 75%
-  );
-  background-size: 200% 100%;
-}
-
-/* Scrollbar — hidden */
-* { scrollbar-width: none; }
-*::-webkit-scrollbar { display: none; }
-
-/* ─────────────────────────────────────────────
-   Add Item — Refined Grocery Toss Animation
-   Sequence: Idle -> Anticipation -> Launch -> Airborne Apex -> Falling Gravity -> Catch -> Settle
-   Ultra-smooth with dense keyframe interpolation across the jump trajectory
-   ───────────────────────────────────────────── */
-
-@keyframes additem-basket-toss {
-  0% {
-    transform: translateY(0) scale(1, 1);
-  }
-  7% {
-    /* Anticipation start: basket begins coiling down */
-    transform: translateY(0.6px) scale(1.03, 0.96);
-  }
-  13% {
-    /* Full anticipation squash */
-    transform: translateY(1.3px) scale(1.07, 0.91);
-  }
-  19% {
-    /* Launch upward thrust */
-    transform: translateY(-0.8px) scale(0.97, 1.03);
-  }
-  25% {
-    /* Snappy launch apex */
-    transform: translateY(-1.5px) scale(0.96, 1.05);
-  }
-  33% {
-    /* Recovering smoothly */
-    transform: translateY(-0.5px) scale(0.99, 1.01);
-  }
-  40% {
-    /* Neutral resting upright while groceries are airborne */
-    transform: translateY(0) scale(1, 1);
-  }
-  72% {
-    /* Ready to receive groceries */
-    transform: translateY(0) scale(1, 1);
-  }
-  78% {
-    /* Apple catch impact */
-    transform: translateY(1.0px) scale(1.05, 0.93);
-  }
-  81% {
-    /* Carrot catch impact - full satisfying squish */
-    transform: translateY(1.6px) scale(1.08, 0.90);
-  }
-  86% {
-    /* Spring rebound overshoot */
-    transform: translateY(-0.9px) scale(0.97, 1.03);
-  }
-  92% {
-    /* Cushioned settle */
-    transform: translateY(0.3px) scale(1.01, 0.99);
-  }
-  97% {
-    /* Micro dampening */
-    transform: translateY(-0.1px) scale(1, 1);
-  }
-  100% {
-    /* Fully settled idle */
-    transform: translateY(0) scale(1, 1);
-  }
-}
-
-@keyframes additem-apple-toss {
-  0% {
-    transform: translate(0px, 0px) rotate(0deg);
-  }
-  7% {
-    /* Anticipation dip */
-    transform: translate(0px, 0.4px) rotate(0deg);
-  }
-  13% {
-    /* Maximum anticipation crouch */
-    transform: translate(0px, 0.95px) rotate(0deg);
-  }
-  18% {
-    /* Initial launch pop upward */
-    transform: translate(-0.4px, -1.6px) rotate(-3deg);
-  }
-  24% {
-    /* Rapid upward acceleration */
-    transform: translate(-0.9px, -3.8px) rotate(-6.5deg);
-  }
-  30% {
-    /* Curving smoothly leftward */
-    transform: translate(-1.5px, -5.6px) rotate(-10deg);
-  }
-  36% {
-    /* Continuing upward arc */
-    transform: translate(-1.9px, -6.9px) rotate(-13deg);
-  }
-  42% {
-    /* Decelerating against gravity */
-    transform: translate(-2.3px, -7.8px) rotate(-15.5deg);
-  }
-  48% {
-    /* Approaching apex float */
-    transform: translate(-2.55px, -8.3px) rotate(-17.5deg);
-  }
-  53% {
-    /* Apex float (weightless suspension) */
-    transform: translate(-2.6px, -8.4px) rotate(-18.5deg);
-  }
-  58% {
-    /* Cresting apex */
-    transform: translate(-2.4px, -8.1px) rotate(-17deg);
-  }
-  63% {
-    /* Beginning gravity descent */
-    transform: translate(-2.0px, -7.0px) rotate(-14.5deg);
-  }
-  68% {
-    /* Accelerating downward */
-    transform: translate(-1.5px, -5.4px) rotate(-11deg);
-  }
-  72% {
-    /* Dropping toward basket rim */
-    transform: translate(-0.9px, -3.4px) rotate(-7deg);
-  }
-  75% {
-    /* Passing behind front rim */
-    transform: translate(-0.3px, -1.2px) rotate(-2deg);
-  }
-  78% {
-    /* Landing impact inside basket */
-    transform: translate(0px, 0.7px) rotate(1.5deg);
-  }
-  83% {
-    /* Absorbing catch squish */
-    transform: translate(0px, 0.4px) rotate(0.8deg);
-  }
-  88% {
-    /* Rebound micro-bounce */
-    transform: translate(0px, -0.6px) rotate(-0.8deg);
-  }
-  94% {
-    /* Micro dampening */
-    transform: translate(0px, 0.2px) rotate(0.2deg);
-  }
-  100% {
-    /* Fully settled */
-    transform: translate(0px, 0px) rotate(0deg);
-  }
-}
-
-@keyframes additem-carrot-toss {
-  0% {
-    transform: translate(0px, 0px) rotate(0deg);
-  }
-  7% {
-    /* Anticipation dip */
-    transform: translate(0px, 0.4px) rotate(0deg);
-  }
-  13% {
-    /* Maximum anticipation crouch */
-    transform: translate(0px, 0.95px) rotate(0deg);
-  }
-  18% {
-    /* Initial launch pop upward */
-    transform: translate(0.4px, -1.8px) rotate(3.5deg);
-  }
-  24% {
-    /* Rapid upward acceleration */
-    transform: translate(0.9px, -4.0px) rotate(7.5deg);
-  }
-  30% {
-    /* Curving smoothly rightward */
-    transform: translate(1.5px, -6.0px) rotate(12deg);
-  }
-  36% {
-    /* Continuing upward arc */
-    transform: translate(2.0px, -7.5px) rotate(16.5deg);
-  }
-  42% {
-    /* Decelerating against gravity */
-    transform: translate(2.4px, -8.5px) rotate(20.5deg);
-  }
-  48% {
-    /* Approaching apex float */
-    transform: translate(2.7px, -9.1px) rotate(24deg);
-  }
-  55% {
-    /* Apex float (staggered slightly higher than apple) */
-    transform: translate(2.8px, -9.3px) rotate(26.5deg);
-  }
-  60% {
-    /* Cresting apex */
-    transform: translate(2.6px, -8.9px) rotate(25deg);
-  }
-  65% {
-    /* Beginning gravity descent */
-    transform: translate(2.2px, -7.8px) rotate(21.5deg);
-  }
-  70% {
-    /* Accelerating downward */
-    transform: translate(1.6px, -5.9px) rotate(16deg);
-  }
-  74% {
-    /* Dropping toward basket rim */
-    transform: translate(1.0px, -3.7px) rotate(10deg);
-  }
-  78% {
-    /* Passing behind front rim */
-    transform: translate(0.3px, -1.2px) rotate(4deg);
-  }
-  81% {
-    /* Landing impact inside basket */
-    transform: translate(0px, 0.7px) rotate(-1.5deg);
-  }
-  86% {
-    /* Absorbing catch squish */
-    transform: translate(0px, 0.3px) rotate(-0.6deg);
-  }
-  90% {
-    /* Rebound micro-bounce */
-    transform: translate(0px, -0.6px) rotate(0.8deg);
-  }
-  95% {
-    /* Micro dampening */
-    transform: translate(0px, 0.2px) rotate(-0.2deg);
-  }
-  100% {
-    /* Fully settled */
-    transform: translate(0px, 0px) rotate(0deg);
-  }
-}
-
-/* Animation utility classes with high-rate interpolation */
-.additem-basket-toss {
-  animation: additem-basket-toss 0.88s cubic-bezier(0.25, 0.1, 0.25, 1) both;
-  will-change: transform;
-}
-
-.additem-apple-toss {
-  animation: additem-apple-toss 0.88s cubic-bezier(0.25, 0.1, 0.25, 1) both;
-  will-change: transform;
-}
-
-.additem-carrot-toss {
-  animation: additem-carrot-toss 0.88s cubic-bezier(0.25, 0.1, 0.25, 1) both;
-  will-change: transform;
+  background-color: var(--surface-subtle);
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .additem-basket-toss,
-  .additem-apple-toss,
-  .additem-carrot-toss {
+  .animate-fade-in,
+  .skeleton {
     animation: none !important;
   }
 }
 
-/* ─────────────────────────────────────────────
-   Scan Icon — Camera Flash & Starburst Animation
-   Paced at 620ms based on the 24-frame reference sheet:
-   Phase 1: Idle
-   Phase 2 (0-16%): Flash preparation (tiny glint begins at upper-right flash area)
-   Phase 3 (16-42%): Flash activation (rays expand outward)
-   Phase 4 (42-56%): Maximum flash peak (brightest white-blue starburst)
-   Phase 5 (56-100%): Fade out & dissolve smoothly back to original appearance
-   ───────────────────────────────────────────── */
-
-@keyframes scan-starburst {
-  0% {
-    transform: scale(0) rotate(0deg);
-    opacity: 0;
-  }
-  14% {
-    /* Preparation: tiny blue-white spark */
-    transform: scale(0.25) rotate(4deg);
-    opacity: 0.65;
-  }
-  28% {
-    /* Flash activation: rapid outward expansion */
-    transform: scale(0.85) rotate(14deg);
-    opacity: 0.95;
-  }
-  44% {
-    /* Maximum flash peak */
-    transform: scale(1.05) rotate(20deg);
-    opacity: 1;
-    filter: drop-shadow(0 0 3px #38bdf8) drop-shadow(0 0 6px #ffffff);
-  }
-  54% {
-    /* Sustained bright peak */
-    transform: scale(1.0) rotate(22deg);
-    opacity: 0.98;
-    filter: drop-shadow(0 0 2px #38bdf8);
-  }
-  68% {
-    /* Starburst shrinking and fading */
-    transform: scale(0.65) rotate(27deg);
-    opacity: 0.6;
-  }
-  84% {
-    /* Residual glint */
-    transform: scale(0.3) rotate(32deg);
-    opacity: 0.25;
-  }
-  100% {
-    transform: scale(0) rotate(36deg);
-    opacity: 0;
-  }
+/* Accessible focus ring */
+:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
 }
 
-@keyframes scan-halo {
-  0% {
-    transform: scale(0);
-    opacity: 0;
-  }
-  14% {
-    transform: scale(0.35);
-    opacity: 0.45;
-  }
-  32% {
-    transform: scale(0.95);
-    opacity: 0.85;
-  }
-  44% {
-    /* Maximum radial bloom */
-    transform: scale(1.15);
-    opacity: 1;
-  }
-  54% {
-    transform: scale(1.05);
-    opacity: 0.9;
-  }
-  70% {
-    transform: scale(0.65);
-    opacity: 0.45;
-  }
-  86% {
-    transform: scale(0.3);
-    opacity: 0.15;
-  }
-  100% {
-    transform: scale(0.1);
-    opacity: 0;
-  }
-}
-
-@keyframes scan-lens-glint {
-  0%, 14% {
-    opacity: 0;
-  }
-  32% {
-    opacity: 0.6;
-  }
-  44%, 54% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 0.4;
-  }
-  90%, 100% {
-    opacity: 0;
-  }
-}
-
-@keyframes scan-bevel-glint {
-  0%, 14% {
-    opacity: 0;
-  }
-  32% {
-    opacity: 0.55;
-  }
-  44%, 54% {
-    opacity: 0.95;
-  }
-  70% {
-    opacity: 0.35;
-  }
-  90%, 100% {
-    opacity: 0;
-  }
-}
-
-@keyframes scan-flash-window {
-  0% {
-    filter: brightness(1);
-  }
-  44%, 54% {
-    filter: brightness(2.4) drop-shadow(0 0 4px #ffffff);
-  }
-  100% {
-    filter: brightness(1);
-  }
-}
-
-@keyframes scan-wiggle {
-  0% {
-    transform: translateY(0) rotate(0deg) scale(1);
-  }
-  16% {
-    /* Tactile shutter press */
-    transform: translateY(0.6px) rotate(-1.8deg) scale(0.98);
-  }
-  32% {
-    /* Flash pop recoil */
-    transform: translateY(-0.8px) rotate(2.2deg) scale(1.02);
-  }
-  48% {
-    /* Flash peak kick */
-    transform: translateY(0.4px) rotate(-1.5deg) scale(1.01);
-  }
-  64% {
-    /* Spring rebound */
-    transform: translateY(-0.3px) rotate(1.0deg) scale(1);
-  }
-  80% {
-    /* Micro settle */
-    transform: translateY(0.1px) rotate(-0.4deg) scale(1);
-  }
-  100% {
-    /* Settled */
-    transform: translateY(0) rotate(0deg) scale(1);
-  }
-}
-
-.animate-scan-starburst {
-  animation: scan-starburst 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
-}
-
-.animate-scan-halo {
-  animation: scan-halo 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
-}
-
-.animate-scan-lens-glint {
-  animation: scan-lens-glint 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.animate-scan-bevel-glint {
-  animation: scan-bevel-glint 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.animate-scan-flash-window {
-  animation: scan-flash-window 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.animate-scan-wiggle {
-  animation: scan-wiggle 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-scan-starburst,
-  .animate-scan-halo,
-  .animate-scan-lens-glint,
-  .animate-scan-bevel-glint,
-  .animate-scan-flash-window,
-  .animate-scan-wiggle {
-    animation: none !important;
-  }
-}
-
-/* ─────────────────────────────────────────────
-   Recipes Cookbook Smooth Opening & Closing Animation
-   ───────────────────────────────────────────── */
-
-.cookbook-cover {
-  transform-origin: 6.6px 11px;
-  transform-style: preserve-3d;
-  transition:
-    transform 0.38s cubic-bezier(0.34, 1.25, 0.64, 1),
-    opacity 0.28s ease;
-  will-change: transform, opacity;
-}
-
-.cookbook-cover.is-closed {
-  transform: scale(1) rotateY(0deg) translateX(0);
-  opacity: 1;
-}
-
-.cookbook-cover.is-open {
-  transform: scale(0.85) rotateY(-85deg) translateX(-4.5px);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.cookbook-pages {
-  transform-origin: 12px 11px;
-  transition:
-    transform 0.38s cubic-bezier(0.34, 1.4, 0.64, 1),
-    opacity 0.28s ease;
-  will-change: transform, opacity;
-}
-
-.cookbook-pages.is-open {
-  transform: scaleX(1) scaleY(1);
-  opacity: 1;
-}
-
-.cookbook-pages.is-closed {
-  transform: scaleX(0.18) scaleY(0.85);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.cookbook-ribbon {
-  transform-origin: 12px 16px;
-  transition:
-    transform 0.40s cubic-bezier(0.34, 1.5, 0.64, 1),
-    opacity 0.28s ease;
-  will-change: transform, opacity;
-}
-
-.cookbook-ribbon.is-open {
-  transform: scaleY(1) rotate(0deg);
-  opacity: 1;
-}
-
-.cookbook-ribbon.is-closed {
-  transform: scaleY(0.3) rotate(-14deg);
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cookbook-cover,
-  .cookbook-pages,
-  .cookbook-ribbon {
-    transition: none !important;
-    transform: none !important;
-  }
-}
-
-
-
-
-/* ─────────────────────────────────────────────
-   Settings Gear Spin Animation
-   ───────────────────────────────────────────── */
-
-@keyframes gear-spin {
-  0%   { transform: rotate(0deg); }
-  70%  { transform: rotate(390deg); }
-  85%  { transform: rotate(350deg); }
-  100% { transform: rotate(360deg); }
-}
-
-@keyframes gear-glow-pulse {
-  0%   { opacity: 0; }
-  25%  { opacity: 1; }
-  75%  { opacity: 0.6; }
-  100% { opacity: 0; }
-}
-
-@keyframes gear-ring-pulse {
-  0%   { stroke: #34d399; stroke-width: 0.85px; }
-  30%  { stroke: #6ee7b7; stroke-width: 1.5px; }
-  70%  { stroke: #34d399; stroke-width: 1.1px; }
-  100% { stroke: #34d399; stroke-width: 0.85px; }
-}
-
-.animate-gear-spin {
-  animation: gear-spin 0.60s cubic-bezier(0.34, 1.3, 0.64, 1) both;
-  will-change: transform;
-}
-
-.animate-gear-glow {
-  animation: gear-glow-pulse 0.60s ease-out both;
-  will-change: opacity;
-}
-
-.animate-gear-ring-pulse {
-  animation: gear-ring-pulse 0.60s ease-out both;
-  will-change: stroke, stroke-width;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-gear-spin,
-  .animate-gear-glow,
-  .animate-gear-ring-pulse {
-    animation: none !important;
-  }
+/* Clean custom scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }

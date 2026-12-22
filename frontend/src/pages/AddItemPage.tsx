@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { ArrowLeft, CheckCircle2 } from 'lucide-react'
 import ItemForm from '../components/ItemForm'
-import Confetti from '../components/Confetti'
+import { Button, Card } from '../components/ui'
 import { useInventory } from '../hooks/useInventory'
 
 interface Props {
@@ -10,56 +11,46 @@ interface Props {
 export default function AddItemPage({ onViewInventory }: Props) {
   const { add } = useInventory()
   const [successItem, setSuccessItem] = useState<string | null>(null)
-  const [showConfetti, setShowConfetti] = useState(false)
 
   return (
-    <div className="space-y-5">
-      <Confetti trigger={showConfetti} onComplete={() => setShowConfetti(false)} />
-
-      <section className="animate-duo-slide-up rounded-3xl border border-gray-200/90 bg-white p-6 shadow-xs dark:border-white/8 dark:bg-[#1e2330]">
-        <div className="mb-5 flex items-center justify-between border-b border-gray-100 pb-4 dark:border-white/6">
-          <div>
-            <h2 className="text-base font-black text-gray-900 dark:text-gray-100">Add Item</h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Log a food item with quantity and expiration details.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onViewInventory}
-            className="duo-btn-neutral px-3 py-1.5 text-xs cursor-pointer"
-          >
-            ← Inventory
-          </button>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-navy">Add Item</h1>
+          <p className="mt-1 text-sm text-muted">
+            Add groceries manually. The food icon updates automatically as you type.
+          </p>
         </div>
 
-        {successItem && (
-          <div className="animate-tada mb-5 flex items-center justify-between rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-4 text-xs font-black text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-200 shadow-xs">
-            <div className="flex items-center gap-2">
-              <span className="text-xl">✨</span>
-              <span>
-                Added <strong>{successItem}</strong> to your fridge!
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={onViewInventory}
-              className="duo-btn-emerald px-3 py-1 text-xs cursor-pointer"
-            >
-              View →
-            </button>
-          </div>
-        )}
+        <Button variant="secondary" size="sm" onClick={onViewInventory}>
+          <ArrowLeft size={15} />
+          <span>Inventory</span>
+        </Button>
+      </div>
 
+      {successItem && (
+        <div className="animate-fade-in flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-forest-border bg-forest-soft px-4 py-3 text-sm text-forest-soft-ink">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 size={17} />
+            <span>
+              Added <strong>{successItem}</strong> to your inventory.
+            </span>
+          </div>
+          <Button variant="forest" size="sm" onClick={onViewInventory}>
+            View inventory
+          </Button>
+        </div>
+      )}
+
+      <Card className="p-5 sm:p-6">
         <ItemForm
-          submitLabel="Add to Fridge"
+          submitLabel="Add to Inventory"
           onSubmit={async (payload) => {
             await add(payload)
             setSuccessItem(payload.item_name)
-            setShowConfetti(true)
           }}
         />
-      </section>
+      </Card>
     </div>
   )
 }

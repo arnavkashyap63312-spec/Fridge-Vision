@@ -1,5 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { CATEGORIES, type FridgeItemPayload } from '../api/types'
+import { normalizeCategory } from '../utils/categories'
+import FoodIcon from './FoodIcon'
+import IconPicker from './IconPicker'
+import { Button, inputClassName, selectClassName } from './ui'
 
 interface Props {
   initial?: FridgeItemPayload
@@ -9,28 +13,71 @@ interface Props {
 }
 
 const EMPTY: FridgeItemPayload = {
-  item_name:       '',
-  category:        CATEGORIES[0],
-  quantity:        1,
-  unit:            'items',
+  item_name: '',
+  category: CATEGORIES[0],
+  quantity: 1,
+  unit: 'items',
   expiration_date: '',
+  expiration_is_estimated: false,
+  icon_key: null,
 }
 
-const inputCls =
-  'w-full rounded-2xl border border-gray-200 px-3.5 py-2.5 text-sm font-semibold transition-all focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-white/10 dark:bg-white/5 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-emerald-500 dark:focus:bg-white/8'
-
 export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
-  const [form, setForm] = useState<FridgeItemPayload>(initial ?? EMPTY)
+  const [form, setForm] = useState<FridgeItemPayload>(() =>
+    initial
+      ? {
+          ...initial,
+          category: normalizeCategory(initial.category),
+          expiration_date: initial.expiration_date ?? '',
+          expiration_is_estimated: Boolean(initial.expiration_is_estimated),
+          icon_key: initial.icon_key ?? null,
+        }
+      : EMPTY
+  )
   const [busy, setBusy] = useState(false)
+  const [validationError, setValidationError] = useState<string | null>(null)
 
-  const set = (key: keyof FridgeItemPayload, value: string | number) =>
+  const set = <K extends keyof FridgeItemPayload>(key: K, value: FridgeItemPayload[K]) => {
     setForm((f) => ({ ...f, [key]: value }))
+    if (validationError) setValidationError(null)
+  }
+
+  const handleDateChange = (nextDate: string) => {
+    setForm((f) => ({
+      ...f,
+      expiration_date: nextDate,
+      // Any manual edit by the user clears the "estimated" flag.
+      expiration_is_estimated: false,
+    }))
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    const cleanName = form.item_name.trim()
+    const cleanUnit = form.unit.trim()
+
+    if (!cleanName || cleanName.toLowerCase() === 'string') {
+      setValidationError('Please enter a valid food item name.')
+      return
+    }
+    if (!cleanUnit || cleanUnit.toLowerCase() === 'string') {
+      setValidationError('Please enter a valid unit (e.g. items, lbs, oz).')
+      return
+    }
+
     setBusy(true)
+    setValidationError(null)
     try {
-      await onSubmit({ ...form, expiration_date: form.expiration_date || null })
+      const nextDate = form.expiration_date?.trim() || null
+      await onSubmit({
+        ...form,
+        item_name: cleanName,
+        category: normalizeCategory(form.category),
+        unit: cleanUnit,
+        expiration_date: nextDate,
+        expiration_is_estimated: Boolean(nextDate && form.expiration_is_estimated),
+        icon_key: form.icon_key ?? null,
+      })
       if (!initial) setForm(EMPTY)
     } catch {
       // error surfaced by caller
@@ -40,78 +87,112 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
   }
 
   return (
-    <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-3.5">
-      <label className="col-span-2 text-xs font-bold text-gray-700 dark:text-gray-300">
-        <span className="mb-1.5 block">Item Name</span>
-        <input
-          className={inputCls}
-          required
-          value={form.item_name}
-          onChange={(e) => set('item_name', e.target.value)}
-          placeholder="e.g. Greek Yogurt, Cheddar Cheese"
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {validationError && (
+        <p className="rounded-[12px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs font-medium text-urgent-soft-ink">
+          {validationError}
+        </p>
+      )}
+
+      {/* Live icon preview paired directly with Item Name */}
+      <div className="flex items-end gap-3">
+        <FoodIcon
+          itemName={form.item_name}
+          category={form.category}
+          iconKey={form.icon_key}
+          size="lg"
         />
-      </label>
+        <label className="min-w-0 flex-1 block">
+          <span className="mb-1.5 block text-xs font-medium text-muted">Item Name</span>
+          <input
+            className={inputClassName}
+            required
+            value={form.item_name}
+            onChange={(e) => set('item_name', e.target.value)}
+            placeholder="e.g. Greek Yogurt, Cheddar Cheese"
+          />
+        </label>
+      </div>
 
-      <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-        <span className="mb-1.5 block">Category</span>
-        <select className={inputCls} value={form.category} onChange={(e) => set('category', e.target.value)}>
-          {CATEGORIES.map((c) => (
-            <option key={c} className="dark:bg-gray-900 dark:text-gray-100">{c}</option>
-          ))}
-        </select>
-      </label>
-
-      <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-        <span className="mb-1.5 block">Expires On</span>
-        <input
-          className={inputCls}
-          type="date"
-          value={form.expiration_date ?? ''}
-          onChange={(e) => set('expiration_date', e.target.value)}
-        />
-      </label>
-
-      <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-        <span className="mb-1.5 block">Quantity</span>
-        <input
-          className={inputCls}
-          type="number"
-          min={0}
-          step="any"
-          required
-          value={form.quantity}
-          onChange={(e) => set('quantity', Number(e.target.value))}
-        />
-      </label>
-
-      <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
-        <span className="mb-1.5 block">Unit</span>
-        <input
-          className={inputCls}
-          required
-          value={form.unit}
-          onChange={(e) => set('unit', e.target.value)}
-          placeholder="items, lbs, oz, pack"
-        />
-      </label>
-
-      <div className="col-span-2 flex justify-end gap-2.5 pt-2">
-        {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="duo-btn-neutral px-4 py-2 text-xs cursor-pointer"
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-medium text-muted">Category</span>
+          <select
+            className={selectClassName}
+            value={form.category}
+            onChange={(e) => set('category', e.target.value)}
           >
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted">Expires On</span>
+            {form.expiration_date && form.expiration_is_estimated && (
+              <span className="rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10px] font-medium text-primary-soft-ink">
+                estimated
+              </span>
+            )}
+          </div>
+          <input
+            className={inputClassName}
+            type="date"
+            value={form.expiration_date ?? ''}
+            onChange={(e) => handleDateChange(e.target.value)}
+          />
+          {form.expiration_date && form.expiration_is_estimated && (
+            <p className="mt-1 text-[11px] text-muted">
+              AI-estimated date — edit it to confirm your own.
+            </p>
+          )}
+        </label>
+
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-medium text-muted">Quantity</span>
+          <input
+            className={inputClassName}
+            type="number"
+            min={0}
+            step="any"
+            required
+            value={form.quantity}
+            onChange={(e) => set('quantity', Number(e.target.value))}
+          />
+        </label>
+
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-medium text-muted">Unit</span>
+          <input
+            className={inputClassName}
+            required
+            value={form.unit}
+            onChange={(e) => set('unit', e.target.value)}
+            placeholder="items, lbs, oz, carton"
+          />
+        </label>
+      </div>
+
+      <IconPicker
+        itemName={form.item_name}
+        category={form.category}
+        value={form.icon_key}
+        onChange={(nextKey) => set('icon_key', nextKey)}
+      />
+
+      <div className="flex items-center justify-end gap-2.5 border-t border-line pt-4">
+        {onCancel && (
+          <Button variant="secondary" onClick={onCancel} disabled={busy}>
             Cancel
-          </button>
+          </Button>
         )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="duo-btn-emerald px-5 py-2 text-xs cursor-pointer disabled:opacity-50"
-        >
+        <Button type="submit" variant="primary" disabled={busy}>
           {busy ? 'Saving…' : submitLabel}
-        </button>
+        </Button>
       </div>
     </form>
   )

@@ -1,139 +1,117 @@
+import { Bookmark, Clock, Pencil, Trash2 } from 'lucide-react'
 import type { Recipe } from '../api/types'
+import RecipeImage from './RecipeImage'
+import { Button } from './ui'
 
 interface Props {
   recipe: Recipe
   onView: (recipe: Recipe) => void
   onEdit: (recipe: Recipe) => void
-  onDelete: (id: string) => void
+  onRequestDelete: (recipe: Recipe) => void
+  onToggleSave: (recipe: Recipe) => void
+  onGenerateImage: (id: string) => Promise<Recipe>
 }
 
-export default function RecipeCard({ recipe, onView, onEdit, onDelete }: Props) {
-  const inFridgeCount    = recipe.ingredients.filter((i) => i.in_fridge).length
-  const totalIngredients = recipe.ingredients.length
-  const pct              = totalIngredients > 0 ? (inFridgeCount / totalIngredients) * 100 : 0
+export default function RecipeCard({
+  recipe,
+  onView,
+  onEdit,
+  onRequestDelete,
+  onToggleSave,
+  onGenerateImage,
+}: Props) {
+  const inFridgeCount = recipe.ingredients.filter((i) => i.in_fridge).length
+  const missingCount = recipe.ingredients.filter((i) => !i.in_fridge && !i.optional).length
 
   return (
-    <li className="card-hover animate-duo-slide-up flex flex-col justify-between gap-4 rounded-3xl border border-gray-200/90 bg-white p-5 shadow-xs dark:border-white/8 dark:bg-[#1e2330]">
+    <li className="group flex flex-col overflow-hidden rounded-[16px] border border-line bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-line-strong">
+      {/* Large clickable image */}
+      <button
+        type="button"
+        onClick={() => onView(recipe)}
+        className="relative block w-full text-left cursor-pointer focus:outline-none"
+        aria-label={`Open ${recipe.title}`}
+      >
+        <RecipeImage
+          recipe={recipe}
+          onGenerateImage={onGenerateImage}
+          aspectClass="aspect-[16/10]"
+          roundedClass="rounded-none border-x-0 border-t-0"
+        />
+      </button>
 
-      {/* ── Top section ───────────────────────────────────────── */}
-      <div>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate text-base font-extrabold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-              <span>{recipe.title}</span>
+      {/* Card body */}
+      <div className="flex flex-1 flex-col justify-between gap-3.5 p-4">
+        <div className="space-y-2">
+          {/* Full title, wraps cleanly up to 2 lines — never cut off */}
+          <button
+            type="button"
+            onClick={() => onView(recipe)}
+            className="block w-full text-left cursor-pointer"
+          >
+            <h3 className="text-[15px] font-semibold leading-snug text-navy group-hover:underline break-words">
+              {recipe.title}
             </h3>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
-              {recipe.prep_minutes != null && recipe.prep_minutes > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-2 py-0.5 font-bold text-gray-700 dark:bg-white/8 dark:text-gray-300">
-                  ⏱️ {recipe.prep_minutes} min
-                </span>
-              )}
-              {recipe.meal_type && (
-                <span className="inline-flex items-center rounded-lg bg-blue-100/80 px-2 py-0.5 font-bold text-blue-800 dark:bg-blue-950/70 dark:text-blue-300">
-                  {recipe.meal_type}
-                </span>
-              )}
-              {recipe.category && recipe.category !== 'string' && (
-                <span className="inline-flex items-center rounded-lg bg-purple-100/80 px-2 py-0.5 font-bold text-purple-800 dark:bg-purple-950/70 dark:text-purple-300">
-                  {recipe.category}
-                </span>
-              )}
-            </div>
-          </div>
+          </button>
 
-          {/* Duolingo Ready / Missing badge with animated glow */}
-          <div className="shrink-0">
-            {recipe.can_make ? (
-              <span className="animate-badge-bounce inline-flex items-center gap-1.5 rounded-full border border-emerald-400 bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-800 shadow-xs glow-emerald dark:border-emerald-600 dark:bg-emerald-950 dark:text-emerald-300">
-                <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
-                ✨ Ready to Cook
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:border-amber-700 dark:bg-amber-950/80 dark:text-amber-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                Missing Items
+          {/* Time & meal type */}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
+            {recipe.prep_minutes != null && recipe.prep_minutes > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <Clock size={12} />
+                {recipe.prep_minutes} min
               </span>
             )}
+            {recipe.meal_type && recipe.meal_type !== 'string' && (
+              <span className="capitalize">{recipe.meal_type}</span>
+            )}
           </div>
-        </div>
 
-        {/* ── Candy Gloss Progress bar ──────────────────────────── */}
-        <div className="mt-3.5">
-          <div className="mb-1.5 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-            <span className="font-medium">Fridge match</span>
-            <span className="font-extrabold text-gray-800 dark:text-gray-200">
-              {inFridgeCount} / {totalIngredients} ({Math.round(pct)}%)
+          {/* Have vs. missing count */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-medium text-forest">
+              {inFridgeCount} have
+            </span>
+            <span className="text-line-strong" aria-hidden="true">·</span>
+            <span className={missingCount > 0 ? 'font-medium text-primary-soft-ink' : 'text-muted'}>
+              {missingCount === 0 ? '0 missing' : `${missingCount} missing`}
             </span>
           </div>
-
-          {/* Candy Gleam Fill Track */}
-          <div className="candy-bar-track h-2.5 w-full">
-            <div
-              className="candy-bar-fill"
-              style={{ width: `${Math.max(pct, inFridgeCount > 0 ? 8 : 0)}%` }}
-            />
-          </div>
         </div>
 
-        {/* ── Bouncy Ingredient pills ──────────────────────────── */}
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {recipe.ingredients.slice(0, 4).map((ing, idx) => (
-            <span
-              key={idx}
-              className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold border transition-all duration-150 hover:scale-105 ${
-                ing.in_fridge
-                  ? 'border-emerald-300 bg-emerald-50/90 text-emerald-900 shadow-xs dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
-                  : 'border-gray-200 bg-gray-50 text-gray-500 dark:border-white/8 dark:bg-white/4 dark:text-gray-400'
-              }`}
+        {/* Footer actions */}
+        <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
+          <Button
+            size="sm"
+            variant={recipe.is_saved ? 'primary' : 'secondary'}
+            onClick={() => onToggleSave(recipe)}
+            aria-pressed={recipe.is_saved}
+            aria-label={recipe.is_saved ? `Unsave ${recipe.title}` : `Save ${recipe.title}`}
+          >
+            <Bookmark size={13} fill={recipe.is_saved ? 'currentColor' : 'none'} />
+            <span>{recipe.is_saved ? 'Saved' : 'Save'}</span>
+          </Button>
+
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onEdit(recipe)}
+              aria-label={`Edit ${recipe.title}`}
+              className="px-2"
             >
-              <span className="font-black text-xs">{ing.in_fridge ? '✓' : '✗'}</span>
-              <span>{ing.name}</span>
-              {ing.optional && <span className="opacity-60 text-[9px] font-normal">(opt)</span>}
-            </span>
-          ))}
-          {totalIngredients > 4 && (
-            <span className="inline-flex items-center rounded-xl border border-gray-200 bg-gray-50 px-2 py-1 text-[11px] font-semibold text-gray-500 dark:border-white/8 dark:bg-white/4 dark:text-gray-400">
-              +{totalIngredients - 4} more
-            </span>
-          )}
-        </div>
-
-        {/* Step count */}
-        <div className="mt-2.5 text-xs text-gray-400 dark:text-gray-500 font-medium">
-          📝 {recipe.steps.length} step{recipe.steps.length === 1 ? '' : 's'}
-        </div>
-      </div>
-
-      {/* ── Footer actions with Duolingo 3D Tactile Buttons ───── */}
-      <div className="flex items-center justify-between border-t border-gray-100/90 pt-3.5 dark:border-white/6">
-        <button
-          type="button"
-          onClick={() => onView(recipe)}
-          className="duo-btn-emerald px-4 py-2 text-xs cursor-pointer flex items-center gap-1.5"
-        >
-          <span>View Recipe</span>
-          <span>→</span>
-        </button>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onEdit(recipe)}
-            className="duo-btn-neutral px-3 py-1.5 text-xs cursor-pointer"
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm(`Are you sure you want to delete "${recipe.title}"?`)) {
-                onDelete(recipe.id)
-              }
-            }}
-            className="duo-btn-red px-3 py-1.5 text-xs cursor-pointer"
-          >
-            Delete
-          </button>
+              <Pencil size={14} />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onRequestDelete(recipe)}
+              aria-label={`Delete ${recipe.title}`}
+              className="px-2 hover:bg-urgent-soft hover:text-urgent-soft-ink"
+            >
+              <Trash2 size={14} />
+            </Button>
+          </div>
         </div>
       </div>
     </li>

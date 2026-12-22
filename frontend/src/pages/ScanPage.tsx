@@ -1,74 +1,303 @@
 import { useState } from 'react'
+import { AlertCircle, ArrowRight, CheckCircle2, Trash2 } from 'lucide-react'
+import { addItemsBulk } from '../api/client'
+import {
+  CATEGORIES,
+  type ExtractedFridgeItem,
+  type FridgeItemPayload,
+  type ScanPreviewResponse,
+} from '../api/types'
+import { normalizeCategory } from '../utils/categories'
+import { resolveFoodIconKey } from '../utils/foodIcons'
 import ScanUpload from '../components/ScanUpload'
-import Confetti from '../components/Confetti'
-import type { FridgeItem } from '../api/types'
+import FoodIcon from '../components/FoodIcon'
+import IconPicker from '../components/IconPicker'
+import { Button, Card, inputClassName, selectClassName } from '../components/ui'
 
 interface Props {
   onViewInventory: () => void
 }
 
-export default function ScanPage({ onViewInventory }: Props) {
-  const [result, setResult] = useState<FridgeItem[] | null>(null)
-  const [showConfetti, setShowConfetti] = useState(false)
+interface ReviewItem extends ExtractedFridgeItem {
+  _localId: string
+}
 
-  const handleScanned = (items: FridgeItem[]) => {
-    setResult(items)
-    if (items.length > 0) {
-      setShowConfetti(true)
+export default function ScanPage({ onViewInventory }: Props) {
+  const [scanSummary, setScanSummary] = useState<string | null>(null)
+  const [reviewItems, setReviewItems] = useState<ReviewItem[] | null>(null)
+  const [expandedIconId, setExpandedIconId] = useState<string | null>(null)
+  const [savingAll, setSavingAll] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [addedCount, setAddedCount] = useState<number | null>(null)
+
+  const handlePreview = (preview: ScanPreviewResponse) => {
+    setAddedCount(null)
+    setSaveError(null)
+    setScanSummary(preview.scan_summary)
+    setReviewItems(
+      preview.detected_items.map((item, idx) => ({
+        ...item,
+        category: normalizeCategory(item.category),
+        expiration_date: item.expiration_date ?? '',
+        expiration_is_estimated: Boolean(item.expiration_date && item.expiration_is_estimated),
+        // Preserve explicit AI icon_key, or leave null so FoodIcon auto-matches/falls back cleanly.
+        icon_key: item.icon_key ?? resolveFoodIconKey(item.item_name, null),
+        _localId: `${Date.now()}-${idx}`,
+      }))
+    )
+  }
+
+  const updateItem = (localId: string, patch: Partial<ReviewItem>) => {
+    setReviewItems((prev) =>
+      prev
+        ? prev.map((item) => (item._localId === localId ? { ...item, ...patch } : item))
+        : prev
+    )
+  }
+
+  const removeItem = (localId: string) => {
+    setReviewItems((prev) => (prev ? prev.filter((item) => item._localId !== localId) : prev))
+    if (expandedIconId === localId) setExpandedIconId(null)
+  }
+
+  const handleAddAll = async () => {
+    if (!reviewItems || reviewItems.length === 0) return
+    setSavingAll(true)
+    setSaveError(null)
+
+    const payloads: FridgeItemPayload[] = []
+    for (const item of reviewItems) {
+      const cleanName = item.item_name.trim()
+      const cleanUnit = item.unit.trim() || 'items'
+      if (!cleanName || cleanName.toLowerCase() === 'string') {
+        setSaveError('Please fix or remove any item with a blank name before adding.')
+        setSavingAll(false)
+        return
+      }
+      const nextDate = item.expiration_date?.trim() || null
+      payloads.push({
+        item_name: cleanName,
+        category: normalizeCategory(item.category),
+        quantity: Number.isFinite(item.quantity) && item.quantity >= 0 ? item.quantity : 1,
+        unit: cleanUnit.toLowerCase() === 'string' ? 'items' : cleanUnit,
+        expiration_date: nextDate,
+        expiration_is_estimated: Boolean(nextDate && item.expiration_is_estimated),
+        icon_key: item.icon_key ?? null,
+      })
+    }
+
+    try {
+      const saved = await addItemsBulk(payloads)
+      setAddedCount(saved.length)
+      setReviewItems(null)
+      setScanSummary(null)
+    } catch (err) {
+      setSaveError((err as Error).message || 'Could not save scanned items.')
+    } finally {
+      setSavingAll(false)
     }
   }
 
   return (
-    <div className="space-y-5">
-      <Confetti trigger={showConfetti} onComplete={() => setShowConfetti(false)} />
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-navy">Scan</h1>
+        <p className="mt-1 text-sm text-muted">
+          Upload a fridge, cart, or receipt photo. You'll review and edit every item before anything is saved.
+        </p>
+      </div>
 
-      <section className="animate-duo-slide-up rounded-3xl border border-gray-200/90 bg-white p-6 shadow-xs dark:border-white/8 dark:bg-[#1e2330]">
-        <div className="mb-4">
-          <h2 className="text-base font-black text-gray-900 dark:text-gray-100">
-            Scan Photo or Receipt
-          </h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Our AI vision instantly logs items and predicts expiration times.
-          </p>
-        </div>
-
-        <ScanUpload onScanned={handleScanned} />
-      </section>
-
-      {result && (
-        <section className="animate-jelly-pop rounded-3xl border-2 border-emerald-300 bg-emerald-50/80 p-5 dark:border-emerald-700 dark:bg-emerald-950/70 shadow-xs">
-          <div className="flex items-center gap-2 mb-3">
-            <span className="text-2xl animate-bounce">
-              {result.length > 0 ? '🎉' : '🤔'}
+      {addedCount !== null && (
+        <div className="animate-fade-in flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-forest-border bg-forest-soft px-4 py-3 text-sm text-forest-soft-ink">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 size={17} />
+            <span>
+              Added <strong>{addedCount}</strong> item{addedCount === 1 ? '' : 's'} to your inventory.
             </span>
-            <h2 className="text-base font-black text-emerald-950 dark:text-emerald-100">
-              {result.length === 0
-                ? 'No items detected'
-                : `Awesome! Added ${result.length} item${result.length === 1 ? '' : 's'}`}
-            </h2>
+          </div>
+          <Button variant="forest" size="sm" onClick={onViewInventory}>
+            <span>View inventory</span>
+            <ArrowRight size={14} />
+          </Button>
+        </div>
+      )}
+
+      <Card className="p-5 sm:p-6">
+        <ScanUpload onPreview={handlePreview} />
+      </Card>
+
+      {reviewItems !== null && (
+        <section className="animate-fade-in space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-navy">
+                {reviewItems.length === 0
+                  ? 'No items found'
+                  : `Review ${reviewItems.length} item${reviewItems.length === 1 ? '' : 's'}`}
+              </h2>
+              {scanSummary && <p className="mt-0.5 text-xs text-muted">{scanSummary}</p>}
+            </div>
+
+            {reviewItems.length > 0 && (
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={savingAll}
+                  onClick={() => {
+                    setReviewItems(null)
+                    setScanSummary(null)
+                  }}
+                >
+                  Discard
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={savingAll}
+                  onClick={handleAddAll}
+                >
+                  {savingAll ? 'Adding…' : `Add all (${reviewItems.length})`}
+                </Button>
+              </div>
+            )}
           </div>
 
-          {result.length > 0 && (
-            <ul className="mb-4 space-y-1.5 pl-1">
-              {result.map((i) => (
-                <li key={i.id} className="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
-                  <span className="text-emerald-500 text-base">✓</span>
-                  <span>{i.item_name}</span>
-                  <span className="text-emerald-700/70 dark:text-emerald-400/80 font-normal">
-                    · {i.quantity} {i.unit} ({i.category})
-                  </span>
-                </li>
-              ))}
-            </ul>
+          {saveError && (
+            <div className="flex items-center gap-2 rounded-[12px] border border-urgent-border bg-urgent-soft px-4 py-3 text-xs font-medium text-urgent-soft-ink">
+              <AlertCircle size={15} className="shrink-0" />
+              <span>{saveError}</span>
+            </div>
           )}
 
-          <button
-            onClick={onViewInventory}
-            className="duo-btn-emerald px-4 py-2 text-xs cursor-pointer flex items-center gap-1.5"
-          >
-            <span>View In Inventory</span>
-            <span>→</span>
-          </button>
+          {reviewItems.length === 0 ? (
+            <Card className="p-6 text-center">
+              <p className="text-sm font-medium text-ink">
+                We couldn't find any food items in this image.
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Try a clearer, well-lit photo with labels facing the camera.
+              </p>
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {reviewItems.map((item) => {
+                const iconOpen = expandedIconId === item._localId
+                return (
+                  <Card key={item._localId} className="p-4 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedIconId(iconOpen ? null : item._localId)}
+                        title="Change icon"
+                        className="shrink-0 rounded-[12px] transition-opacity hover:opacity-80 cursor-pointer"
+                      >
+                        <FoodIcon
+                          itemName={item.item_name}
+                          category={item.category}
+                          iconKey={item.icon_key}
+                          size="md"
+                        />
+                      </button>
+
+                      <div className="min-w-0 flex-1 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <label className="sm:col-span-2 block">
+                          <span className="mb-1 block text-[11px] font-medium text-muted">Name</span>
+                          <input
+                            className={inputClassName}
+                            value={item.item_name}
+                            onChange={(e) => updateItem(item._localId, { item_name: e.target.value })}
+                          />
+                        </label>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block">
+                            <span className="mb-1 block text-[11px] font-medium text-muted">Qty</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              className={inputClassName}
+                              value={item.quantity}
+                              onChange={(e) =>
+                                updateItem(item._localId, { quantity: Number(e.target.value) })
+                              }
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="mb-1 block text-[11px] font-medium text-muted">Unit</span>
+                            <input
+                              className={inputClassName}
+                              value={item.unit}
+                              onChange={(e) => updateItem(item._localId, { unit: e.target.value })}
+                            />
+                          </label>
+                        </div>
+
+                        <label className="block">
+                          <span className="mb-1 block text-[11px] font-medium text-muted">Category</span>
+                          <select
+                            className={selectClassName}
+                            value={item.category}
+                            onChange={(e) => updateItem(item._localId, { category: e.target.value })}
+                          >
+                            {CATEGORIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <label className="sm:col-span-2 block">
+                          <div className="mb-1 flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-medium text-muted">Expires on</span>
+                            {item.expiration_date && item.expiration_is_estimated && (
+                              <span className="rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10px] font-medium text-primary-soft-ink">
+                                estimated
+                              </span>
+                            )}
+                          </div>
+                          <input
+                            type="date"
+                            className={inputClassName}
+                            value={item.expiration_date ?? ''}
+                            onChange={(e) =>
+                              updateItem(item._localId, {
+                                expiration_date: e.target.value,
+                                // Clear estimated flag as soon as the user changes the date.
+                                expiration_is_estimated: false,
+                              })
+                            }
+                          />
+                        </label>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => removeItem(item._localId)}
+                        aria-label={`Remove ${item.item_name}`}
+                        className="mt-5 shrink-0 rounded-[10px] p-2 text-muted hover:bg-urgent-soft hover:text-urgent-soft-ink cursor-pointer"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+
+                    {iconOpen && (
+                      <div className="border-t border-line pt-3">
+                        <IconPicker
+                          itemName={item.item_name}
+                          category={item.category}
+                          value={item.icon_key}
+                          onChange={(nextKey) => updateItem(item._localId, { icon_key: nextKey })}
+                        />
+                      </div>
+                    )}
+                  </Card>
+                )
+              })}
+            </div>
+          )}
         </section>
       )}
     </div>

@@ -1,14 +1,39 @@
 import { useState, useEffect, type ReactNode } from 'react'
-import { SettingsContext } from './context'
+import { SettingsContext, type ThemeMode } from './context'
+
+function readInitialTheme(): ThemeMode {
+  const saved = localStorage.getItem('fv_theme_mode')
+  if (saved === 'light' || saved === 'dark' || saved === 'system') return saved
+  // Migrate legacy boolean setting; default to light for new users.
+  if (localStorage.getItem('fv_dark_mode') === 'true') return 'dark'
+  return 'light'
+}
+
+function resolveIsDark(mode: ThemeMode): boolean {
+  if (mode === 'dark') return true
+  if (mode === 'light') return false
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+}
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [darkMode, setDarkModeState] = useState<boolean>(() => {
-    return localStorage.getItem('fv_dark_mode') === 'true'
-  })
+  const [theme, setThemeState] = useState<ThemeMode>(readInitialTheme)
+  const [systemDark, setSystemDark] = useState<boolean>(() => resolveIsDark('system'))
 
   const [sortByCategory, setSortByCategoryState] = useState<boolean>(() => {
-    return localStorage.getItem('fv_sort_by_category') === 'true'
+    const saved = localStorage.getItem('fv_sort_by_category')
+    return saved === null ? true : saved === 'true'
   })
+
+  const darkMode = theme === 'dark' || (theme === 'system' && systemDark)
+
+  useEffect(() => {
+    if (theme !== 'system') return
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches)
+    setSystemDark(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [theme])
 
   useEffect(() => {
     if (darkMode) {
@@ -16,16 +41,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     } else {
       document.documentElement.classList.remove('dark')
     }
+    localStorage.setItem('fv_theme_mode', theme)
     localStorage.setItem('fv_dark_mode', String(darkMode))
-  }, [darkMode])
+  }, [theme, darkMode])
 
-  const setDarkMode = (val: boolean) => {
-    setDarkModeState(val)
-  }
-
-  const toggleDarkMode = () => {
-    setDarkModeState((prev) => !prev)
-  }
+  const setTheme = (val: ThemeMode) => setThemeState(val)
+  const setDarkMode = (val: boolean) => setThemeState(val ? 'dark' : 'light')
+  const toggleDarkMode = () => setThemeState((prev) => (resolveIsDark(prev) ? 'light' : 'dark'))
 
   const setSortByCategory = (val: boolean) => {
     setSortByCategoryState(val)
@@ -76,6 +98,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   return (
     <SettingsContext.Provider
       value={{
+        theme,
+        setTheme,
         darkMode,
         setDarkMode,
         toggleDarkMode,

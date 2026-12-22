@@ -1,6 +1,16 @@
 // Mirrors app/schemas/fridge.py. Keep in sync when the backend changes.
 
-export const CATEGORIES = ['Dairy', 'Produce', 'Meat', 'Bakery', 'Pantry', 'Beverage'] as const
+export const CATEGORIES = [
+  'Dairy',
+  'Produce',
+  'Meat',
+  'Bakery',
+  'Pantry',
+  'Beverage',
+  'Other',
+] as const
+
+export type AllowedCategory = (typeof CATEGORIES)[number]
 
 export type ScanType = 'fridge_photo' | 'receipt'
 
@@ -11,11 +21,15 @@ export interface FridgeItemPayload {
   unit: string
   image_url?: string | null
   expiration_date?: string | null // YYYY-MM-DD
+  expiration_is_estimated?: boolean
+  icon_key?: string | null
 }
 
 export interface FridgeItem extends FridgeItemPayload {
   id: string
   user_id: string
+  expiration_is_estimated: boolean
+  icon_key: string | null
   is_consumed: boolean
   created_at: string
   updated_at: string
@@ -29,6 +43,21 @@ export interface RecipeIngredient {
   in_fridge?: boolean
 }
 
+export interface ExtractedFridgeItem {
+  item_name: string
+  category: string
+  quantity: number
+  unit: string
+  expiration_date?: string | null
+  expiration_is_estimated: boolean
+  icon_key?: string | null
+}
+
+export interface ScanPreviewResponse {
+  scan_summary: string
+  detected_items: ExtractedFridgeItem[]
+}
+
 export interface RecipePayload {
   title: string
   steps: string[]
@@ -37,6 +66,7 @@ export interface RecipePayload {
   category?: string | null
   ingredients: RecipeIngredient[]
   image_url?: string | null
+  is_saved?: boolean
 }
 
 export interface Recipe extends RecipePayload {
@@ -45,6 +75,7 @@ export interface Recipe extends RecipePayload {
   created_at: string
   updated_at: string
   can_make?: boolean
+  is_saved: boolean
 }
 
 export interface RecipeGenerateRequest {

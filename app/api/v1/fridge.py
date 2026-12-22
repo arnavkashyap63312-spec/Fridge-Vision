@@ -34,7 +34,9 @@ def add_item(payload: FridgeItemPayload, db: Session = Depends(get_db)):
         quantity=payload.quantity,
         unit=payload.unit,
         image_url=payload.image_url,
-        expiration_date=payload.expiration_date
+        expiration_date=payload.expiration_date,
+        expiration_is_estimated=bool(payload.expiration_date and payload.expiration_is_estimated),
+        icon_key=payload.icon_key,
     )
     db.add(new_item)
     db.commit()
@@ -43,6 +45,33 @@ def add_item(payload: FridgeItemPayload, db: Session = Depends(get_db)):
     logger.info("Added %s (%s %s)", new_item.item_name, new_item.quantity, new_item.unit)
 
     return new_item
+
+
+@router.post("/fridge-items/bulk", response_model=List[FridgeItemResponse], status_code=status.HTTP_201_CREATED)
+def add_items_bulk(payloads: List[FridgeItemPayload], db: Session = Depends(get_db)):
+    if not payloads:
+        return []
+    new_items: List[FridgeItemModel] = []
+    for payload in payloads:
+        item = FridgeItemModel(
+            item_name=payload.item_name,
+            category=payload.category,
+            quantity=payload.quantity,
+            unit=payload.unit,
+            image_url=payload.image_url,
+            expiration_date=payload.expiration_date,
+            expiration_is_estimated=bool(payload.expiration_date and payload.expiration_is_estimated),
+            icon_key=payload.icon_key,
+        )
+        db.add(item)
+        new_items.append(item)
+
+    db.commit()
+    for item in new_items:
+        db.refresh(item)
+
+    logger.info("Bulk added %d items", len(new_items))
+    return new_items
 
 # POST /scans
 
@@ -70,6 +99,8 @@ def update_item(item_id: str, payload: FridgeItemPayload, db: Session = Depends(
     db_item.unit = payload.unit
     db_item.image_url = payload.image_url
     db_item.expiration_date = payload.expiration_date
+    db_item.expiration_is_estimated = bool(payload.expiration_date and payload.expiration_is_estimated)
+    db_item.icon_key = payload.icon_key
     db_item.updated_at = datetime.now().isoformat()
     if db_item.quantity == 0:
         db_item.is_consumed = True

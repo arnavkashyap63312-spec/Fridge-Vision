@@ -1,230 +1,427 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, type FormEvent } from 'react'
+import {
+  AlertCircle,
+  Bookmark,
+  Check,
+  Clock,
+  Loader2,
+  Plus,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react'
+import { generateRecipes } from '../api/client'
 import { useRecipes } from '../hooks/useRecipes'
 import RecipeCard from '../components/RecipeCard'
-import RecipeDetailModal from '../components/RecipeDetailModal'
+import RecipeDetailView from '../components/RecipeDetailView'
 import RecipeFormModal from '../components/RecipeFormModal'
-import AIRecipeModal from '../components/AIRecipeModal'
-import Confetti from '../components/Confetti'
-import type { Recipe, RecipePayload } from '../api/types'
+import ConfirmDialog from '../components/ConfirmDialog'
+import { Button, Card, selectClassName } from '../components/ui'
+import type { GeneratedRecipe, Recipe, RecipePayload } from '../api/types'
 
-type FilterStatus = 'all' | 'ready' | 'missing'
+type FilterTab = 'all' | 'ready' | 'missing' | 'saved'
+
+const SUGGESTION_CHIPS = [
+  { label: 'Quick dinner', prompt: 'Quick weeknight dinner under 25 minutes', meal_type: 'dinner' },
+  { label: "Use what's expiring", prompt: 'Prioritize ingredients expiring soonest so nothing goes to waste', meal_type: null },
+  { label: 'High protein', prompt: 'High-protein meal using what I have', meal_type: null },
+  { label: 'Breakfast', prompt: 'Easy comforting breakfast idea', meal_type: 'breakfast' },
+]
 
 export default function RecipesPage() {
-  const { recipes, loading, error, create, update, remove } = useRecipes()
+  const { recipes, loading, error, create, update, remove, toggleSave, generateImage } =
+    useRecipes()
 
-  const [searchQuery,      setSearchQuery]      = useState('')
-  const [filterStatus,     setFilterStatus]     = useState<FilterStatus>('all')
+  const [prompt, setPrompt] = useState('')
+  const [generating, setGenerating] = useState(false)
+  const [genError, setGenError] = useState<string | null>(null)
+  const [suggestions, setSuggestions] = useState<GeneratedRecipe[] | null>(null)
+  const [savedSuggestionKeys, setSavedSuggestionKeys] = useState<string[]>([])
+  const [savingKey, setSavingKey] = useState<string | null>(null)
+
+  const [searchQuery, setSearchQuery] = useState('')
+  const [filterTab, setFilterTab] = useState<FilterTab>('all')
   const [selectedMealType, setSelectedMealType] = useState<string>('all')
-  const [showConfetti,     setShowConfetti]     = useState(false)
 
-  const [viewingRecipe,    setViewingRecipe]    = useState<Recipe | null>(null)
-  const [editingRecipe,    setEditingRecipe]    = useState<Recipe | null>(null)
-  const [isCreateOpen,     setIsCreateOpen]     = useState(false)
-  const [draftRecipe,      setDraftRecipe]      = useState<RecipePayload | null>(null)
-  const [draftKey,         setDraftKey]         = useState(0)
-  const [isAIGenerateOpen, setIsAIGenerateOpen] = useState(false)
-  const [aiModalKey,       setAiModalKey]       = useState(0)
+  const [viewingId, setViewingId] = useState<string | null>(null)
+  const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null)
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<Recipe | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const viewingRecipe = useMemo(
+    () => (viewingId ? recipes.find((r) => r.id === viewingId) ?? null : null),
+    [viewingId, recipes]
+  )
 
   const mealTypes = useMemo(() => {
     const set = new Set<string>()
     for (const r of recipes) {
-      if (r.meal_type && r.meal_type.trim()) set.add(r.meal_type.trim())
+      if (r.meal_type && r.meal_type.trim() && r.meal_type !== 'string') {
+        set.add(r.meal_type.trim())
+      }
     }
     return Array.from(set)
   }, [recipes])
 
-  const readyCount   = useMemo(() => recipes.filter((r) => r.can_make).length,  [recipes])
-  const missingCount = useMemo(() => recipes.filter((r) => !r.can_make).length, [recipes])
+  const counts = useMemo(
+    () => ({
+      all: recipes.length,
+      ready: recipes.filter((r) => r.can_make).length,
+      missing: recipes.filter((r) => !r.can_make).length,
+      saved: recipes.filter((r) => r.is_saved).length,
+    }),
+    [recipes]
+  )
 
   const filteredRecipes = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim()
     return recipes.filter((r) => {
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim()
+      if (q) {
         const hit =
           r.title.toLowerCase().includes(q) ||
           r.category?.toLowerCase().includes(q) ||
           r.ingredients.some((i) => i.name.toLowerCase().includes(q))
         if (!hit) return false
       }
-      if (filterStatus === 'ready'   && !r.can_make) return false
-      if (filterStatus === 'missing' &&  r.can_make) return false
+      if (filterTab === 'ready' && !r.can_make) return false
+      if (filterTab === 'missing' && r.can_make) return false
+      if (filterTab === 'saved' && !r.is_saved) return false
       if (selectedMealType !== 'all') {
         if ((r.meal_type || '').toLowerCase() !== selectedMealType.toLowerCase()) return false
       }
       return true
     })
-  }, [recipes, searchQuery, filterStatus, selectedMealType])
+  }, [recipes, searchQuery, filterTab, selectedMealType])
+
+  const runGenerate = async (userRequest: string, mealType: string | null = null) => {
+    setGenerating(true)
+    setGenError(null)
+    try {
+      const results = await generateRecipes({
+        user_request: userRequest.trim() || null,
+        meal_type: mealType,
+        dietary_filters: [],
+      })
+      setSuggestions(results)
+      setSavedSuggestionKeys([])
+    } catch (err) {
+      setGenError((err as Error).message || 'Could not generate recipes right now.')
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  const handlePromptSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    await runGenerate(prompt)
+  }
+
+  const handleSaveSuggestion = async (suggestion: GeneratedRecipe, key: string) => {
+    setSavingKey(key)
+    setGenError(null)
+    try {
+      await create({
+        title: suggestion.title,
+        steps: suggestion.steps,
+        prep_minutes: suggestion.prep_minutes ?? null,
+        meal_type: suggestion.meal_type ?? null,
+        category: suggestion.category ?? null,
+        ingredients: suggestion.ingredients,
+        image_url: null,
+        is_saved: true,
+      })
+      setSavedSuggestionKeys((prev) => (prev.includes(key) ? prev : [...prev, key]))
+    } catch (err) {
+      setGenError((err as Error).message || 'Could not save recipe.')
+    } finally {
+      setSavingKey(null)
+    }
+  }
+
+  const handleToggleSave = async (recipe: Recipe) => {
+    await toggleSave(recipe.id, !recipe.is_saved)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return
+    setDeleting(true)
+    try {
+      await remove(pendingDelete.id)
+      if (viewingId === pendingDelete.id) setViewingId(null)
+      setPendingDelete(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const handleCreateRecipe = async (payload: RecipePayload) => {
-    await create(payload)
+    await create({ ...payload, is_saved: false })
     setIsCreateOpen(false)
-    setDraftRecipe(null)
-    setShowConfetti(true)
-  }
-
-  const handleSaveGeneratedRecipe = async (payload: RecipePayload) => {
-    await create(payload)
-    setShowConfetti(true)
-  }
-
-  const handleEditGeneratedRecipe = (draft: RecipePayload) => {
-    setIsAIGenerateOpen(false)
-    setDraftRecipe(draft)
-    setDraftKey((k) => k + 1)
-    setIsCreateOpen(true)
-  }
-
-  const openAIGenerator = () => {
-    setAiModalKey((k) => k + 1)
-    setIsAIGenerateOpen(true)
   }
 
   const handleUpdateRecipe = async (payload: RecipePayload) => {
     if (!editingRecipe) return
-    await update(editingRecipe.id, payload)
+    await update(editingRecipe.id, {
+      ...payload,
+      is_saved: editingRecipe.is_saved,
+      image_url: payload.image_url || editingRecipe.image_url,
+    })
     setEditingRecipe(null)
   }
 
-  const handleReadyFilterClick = () => {
-    setFilterStatus('ready')
-    if (readyCount > 0) {
-      setShowConfetti(true)
-    }
+  // Full clean Recipe detail view
+  if (viewingRecipe) {
+    return (
+      <>
+        <RecipeDetailView
+          recipe={viewingRecipe}
+          onBack={() => setViewingId(null)}
+          onEdit={(r) => setEditingRecipe(r)}
+          onRequestDelete={(r) => setPendingDelete(r)}
+          onToggleSave={handleToggleSave}
+          onGenerateImage={generateImage}
+        />
+        <RecipeFormModal
+          key={editingRecipe?.id}
+          initial={editingRecipe}
+          isOpen={Boolean(editingRecipe)}
+          onClose={() => setEditingRecipe(null)}
+          onSubmit={handleUpdateRecipe}
+        />
+        <ConfirmDialog
+          isOpen={Boolean(pendingDelete)}
+          title="Delete recipe?"
+          description={
+            pendingDelete
+              ? `Remove "${pendingDelete.title}" from your recipes? This can't be undone.`
+              : ''
+          }
+          busy={deleting}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setPendingDelete(null)}
+        />
+      </>
+    )
   }
 
   return (
-    <div className="space-y-5">
-      {/* Celebration Confetti */}
-      <Confetti trigger={showConfetti} onComplete={() => setShowConfetti(false)} />
-
-      {/* ── Top Header ─────────────────────────────────────────── */}
-      <div className="animate-duo-slide-up flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6">
+      {/* Page header */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-black text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <span>Recipes</span>
-            {!loading && (
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                {recipes.length}
-              </span>
-            )}
-          </h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Cook delicious meals with what you already have.
+          <h1 className="text-2xl font-semibold tracking-tight text-navy">Recipes</h1>
+          <p className="mt-1 text-sm text-muted">
+            {loading
+              ? 'Loading recipes…'
+              : `${recipes.length} recipe${recipes.length === 1 ? '' : 's'}`}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={openAIGenerator}
-            className="duo-btn-purple px-4 py-2 text-xs cursor-pointer flex items-center gap-1.5"
-          >
-            <span>✨</span>
-            <span>Generate with AI</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setDraftRecipe(null)
-              setIsCreateOpen(true)
-            }}
-            className="duo-btn-emerald px-4 py-2 text-xs cursor-pointer flex items-center gap-1.5"
-          >
-            <span>➕</span>
-            <span>Add Recipe</span>
-          </button>
-        </div>
+        <Button variant="secondary" onClick={() => setIsCreateOpen(true)}>
+          <Plus size={16} />
+          <span>Add Recipe</span>
+        </Button>
       </div>
 
+      {/* Prompt bar + suggestion chips */}
+      <Card className="p-4 sm:p-5 space-y-3">
+        <form onSubmit={handlePromptSubmit} className="flex flex-col gap-2.5 sm:flex-row">
+          <input
+            type="text"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            disabled={generating}
+            placeholder="What do you feel like eating?"
+            aria-label="What do you feel like eating?"
+            className="min-w-0 flex-1 rounded-[12px] border border-line bg-bg/60 px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:border-navy focus:bg-surface focus:outline-none focus:ring-2 focus:ring-navy/15"
+          />
+          <Button type="submit" variant="primary" disabled={generating}>
+            {generating ? (
+              <>
+                <Loader2 size={15} className="animate-spin" />
+                <span>Generating…</span>
+              </>
+            ) : (
+              <>
+                <Sparkles size={15} />
+                <span>Generate</span>
+              </>
+            )}
+          </Button>
+        </form>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {SUGGESTION_CHIPS.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              disabled={generating}
+              onClick={() => {
+                setPrompt(chip.label)
+                void runGenerate(chip.prompt, chip.meal_type)
+              }}
+              className="rounded-full border border-line bg-bg/60 px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-hover cursor-pointer disabled:opacity-50"
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+
+        {genError && (
+          <div className="flex items-start gap-2 rounded-[10px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs font-medium text-urgent-soft-ink">
+            <AlertCircle size={15} className="mt-0.5 shrink-0" />
+            <span>{genError}</span>
+          </div>
+        )}
+      </Card>
+
+      {/* Inline AI suggestions (images are NOT generated until saved to library) */}
+      {suggestions && (
+        <section className="animate-fade-in space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-navy">Ideas from your fridge</h2>
+              <p className="text-xs text-muted">
+                Save any recipe to add it to your Saved tab and generate its photo.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSuggestions(null)}
+              className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
+              aria-label="Dismiss suggestions"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {suggestions.map((s, idx) => {
+              const key = `${s.title}-${idx}`
+              const isSaved = savedSuggestionKeys.includes(key)
+              const isSaving = savingKey === key
+              return (
+                <Card key={key} className="flex flex-col justify-between gap-3 p-4">
+                  <div className="space-y-2">
+                    <h3 className="text-sm font-semibold leading-snug text-navy">{s.title}</h3>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
+                      {s.prep_minutes != null && s.prep_minutes > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <Clock size={12} />
+                          {s.prep_minutes} min
+                        </span>
+                      )}
+                      {s.meal_type && <span className="capitalize">{s.meal_type}</span>}
+                    </div>
+                    <p className="text-xs text-muted leading-relaxed">
+                      {s.ingredients.map((i) => i.name).slice(0, 5).join(', ')}
+                      {s.ingredients.length > 5 ? ` +${s.ingredients.length - 5} more` : ''}
+                    </p>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    variant={isSaved ? 'forest' : 'primary'}
+                    disabled={isSaved || isSaving}
+                    onClick={() => handleSaveSuggestion(s, key)}
+                    className="w-full"
+                  >
+                    {isSaved ? <Check size={14} /> : <Bookmark size={14} />}
+                    <span>{isSaving ? 'Saving…' : isSaved ? 'Saved' : 'Save'}</span>
+                  </Button>
+                </Card>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
       {error && (
-        <div className="animate-jelly-pop rounded-2xl bg-red-100 p-3.5 text-xs font-bold text-red-800 dark:bg-red-950/80 dark:text-red-300 border border-red-300 dark:border-red-800">
-          ⚠️ {error}
+        <div className="flex items-center gap-2 rounded-[12px] border border-urgent-border bg-urgent-soft px-4 py-3 text-sm text-urgent-soft-ink">
+          <AlertCircle size={16} className="shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
-      {/* ── Filter and Search Bar ──────────────────────────────── */}
+      {/* Tabs, search & meal filter */}
       {!loading && recipes.length > 0 && (
-        <div className="animate-duo-slide-up rounded-3xl border border-gray-200/90 bg-white p-4 shadow-xs dark:border-white/8 dark:bg-[#1e2330] space-y-3">
-          {/* Search Input */}
-          <div className="relative">
-            <span className="absolute inset-y-0 left-3 flex items-center text-gray-400 text-sm pointer-events-none">
-              🔍
-            </span>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search recipes by title, ingredients, cuisine…"
-              className="w-full rounded-2xl border border-gray-200 bg-gray-50/70 py-2.5 pl-9 pr-3 text-xs font-medium text-gray-900 placeholder:text-gray-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-gray-500 dark:focus:bg-white/8 transition-all"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute inset-y-0 right-3 flex items-center text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
-              >
-                ✕
-              </button>
-            )}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
+            {(
+              [
+                { id: 'all', label: 'All', count: counts.all },
+                { id: 'ready', label: 'Ready to Cook', count: counts.ready },
+                { id: 'missing', label: 'Missing Items', count: counts.missing },
+                { id: 'saved', label: 'Saved', count: counts.saved },
+              ] as const
+            ).map((tab) => {
+              const active = filterTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilterTab(tab.id)}
+                  className={[
+                    'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                    active
+                      ? 'border-primary bg-primary text-primary-ink'
+                      : 'border-line bg-surface text-ink hover:bg-surface-hover',
+                  ].join(' ')}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={[
+                      'rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
+                      active ? 'bg-primary-ink/10 text-primary-ink' : 'bg-bg text-muted',
+                    ].join(' ')}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              )
+            })}
           </div>
 
-          {/* Duolingo 3D Filter Chips */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-gray-100 dark:border-white/6 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setFilterStatus('all')}
-                className={`px-3 py-1.5 text-xs font-extrabold cursor-pointer ${
-                  filterStatus === 'all'
-                    ? 'duo-btn-emerald'
-                    : 'duo-btn-neutral text-gray-600 dark:text-gray-300'
-                }`}
-              >
-                All ({recipes.length})
-              </button>
-
-              <button
-                type="button"
-                onClick={handleReadyFilterClick}
-                className={`px-3 py-1.5 text-xs font-extrabold cursor-pointer flex items-center gap-1.5 ${
-                  filterStatus === 'ready'
-                    ? 'duo-btn-emerald glow-emerald'
-                    : 'duo-btn-neutral border-emerald-300 text-emerald-800 dark:text-emerald-300'
-                }`}
-              >
-                <span>✨ Ready to Cook</span>
-                <span className="rounded-full bg-emerald-200/80 px-1.5 py-0.2 text-[10px] font-black dark:bg-emerald-800">
-                  {readyCount}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFilterStatus('missing')}
-                className={`px-3 py-1.5 text-xs font-extrabold cursor-pointer flex items-center gap-1.5 ${
-                  filterStatus === 'missing'
-                    ? 'duo-btn-amber'
-                    : 'duo-btn-neutral text-amber-800 dark:text-amber-300'
-                }`}
-              >
-                <span>⚠️ Missing Items</span>
-                <span className="rounded-full bg-amber-200/80 px-1.5 py-0.2 text-[10px] font-black dark:bg-amber-800">
-                  {missingCount}
-                </span>
-              </button>
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search
+                size={16}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search recipes by title, ingredients, or cuisine…"
+                className="w-full rounded-[12px] border border-line bg-surface py-2.5 pl-10 pr-9 text-sm text-ink placeholder:text-muted focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              )}
             </div>
 
             {mealTypes.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">Meal:</span>
+              <div className="sm:w-44">
                 <select
                   value={selectedMealType}
                   onChange={(e) => setSelectedMealType(e.target.value)}
-                  className="rounded-xl border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 dark:border-white/10 dark:bg-white/8 dark:text-gray-200 focus:outline-none"
+                  aria-label="Filter by meal type"
+                  className={selectClassName}
                 >
-                  <option value="all">All Meals</option>
+                  <option value="all">All meals</option>
                   {mealTypes.map((mt) => (
-                    <option key={mt} value={mt}>{mt}</option>
+                    <option key={mt} value={mt} className="capitalize">
+                      {mt.charAt(0).toUpperCase() + mt.slice(1)}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -233,97 +430,63 @@ export default function RecipesPage() {
         </div>
       )}
 
-      {/* ── Recipe List ────────────────────────────────────────── */}
-      <div>
-        {loading ? (
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {[1, 2, 3, 4].map((n) => (
-              <li key={n} className="skeleton h-56 rounded-3xl" />
-            ))}
-          </ul>
-        ) : recipes.length === 0 ? (
-          <div className="animate-duo-slide-up flex flex-col items-center justify-center rounded-3xl border border-gray-200/90 bg-white p-8 sm:p-12 text-center shadow-xs dark:border-white/8 dark:bg-[#1e2330]">
-            <span className="text-4xl mb-2">🍳</span>
-            <p className="mt-1 text-base font-extrabold text-gray-800 dark:text-gray-100">
-              No recipes saved yet
-            </p>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 mb-5 max-w-sm">
-              Add your favorite meals to get smart suggestions based on what's chilling in your fridge!
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={openAIGenerator}
-                className="duo-btn-purple px-5 py-2.5 text-xs cursor-pointer"
-              >
-                ✨ Generate with AI
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDraftRecipe(null)
-                  setIsCreateOpen(true)
-                }}
-                className="duo-btn-emerald px-5 py-2.5 text-xs cursor-pointer"
-              >
-                ➕ Create Your First Recipe
-              </button>
-            </div>
-          </div>
-        ) : filteredRecipes.length === 0 ? (
-          <div className="animate-duo-slide-up rounded-3xl border border-gray-200/90 bg-white p-8 text-center shadow-xs dark:border-white/8 dark:bg-[#1e2330]">
-            <span className="text-3xl block mb-2">🍽️</span>
-            <p className="mb-1 font-bold text-gray-800 dark:text-gray-200 text-sm">
-              No recipes match your criteria
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-              Try adjusting your search terms or meal type filters.
-            </p>
-            <button
-              type="button"
-              onClick={() => { setSearchQuery(''); setFilterStatus('all'); setSelectedMealType('all') }}
-              className="duo-btn-emerald px-4 py-2 text-xs cursor-pointer"
-            >
-              Reset Filters
-            </button>
-          </div>
-        ) : (
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 stagger-children">
-            {filteredRecipes.map((recipe) => (
-              <RecipeCard
-                key={recipe.id}
-                recipe={recipe}
-                onView={(r) => setViewingRecipe(r)}
-                onEdit={(r) => setEditingRecipe(r)}
-                onDelete={remove}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
+      {/* Recipe grid */}
+      {loading ? (
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((n) => (
+            <li key={n} className="skeleton h-72 rounded-[16px]" />
+          ))}
+        </ul>
+      ) : recipes.length === 0 ? (
+        <Card className="p-10 text-center">
+          <h2 className="text-base font-semibold text-navy">No recipes yet</h2>
+          <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted">
+            Use the prompt above to generate ideas from your fridge, or add a favorite recipe manually.
+          </p>
+        </Card>
+      ) : filteredRecipes.length === 0 ? (
+        <Card className="p-8 text-center">
+          <h2 className="text-base font-semibold text-navy">
+            {filterTab === 'saved' ? 'No saved recipes yet' : 'No recipes match your filters'}
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            {filterTab === 'saved'
+              ? 'Click Save on any recipe card or generated idea to keep it here.'
+              : 'Try adjusting your search or meal filter.'}
+          </p>
+          <Button
+            variant="secondary"
+            className="mt-4"
+            onClick={() => {
+              setSearchQuery('')
+              setFilterTab('all')
+              setSelectedMealType('all')
+            }}
+          >
+            Show all recipes
+          </Button>
+        </Card>
+      ) : (
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredRecipes.map((recipe) => (
+            <RecipeCard
+              key={recipe.id}
+              recipe={recipe}
+              onView={(r) => setViewingId(r.id)}
+              onEdit={(r) => setEditingRecipe(r)}
+              onRequestDelete={(r) => setPendingDelete(r)}
+              onToggleSave={handleToggleSave}
+              onGenerateImage={generateImage}
+            />
+          ))}
+        </ul>
+      )}
 
-      {/* Modals */}
-      <RecipeDetailModal
-        recipe={viewingRecipe}
-        onClose={() => setViewingRecipe(null)}
-        onEdit={(r) => setEditingRecipe(r)}
-        onDelete={remove}
-      />
-      <AIRecipeModal
-        key={aiModalKey}
-        isOpen={isAIGenerateOpen}
-        onClose={() => setIsAIGenerateOpen(false)}
-        onSaveRecipe={handleSaveGeneratedRecipe}
-        onEditBeforeSave={handleEditGeneratedRecipe}
-      />
       <RecipeFormModal
-        key={draftRecipe ? `draft-${draftKey}` : 'new-recipe'}
-        initial={draftRecipe}
+        key="new-recipe"
+        initial={null}
         isOpen={isCreateOpen}
-        onClose={() => {
-          setIsCreateOpen(false)
-          setDraftRecipe(null)
-        }}
+        onClose={() => setIsCreateOpen(false)}
         onSubmit={handleCreateRecipe}
       />
       <RecipeFormModal
@@ -332,6 +495,18 @@ export default function RecipesPage() {
         isOpen={Boolean(editingRecipe)}
         onClose={() => setEditingRecipe(null)}
         onSubmit={handleUpdateRecipe}
+      />
+      <ConfirmDialog
+        isOpen={Boolean(pendingDelete)}
+        title="Delete recipe?"
+        description={
+          pendingDelete
+            ? `Remove "${pendingDelete.title}" from your recipes? This can't be undone.`
+            : ''
+        }
+        busy={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPendingDelete(null)}
       />
     </div>
   )

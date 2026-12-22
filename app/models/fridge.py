@@ -24,6 +24,8 @@ class FridgeItemModel(Base):
     unit = Column(String, nullable=False)
     image_url = Column(String, nullable=True)
     expiration_date = Column(String, nullable=True)
+    expiration_is_estimated = Column(Boolean, default=False, nullable=False)
+    icon_key = Column(String, nullable=True)
 
     # Soft delete flag
     is_consumed = Column(Boolean, default=False)
