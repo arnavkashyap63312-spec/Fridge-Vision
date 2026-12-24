@@ -51,7 +51,37 @@
   --radius-lg: 16px;
   --shadow-soft: 0 1px 2px rgba(43, 45, 47, 0.04), 0 4px 12px rgba(43, 45, 47, 0.04);
   --shadow-card: 0 1px 3px rgba(43, 45, 47, 0.04);
+  --shadow-float: 0 12px 32px rgba(43, 45, 47, 0.12), 0 2px 6px rgba(43, 45, 47, 0.06);
   --shadow-modal: 0 16px 40px rgba(31, 58, 95, 0.14);
+  --font-display-stack: "Bricolage Grotesque Variable", "Figtree", ui-sans-serif, system-ui, sans-serif;
+
+  /* Illustration food palette */
+  --food-milk: #FBF0DE;
+  --food-milk-shade: #E3CDAF;
+  --food-cap: #3D6597;
+  --food-egg: #FFF8EB;
+  --food-yolk: #F4B63F;
+  --food-cheese: #F2C14E;
+  --food-cheese-shade: #D4A139;
+  --food-juice: #F09A3E;
+  --food-juice-shade: #D67D2A;
+  --food-yogurt: #F5DDE3;
+  --food-berry: #D95B6D;
+  --food-carrot: #E7813D;
+  --food-carrot-shade: #C7652A;
+  --food-carrot-top: #4E8C5F;
+  --food-tomato: #D85643;
+  --food-tomato-shade: #B84334;
+  --food-broccoli: #4E8B60;
+  --food-broccoli-shade: #3A6C49;
+  --food-apple: #CF5147;
+  --food-apple-shade: #AF3F37;
+  --food-strawberry: #D94D5C;
+  --food-strawberry-shade: #B83B4B;
+  --food-leaf: #4E8B60;
+  --food-seed: #F8E4AF;
+  --food-fridge-interior: #35444D;
+  --food-warm-light: #FFE1AC;
 }
 
 .dark {
@@ -92,11 +122,41 @@
 
   --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.28);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
   --shadow-modal: 0 20px 48px rgba(0, 0, 0, 0.55);
+
+  /* Richer food fills so illustrations stay colorful in dark mode */
+  --food-milk: #F5E5CC;
+  --food-milk-shade: #CFB797;
+  --food-cap: #6E96CA;
+  --food-egg: #FFF3DC;
+  --food-yolk: #F6BA42;
+  --food-cheese: #F4C553;
+  --food-cheese-shade: #D8A43B;
+  --food-juice: #F39A3F;
+  --food-juice-shade: #D97F2E;
+  --food-yogurt: #ECCBD5;
+  --food-berry: #E26A7B;
+  --food-carrot: #EC8843;
+  --food-carrot-shade: #CA692E;
+  --food-carrot-top: #5B9B6E;
+  --food-tomato: #E25C4B;
+  --food-tomato-shade: #C04638;
+  --food-broccoli: #5DA175;
+  --food-broccoli-shade: #44815A;
+  --food-apple: #DB5C51;
+  --food-apple-shade: #BA463E;
+  --food-strawberry: #E35968;
+  --food-strawberry-shade: #C24455;
+  --food-leaf: #5DA175;
+  --food-seed: #F8E7B8;
+  --food-fridge-interior: #2C3940;
+  --food-warm-light: #FFDD9F;
 }
 
 @theme inline {
   --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-display-stack);
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-subtle: var(--surface-subtle);
@@ -158,6 +218,47 @@ dialog::backdrop {
   -webkit-backdrop-filter: blur(4px);
 }
 
+/* Fridge shelf styling: soft interior depth with a thin physical shelf lip */
+.fv-fridge-shelf {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 24px 24px 18px 18px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, var(--surface) 0%, var(--surface-subtle) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 14px 24px -22px rgba(31, 58, 95, 0.25),
+    0 1px 2px rgba(43, 45, 47, 0.04);
+}
+
+.dark .fv-fridge-shelf {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, var(--surface) 0%, var(--surface-subtle) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 14px 24px -20px rgba(0, 0, 0, 0.5),
+    0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.fv-fridge-shelf::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 9px;
+  height: 3px;
+  border-radius: 999px;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--border-strong), var(--border));
+  box-shadow: 0 5px 10px -5px rgba(43, 45, 47, 0.28);
+}
+
+.dark .fv-fridge-shelf::after {
+  box-shadow: 0 5px 12px -4px rgba(0, 0, 0, 0.65);
+}
+
 /* Subtle fade-in for page switches & collapsible content */
 @keyframes calm-fade-in {
   from { opacity: 0; transform: translateY(4px); }
@@ -166,6 +267,808 @@ dialog::backdrop {
 
 .animate-fade-in {
   animation: calm-fade-in 0.2s ease-out both;
+}
+
+/* Subtle directional transition for onboarding steps */
+@keyframes calm-step-forward {
+  from { opacity: 0; transform: translateX(10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes calm-step-back {
+  from { opacity: 0; transform: translateX(-10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.animate-step-forward {
+  animation: calm-step-forward 0.22s ease-out both;
+}
+
+.animate-step-back {
+  animation: calm-step-back 0.22s ease-out both;
+}
+
+/* Onboarding viewport fit: keep every step and its footer on screen */
+.fv-illustration {
+  max-width: min(420px, 58vh);
+}
+.fv-illustration svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (max-height: 700px) {
+  .fv-onboarding-header {
+    padding-top: 0.65rem;
+    padding-bottom: 0.35rem;
+  }
+  .fv-onboarding-main {
+    padding-top: 0.25rem;
+    padding-bottom: 0.35rem;
+  }
+  .fv-onboarding-footer {
+    padding-top: 0.25rem;
+    padding-bottom: max(0.65rem, env(safe-area-inset-bottom, 0px));
+  }
+  .fv-slide-grid {
+    gap: 1rem;
+  }
+  .fv-illustration {
+    max-width: min(380px, 50vh);
+  }
+  .fv-slide-text h1 {
+    margin-top: 0.65rem;
+    font-size: 1.35rem;
+    line-height: 1.25;
+  }
+  .fv-slide-text p {
+    margin-top: 0.5rem;
+    font-size: 0.925rem;
+    line-height: 1.45;
+  }
+}
+@media (max-height: 560px) {
+  .fv-onboarding-header {
+    padding-top: 0.4rem;
+    padding-bottom: 0.25rem;
+  }
+  .fv-onboarding-footer {
+    padding-top: 0.1rem;
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom, 0px));
+  }
+  .fv-slide-grid {
+    gap: 0.75rem;
+  }
+  .fv-illustration {
+    max-width: min(320px, 44vh);
+    padding: 0.5rem;
+  }
+  .fv-slide-text h1 {
+    font-size: 1.15rem;
+  }
+  .fv-slide-text p {
+    font-size: 0.85rem;
+    line-height: 1.35;
+  }
+  .fv-welcome-logo {
+    margin-bottom: 0.75rem;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Onboarding illustration motion
+   Main actions play once on slide mount; small details loop.
+   ───────────────────────────────────────────────────────────── */
+
+@keyframes fv-logo-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.fv-logo-in {
+  animation: fv-logo-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fv-check-draw {
+  to { stroke-dashoffset: 0; }
+}
+.fv-check-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: fv-check-draw 0.55s ease-out 0.18s forwards;
+}
+
+@keyframes fv-door-open {
+  from { transform: scaleX(0.04); }
+  to   { transform: scaleX(1); }
+}
+.fv-door {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  animation: fv-door-open 0.6s cubic-bezier(0.3, 0.75, 0.28, 1) 0.12s both;
+}
+
+@keyframes fv-door-closed {
+  0%   { opacity: 1; transform: scaleX(1); }
+  80%  { opacity: 1; }
+  100% { opacity: 0; transform: scaleX(0.04); }
+}
+.fv-door-closed {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: fv-door-closed 0.58s cubic-bezier(0.3, 0.75, 0.28, 1) 0.12s both;
+}
+
+@keyframes fv-light-on {
+  from { opacity: 0; }
+  to   { opacity: 0.32; }
+}
+.fv-light-on {
+  opacity: 0.32;
+  animation: fv-light-on 0.35s ease-out 0.5s both;
+}
+
+@keyframes fv-food-pop {
+  0%   { opacity: 0; transform: translateY(7px) scale(0.78); }
+  70%  { opacity: 1; transform: translateY(-1px) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fv-food-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-food-pop 0.4s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+.fv-d1 { animation-delay: 0.68s; }
+.fv-d2 { animation-delay: 0.72s; }
+.fv-d3 { animation-delay: 0.76s; }
+.fv-d4 { animation-delay: 0.8s; }
+.fv-d5 { animation-delay: 0.84s; }
+.fv-d6 { animation-delay: 0.88s; }
+.fv-d7 { animation-delay: 0.92s; }
+.fv-d8 { animation-delay: 0.96s; }
+.fv-d9 { animation-delay: 1s; }
+.fv-d10 { animation-delay: 1.04s; }
+.fv-d11 { animation-delay: 1.08s; }
+
+@keyframes fv-scan-frame {
+  from { opacity: 0; }
+  to   { opacity: 0.9; }
+}
+.fv-scan-frame {
+  opacity: 0;
+  animation: fv-scan-frame 0.25s ease-out 0.95s both;
+}
+
+@keyframes fv-scan-line {
+  0%   { transform: translateY(0); opacity: 0; }
+  12%  { opacity: 0.95; }
+  88%  { opacity: 0.95; }
+  100% { transform: translateY(156px); opacity: 0; }
+}
+.fv-scan-line {
+  animation: fv-scan-line 0.65s ease-in-out 1.05s both;
+}
+
+@keyframes fv-check-pop {
+  0%   { opacity: 0; transform: scale(0.4); }
+  60%  { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.fv-check-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: fv-check-pop 0.32s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+.fv-check-1 { animation-delay: 1.35s; }
+.fv-check-2 { animation-delay: 1.46s; }
+.fv-check-3 { animation-delay: 1.57s; }
+.fv-check-4 { animation-delay: 1.68s; }
+
+@keyframes fv-card-row-in {
+  from { opacity: 0; transform: translateX(22px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.fv-card-row {
+  opacity: 0;
+  animation: fv-card-row-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fv-row-1 { animation-delay: 0.15s; }
+.fv-row-2 { animation-delay: 0.32s; }
+.fv-row-3 { animation-delay: 0.49s; }
+
+@keyframes fv-clock-hand {
+  from { transform: rotate(-120deg); }
+  to   { transform: rotate(18deg); }
+}
+.fv-clock-hand {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: fv-clock-hand 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+}
+
+@keyframes fv-today-pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.06); }
+}
+.fv-today-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-today-pulse 2.4s ease-in-out 1.15s infinite;
+}
+
+@keyframes fv-recipe-slide {
+  from { opacity: 0; transform: translateX(-24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.fv-recipe-slide {
+  opacity: 0;
+  animation: fv-recipe-slide 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+@keyframes fv-drop {
+  0%   { opacity: 0; transform: translateY(-74px) rotate(-16deg) scale(0.86); }
+  55%  { opacity: 1; transform: translateY(4px) rotate(3deg) scale(1.02); }
+  78%  { transform: translateY(-2px) rotate(-1deg) scale(1); }
+  100% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+}
+.fv-drop {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: fv-drop 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fv-drop-1 { animation-delay: 0.45s; }
+.fv-drop-2 { animation-delay: 0.58s; }
+.fv-drop-3 { animation-delay: 0.71s; }
+.fv-drop-4 { animation-delay: 0.84s; }
+
+@keyframes fv-steam-rise {
+  0%   { opacity: 0; transform: translateY(6px); }
+  28%  { opacity: 0.62; }
+  72%  { opacity: 0.5; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+.fv-steam {
+  opacity: 0.55;
+  animation: fv-steam-rise 2.6s ease-in-out infinite both;
+}
+.fv-steam-1 { animation-delay: 1.15s; }
+.fv-steam-2 { animation-delay: 1.45s; }
+.fv-steam-3 { animation-delay: 1.75s; }
+
+@keyframes fv-twinkle {
+  0%, 100% { opacity: 0.45; transform: scale(0.88); }
+  50%      { opacity: 1; transform: scale(1.06); }
+}
+.fv-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-twinkle 2.8s ease-in-out infinite;
+}
+.fv-twinkle-delay { animation-delay: 1.2s; }
+
+/* ─────────────────────────────────────────────────────────────
+   First-run how-to card (Scan walkthrough)
+   ───────────────────────────────────────────────────────────── */
+
+@keyframes fv-howto-card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fv-howto-card {
+  animation: fv-howto-card-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fv-howto-illustration {
+  max-width: min(100%, 360px);
+}
+.fv-howto-illustration svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (max-height: 680px) {
+  .fv-howto-card {
+    padding: 0.85rem 1rem;
+  }
+  .fv-howto-illustration {
+    max-width: min(100%, 270px);
+    padding: 0.55rem;
+  }
+  .fv-howto-title {
+    margin-top: 0.6rem;
+    font-size: 1.05rem;
+    line-height: 1.3;
+  }
+  .fv-howto-text {
+    margin-top: 0.25rem;
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+  .fv-howto-footer {
+    margin-top: 0.6rem;
+  }
+}
+@media (max-height: 540px) {
+  .fv-howto-card {
+    padding: 0.65rem 0.85rem;
+  }
+  .fv-howto-illustration {
+    max-width: min(100%, 190px);
+    padding: 0.4rem;
+  }
+  .fv-howto-title {
+    margin-top: 0.45rem;
+    font-size: 0.95rem;
+  }
+  .fv-howto-text {
+    font-size: 0.78rem;
+  }
+  .fv-howto-footer {
+    margin-top: 0.45rem;
+  }
+}
+
+/* Scan how-to illustration motion */
+@keyframes fv-ht-glow {
+  from { opacity: 0; }
+  to   { opacity: 0.26; }
+}
+.fv-ht-glow {
+  opacity: 0.26;
+  animation: fv-ht-glow 0.35s ease-out 0.25s both;
+}
+
+@keyframes fv-ht-phone-in {
+  from { opacity: 0; transform: translate(68px, 18px) rotate(9deg); }
+  to   { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+}
+.fv-ht-phone {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ht-phone-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+@keyframes fv-ht-flash {
+  0%, 28% { opacity: 0; transform: scale(0.45); }
+  40%     { opacity: 1; transform: scale(1.08); }
+  52%     { opacity: 0.35; transform: scale(0.88); }
+  64%     { opacity: 1; transform: scale(1.04); }
+  100%    { opacity: 1; transform: scale(1); }
+}
+.fv-ht-flash {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ht-flash 1.25s ease-out 0.1s both;
+}
+
+@keyframes fv-ht-beam {
+  0%, 36% { opacity: 0; }
+  46%     { opacity: 0.25; }
+  54%     { opacity: 0.1; }
+  62%     { opacity: 0.25; }
+  100%    { opacity: 0.16; }
+}
+.fv-ht-beam {
+  opacity: 0.16;
+  animation: fv-ht-beam 1.25s ease-out 0.1s both;
+}
+
+@keyframes fv-ht-badge-in {
+  from { opacity: 0; transform: scale(0.4); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.fv-ht-badge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ht-badge-in 0.3s cubic-bezier(0.22, 1.2, 0.36, 1) 0.55s both;
+}
+
+@keyframes fv-ht-scanline {
+  0%   { transform: translateY(0); opacity: 0; }
+  12%  { opacity: 0.95; }
+  70%  { transform: translateY(132px); opacity: 0.95; }
+  88%  { transform: translateY(152px); opacity: 0; }
+  100% { transform: translateY(152px); opacity: 0; }
+}
+.fv-ht-scan {
+  transform: translateY(56px);
+  opacity: 0.95;
+  animation: fv-ht-scanline 1.2s ease-in-out 0.08s both;
+}
+
+@keyframes fv-ht-pop-in {
+  0%   { opacity: 0; transform: translateY(7px) scale(0.65); }
+  65%  { opacity: 1; transform: translateY(-1px) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fv-ht-label {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ht-pop-in 0.38s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+.fv-ht-label-1 { animation-delay: 0.42s; }
+.fv-ht-label-2 { animation-delay: 0.68s; }
+.fv-ht-label-3 { animation-delay: 0.94s; }
+
+@keyframes fv-ht-link-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.fv-ht-link {
+  animation: fv-ht-link-in 0.3s ease-out both;
+}
+.fv-ht-link-1 { animation-delay: 0.48s; }
+.fv-ht-link-2 { animation-delay: 0.74s; }
+.fv-ht-link-3 { animation-delay: 1s; }
+
+@keyframes fv-ht-card-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fv-ht-review-card {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ht-card-in 0.35s ease-out both;
+}
+
+@keyframes fv-ht-row-in {
+  from { opacity: 0; transform: translateX(18px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.fv-ht-row {
+  transform-box: fill-box;
+  animation: fv-ht-row-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fv-ht-row-1 { animation-delay: 0.12s; }
+.fv-ht-row-2 { animation-delay: 0.26s; }
+.fv-ht-row-3 { animation-delay: 0.4s; }
+
+@keyframes fv-ht-cta-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fv-ht-cta {
+  transform-box: fill-box;
+  animation: fv-ht-cta-in 0.35s ease-out 0.56s both;
+}
+
+@keyframes fv-ht-chip-in {
+  from { opacity: 0; transform: translateY(-3px) scale(0.75); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fv-ht-chip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ht-chip-in 0.32s cubic-bezier(0.22, 1.2, 0.36, 1) 0.92s both;
+}
+
+@keyframes fv-ht-check-badge-in {
+  0%   { opacity: 0; transform: scale(0.3) rotate(-12deg); }
+  62%  { opacity: 1; transform: scale(1.12) rotate(3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+.fv-ht-check-badge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ht-check-badge-in 0.45s cubic-bezier(0.22, 1.2, 0.36, 1) 0.7s both;
+}
+
+@keyframes fv-ht-check-draw {
+  from { stroke-dashoffset: 1; }
+  to   { stroke-dashoffset: 0; }
+}
+.fv-ht-check-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: fv-ht-check-draw 0.4s ease-out 0.84s both;
+}
+
+/* Inventory how-to illustration motion */
+@keyframes fv-ih-row-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fv-ih-row {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ih-row-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fv-ih-row-1 { animation-delay: 0.08s; }
+.fv-ih-row-2 { animation-delay: 0.22s; }
+.fv-ih-row-3 { animation-delay: 0.36s; }
+
+@keyframes fv-ih-badge-in {
+  0%   { opacity: 0; transform: scale(0.8); }
+  70%  { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.fv-ih-badge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ih-badge-in 0.32s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+.fv-ih-badge-1 { animation-delay: 0.3s; }
+.fv-ih-badge-2 { animation-delay: 0.44s; }
+.fv-ih-badge-3 { animation-delay: 0.58s; }
+
+@keyframes fv-ih-finger-in {
+  from { opacity: 0; transform: translate(38px, 56px); }
+  to   { opacity: 1; transform: translate(0, 0); }
+}
+.fv-ih-finger {
+  animation: fv-ih-finger-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+@keyframes fv-ih-tap {
+  0%   { opacity: 0; transform: scale(0.55); }
+  35%  { opacity: 0.8; }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+.fv-ih-tap {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ih-tap 0.55s ease-out 0.7s both;
+}
+
+@keyframes fv-ih-toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.85); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fv-ih-toast {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ih-toast-in 0.35s cubic-bezier(0.22, 1.2, 0.36, 1) 1.02s both;
+}
+
+/* Add item how-to illustration motion */
+@keyframes fv-ah-type {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.fv-ah-type-reveal,
+.fv-rh-type-reveal {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: fv-ah-type 0.55s steps(6, end) 0.3s both;
+}
+
+@keyframes fv-ah-caret-move {
+  from { transform: translateX(-44px); }
+  to   { transform: translateX(0); }
+}
+@keyframes fv-ah-caret-blink {
+  0%, 49%   { opacity: 1; }
+  50%, 100% { opacity: 0.25; }
+}
+.fv-ah-caret {
+  animation:
+    fv-ah-caret-move 0.55s steps(6, end) 0.3s both,
+    fv-ah-caret-blink 1s steps(2, end) 1s infinite;
+}
+
+@keyframes fv-ah-icon-pop {
+  0%   { opacity: 0; transform: scale(0.65); }
+  65%  { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.fv-ah-icon-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ah-icon-pop 0.48s cubic-bezier(0.22, 1.2, 0.36, 1) 0.18s both;
+}
+
+@keyframes fv-ah-match-in {
+  from { opacity: 0; transform: scale(0.8); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.fv-ah-match {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ah-match-in 0.32s cubic-bezier(0.22, 1.2, 0.36, 1) 0.58s both;
+}
+
+@keyframes fv-ah-cal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fv-ah-cal {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: fv-ah-cal-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+@keyframes fv-ah-day-pop {
+  0%   { opacity: 0; transform: scale(0.3); }
+  65%  { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.fv-ah-day-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ah-day-pop 0.36s cubic-bezier(0.22, 1.2, 0.36, 1) 0.6s both;
+}
+
+@keyframes fv-ah-ring {
+  0%   { opacity: 0; transform: scale(0.5); }
+  35%  { opacity: 0.75; }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+.fv-ah-day-ring {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ah-ring 0.55s ease-out 0.68s both;
+}
+
+@keyframes fv-ah-date-check {
+  from { opacity: 0; transform: scale(0.4); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.fv-ah-date-check {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-ah-date-check 0.32s cubic-bezier(0.22, 1.2, 0.36, 1) 0.95s both;
+}
+
+/* Recipes how-to illustration motion */
+.fv-rh-type-reveal {
+  animation-duration: 0.6s;
+  animation-timing-function: steps(7, end);
+}
+
+@keyframes fv-rh-caret-move {
+  from { transform: translateX(-78px); }
+  to   { transform: translateX(0); }
+}
+@keyframes fv-rh-caret-blink {
+  0%, 49%   { opacity: 1; }
+  50%, 100% { opacity: 0.25; }
+}
+.fv-rh-caret {
+  animation:
+    fv-rh-caret-move 0.6s steps(7, end) 0.3s both,
+    fv-rh-caret-blink 1s steps(2, end) 1.1s infinite;
+}
+
+@keyframes fv-rh-chip-in {
+  from { opacity: 0; transform: translateY(7px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fv-rh-chip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-rh-chip-in 0.32s ease-out both;
+}
+.fv-rh-chip-1 { animation-delay: 0.72s; }
+.fv-rh-chip-2 { animation-delay: 0.82s; }
+.fv-rh-chip-3 { animation-delay: 0.92s; }
+.fv-rh-chip-4 { animation-delay: 1.02s; }
+
+@keyframes fv-rh-card-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fv-rh-card {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-rh-card-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fv-rh-card-1 { animation-delay: 0.12s; }
+.fv-rh-card-2 { animation-delay: 0.28s; }
+
+@keyframes fv-rh-save-out {
+  0%   { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fv-rh-save-initial {
+  opacity: 0;
+  animation: fv-rh-save-out 0.22s ease-out 0.96s both;
+}
+
+@keyframes fv-rh-saved-in {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+.fv-rh-saved-btn {
+  opacity: 1;
+  animation: fv-rh-saved-in 0.26s ease-out 0.96s both;
+}
+
+@keyframes fv-rh-finger-in {
+  from { opacity: 0; transform: translate(28px, 40px); }
+  to   { opacity: 1; transform: translate(0, 0); }
+}
+.fv-rh-finger {
+  animation: fv-rh-finger-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+@keyframes fv-rh-tap {
+  0%   { opacity: 0; transform: scale(0.55); }
+  35%  { opacity: 0.8; }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+.fv-rh-tap {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-rh-tap 0.55s ease-out 0.7s both;
+}
+
+@keyframes fv-rh-toast-in {
+  0%   { opacity: 0; transform: translateY(-4px) scale(0.75); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fv-rh-toast {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-rh-toast-in 0.35s cubic-bezier(0.22, 1.2, 0.36, 1) 1.08s both;
+}
+
+/* Settings how-to illustration motion */
+@keyframes fv-sh-theme-slide {
+  from { transform: translateX(-192px); }
+  to   { transform: translateX(0); }
+}
+.fv-sh-theme-pill {
+  animation: fv-sh-theme-slide 1.05s cubic-bezier(0.65, 0, 0.35, 1) 0.4s both;
+}
+
+@keyframes fv-sh-swap-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(180deg); }
+}
+.fv-sh-swap {
+  transform-box: view-box;
+  transform-origin: 200px 201px;
+  animation: fv-sh-swap-spin 1.05s cubic-bezier(0.65, 0, 0.35, 1) 0.4s both;
+}
+
+@keyframes fv-sh-on-fill-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.fv-sh-on-fill {
+  opacity: 1;
+  animation: fv-sh-on-fill-in 0.2s ease-out 0.58s both;
+}
+
+@keyframes fv-sh-knob-to-on {
+  from { transform: translateX(-20px); }
+  to   { transform: translateX(0); }
+}
+.fv-sh-knob-on {
+  animation: fv-sh-knob-to-on 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
+}
+
+@keyframes fv-sh-off-fill-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+.fv-sh-off-fill {
+  opacity: 0;
+  animation: fv-sh-off-fill-out 0.2s ease-out 1s both;
+}
+
+@keyframes fv-sh-knob-to-off {
+  from { transform: translateX(20px); }
+  to   { transform: translateX(0); }
+}
+.fv-sh-knob-off {
+  animation: fv-sh-knob-to-off 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.97s both;
+}
+
+@keyframes fv-sh-tap {
+  0%   { opacity: 0; transform: scale(0.55); }
+  35%  { opacity: 0.8; }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+.fv-sh-tap {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-sh-tap 0.55s ease-out 0.5s both;
 }
 
 /* Loading skeleton */
@@ -181,8 +1084,154 @@ dialog::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
-  .skeleton {
+  .animate-step-forward,
+  .animate-step-back,
+  .skeleton,
+  .fv-logo-in,
+  .fv-check-draw,
+  .fv-door,
+  .fv-door-closed,
+  .fv-light-on,
+  .fv-food-pop,
+  .fv-scan-frame,
+  .fv-scan-line,
+  .fv-check-pop,
+  .fv-card-row,
+  .fv-clock-hand,
+  .fv-today-pulse,
+  .fv-recipe-slide,
+  .fv-drop,
+  .fv-steam,
+  .fv-twinkle,
+  .fv-howto-card,
+  .fv-ht-glow,
+  .fv-ht-phone,
+  .fv-ht-flash,
+  .fv-ht-beam,
+  .fv-ht-badge,
+  .fv-ht-scan,
+  .fv-ht-label,
+  .fv-ht-link,
+  .fv-ht-review-card,
+  .fv-ht-row,
+  .fv-ht-cta,
+  .fv-ht-chip,
+  .fv-ht-check-badge,
+  .fv-ht-check-draw,
+  .fv-ih-row,
+  .fv-ih-badge,
+  .fv-ih-finger,
+  .fv-ih-tap,
+  .fv-ih-toast,
+  .fv-ah-type-reveal,
+  .fv-ah-caret,
+  .fv-ah-icon-pop,
+  .fv-ah-match,
+  .fv-ah-cal,
+  .fv-ah-day-pop,
+  .fv-ah-day-ring,
+  .fv-ah-date-check,
+  .fv-rh-type-reveal,
+  .fv-rh-caret,
+  .fv-rh-chip,
+  .fv-rh-card,
+  .fv-rh-save-initial,
+  .fv-rh-saved-btn,
+  .fv-rh-finger,
+  .fv-rh-tap,
+  .fv-rh-toast,
+  .fv-sh-theme-pill,
+  .fv-sh-swap,
+  .fv-sh-on-fill,
+  .fv-sh-knob-on,
+  .fv-sh-off-fill,
+  .fv-sh-knob-off,
+  .fv-sh-tap {
     animation: none !important;
+  }
+
+  .fv-ih-row,
+  .fv-ih-badge,
+  .fv-ih-finger,
+  .fv-ih-toast,
+  .fv-ah-icon-pop,
+  .fv-ah-match,
+  .fv-ah-cal,
+  .fv-ah-day-pop,
+  .fv-ah-date-check,
+  .fv-rh-chip,
+  .fv-rh-card,
+  .fv-rh-saved-btn,
+  .fv-rh-finger,
+  .fv-rh-toast {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .fv-ih-tap,
+  .fv-ah-day-ring,
+  .fv-rh-tap,
+  .fv-sh-tap,
+  .fv-rh-save-initial {
+    opacity: 0 !important;
+  }
+  .fv-ah-type-reveal,
+  .fv-rh-type-reveal,
+  .fv-ah-caret,
+  .fv-rh-caret {
+    transform: none !important;
+  }
+  .fv-rh-save-initial { display: none !important; }
+  .fv-sh-theme-pill,
+  .fv-sh-swap,
+  .fv-sh-knob-on,
+  .fv-sh-knob-off {
+    transform: none !important;
+  }
+  .fv-sh-on-fill { opacity: 1 !important; }
+  .fv-sh-off-fill { opacity: 0 !important; }
+
+  .fv-check-draw { stroke-dashoffset: 0 !important; }
+  .fv-ht-check-draw { stroke-dashoffset: 0 !important; }
+  .fv-ht-phone,
+  .fv-ht-flash,
+  .fv-ht-badge,
+  .fv-ht-label,
+  .fv-ht-link,
+  .fv-ht-review-card,
+  .fv-ht-row,
+  .fv-ht-cta,
+  .fv-ht-chip,
+  .fv-ht-check-badge {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .fv-ht-glow { opacity: 0.26 !important; }
+  .fv-ht-beam { opacity: 0.16 !important; }
+  .fv-ht-scan {
+    opacity: 0.95 !important;
+    transform: translateY(56px) !important;
+  }
+  .fv-light-on { opacity: 0.32 !important; }
+  .fv-door { transform: none !important; }
+  .fv-door-closed { display: none !important; }
+  .fv-scan-frame { opacity: 0.9 !important; }
+  .fv-scan-line { opacity: 0 !important; }
+  .fv-check-pop,
+  .fv-card-row,
+  .fv-recipe-slide,
+  .fv-drop {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .fv-food-pop,
+  .fv-today-pulse,
+  .fv-twinkle {
+    transform: none !important;
+  }
+  .fv-clock-hand { transform: rotate(18deg) !important; }
+  .fv-steam {
+    opacity: 0.55 !important;
+    transform: none !important;
   }
 }
 

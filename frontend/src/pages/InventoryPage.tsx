@@ -2,15 +2,20 @@ import { useMemo, useState } from 'react'
 import {
   AlertCircle,
   ArrowUpDown,
+  CalendarPlus,
   ChevronDown,
   Plus,
   Search,
   X,
 } from 'lucide-react'
 import ItemCard from '../components/ItemCard'
-import { Button, Card, selectClassName } from '../components/ui'
+import HowToHelpButton from '../components/HowToHelpButton'
+import InventoryHowToTour from '../components/InventoryHowTo'
+import { Button, selectClassName } from '../components/ui'
 import { useInventory } from '../hooks/useInventory'
+import { usePageHowTo } from '../hooks/usePageHowTo'
 import { useSettings } from '../context/useSettings'
+import { INVENTORY_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import { CATEGORIES, type FridgeItemPayload } from '../api/types'
 import { getCategoryIconComponent, normalizeCategory } from '../utils/categories'
 import {
@@ -36,6 +41,7 @@ const SORT_LABELS: Record<SortOption, string> = {
 export default function InventoryPage({ onNavigateToAdd }: Props) {
   const { items, loading, error, update, consume } = useInventory()
   const { sortByCategory, isCategoryActive, setAllCategoriesEnabled } = useSettings()
+  const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(INVENTORY_HOWTO_STORAGE_KEY)
 
   const [selectedBucket, setSelectedBucket] = useState<ExpirationBucket | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -79,6 +85,18 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
     return sortItems(filtered, sortBy)
   }, [normalizedItems, isCategoryActive, selectedBucket, searchQuery, sortBy])
 
+  const activeItems = useMemo(
+    () => normalizedItems.filter((item) => isCategoryActive(item.category)),
+    [normalizedItems, isCategoryActive]
+  )
+
+  const useFirstItems = useMemo(() => {
+    const dated = activeItems.filter(
+      (item) => getExpirationBucket(item) !== 'none'
+    )
+    return sortItems(dated, 'expiration').slice(0, 5)
+  }, [activeItems])
+
   const groupedByCategory = useMemo(() => {
     const groups: { category: string; items: typeof filteredItems }[] = []
     for (const cat of CATEGORIES) {
@@ -105,24 +123,39 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
   const hasFilters = Boolean(selectedBucket || searchQuery.trim())
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Page header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-navy">Inventory</h1>
-          <p className="mt-1 text-sm text-muted">
-            {loading
-              ? 'Loading your kitchen items…'
-              : `${normalizedItems.length} item${normalizedItems.length === 1 ? '' : 's'} tracked`}
+          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
+            Inventory
+          </h1>
+          <p className="mt-2.5 text-base text-muted">
+            {loading ? (
+              'Loading your kitchen items…'
+            ) : (
+              <>
+                <span className="font-display text-lg font-semibold text-ink tabular-nums">
+                  {normalizedItems.length}
+                </span>{' '}
+                item{normalizedItems.length === 1 ? '' : 's'} inside your fridge
+              </>
+            )}
           </p>
         </div>
 
-        {onNavigateToAdd && (
-          <Button variant="primary" onClick={onNavigateToAdd}>
-            <Plus size={16} strokeWidth={2} />
-            <span>Add Item</span>
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {onNavigateToAdd && (
+            <Button variant="primary" onClick={onNavigateToAdd}>
+              <Plus size={16} strokeWidth={2} />
+              <span>Add item</span>
+            </Button>
+          )}
+          <HowToHelpButton
+            onClick={openHowTo}
+            label="Replay inventory how-to guide"
+          />
+        </div>
       </div>
 
       {error && (
@@ -130,6 +163,62 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
           <AlertCircle size={16} className="shrink-0" />
           <span>{error}</span>
         </div>
+      )}
+
+      {/* Use these first */}
+      {!loading && activeItems.length > 0 && (
+        <section aria-labelledby="use-first-heading" className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2
+              id="use-first-heading"
+              className="font-display text-xl font-semibold tracking-[-0.01em] text-navy sm:text-2xl"
+            >
+              Use these first
+            </h2>
+            <p className="text-xs text-muted">Closest to expiring</p>
+          </div>
+
+          {useFirstItems.length > 0 ? (
+            <div className="-mx-1 overflow-x-auto px-1 pb-1">
+              <ul className="flex w-max gap-2.5">
+                {useFirstItems.map((item) => (
+                  <ItemCard
+                    key={item.id}
+                    item={item}
+                    variant="strip"
+                    onUpdate={handleUpdate}
+                    onConsume={handleConsume}
+                  />
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3 rounded-[16px] border border-dashed border-line-strong bg-surface/60 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-soft-ink">
+                  <CalendarPlus size={17} strokeWidth={1.9} />
+                </span>
+                <div>
+                  <p className="text-sm font-medium text-ink">No expiry dates yet</p>
+                  <p className="mt-1 text-sm text-muted">
+                    Tap any item to add a date, and the food closest to expiring will show up here.
+                  </p>
+                </div>
+              </div>
+              {onNavigateToAdd && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="self-start sm:self-center"
+                  onClick={onNavigateToAdd}
+                >
+                  <Plus size={14} />
+                  <span>Add item</span>
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
       )}
 
       {/* Compact expiration filter chips */}
@@ -150,7 +239,7 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
                 aria-pressed={active}
                 onClick={() => setSelectedBucket(active ? null : bucket)}
                 className={[
-                  'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
+                  'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
                   active ? meta.chipActiveClass : meta.chipClass,
                 ].join(' ')}
               >
@@ -167,7 +256,7 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
             <button
               type="button"
               onClick={() => setSelectedBucket(null)}
-              className="px-2 py-1.5 text-xs font-medium text-navy hover:underline cursor-pointer"
+              className="cursor-pointer px-2 py-1.5 text-xs font-medium text-navy hover:underline"
             >
               Clear
             </button>
@@ -196,7 +285,7 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-muted hover:text-ink"
               >
                 <X size={15} />
               </button>
@@ -223,15 +312,17 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
 
       {/* Content */}
       {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="skeleton h-16 rounded-[16px]" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+            <div key={n} className="skeleton h-36 rounded-[16px]" />
           ))}
         </div>
       ) : normalizedItems.length === 0 ? (
-        <Card className="p-10 text-center">
-          <h2 className="text-base font-semibold text-navy">Your fridge is empty</h2>
-          <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted">
+        <div className="fv-fridge-shelf px-6 py-12 text-center">
+          <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-navy">
+            Your fridge is empty
+          </h2>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted">
             Add groceries manually or scan a receipt to keep track of what you have and when it expires.
           </p>
           {onNavigateToAdd && (
@@ -240,11 +331,13 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
               <span>Add your first item</span>
             </Button>
           )}
-        </Card>
+        </div>
       ) : filteredItems.length === 0 ? (
-        <Card className="p-8 text-center">
-          <h2 className="text-base font-semibold text-navy">No items match your view</h2>
-          <p className="mt-1 text-sm text-muted">
+        <div className="fv-fridge-shelf px-6 py-10 text-center">
+          <h2 className="font-display text-xl font-semibold tracking-[-0.01em] text-navy">
+            No items match your view
+          </h2>
+          <p className="mt-2 text-sm text-muted">
             Try clearing your search or expiration filter, or check your category visibility in Settings.
           </p>
           <Button
@@ -258,9 +351,9 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
           >
             Reset filters
           </Button>
-        </Card>
+        </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-7">
           {hasFilters && (
             <p className="text-xs text-muted">
               Showing {filteredItems.length} of {normalizedItems.length} item
@@ -272,34 +365,42 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
             groupedByCategory.map(({ category, items: catItems }) => {
               const isCollapsed = Boolean(collapsedCategories[category])
               const CatIcon = getCategoryIconComponent(category)
+              const shelfId = `shelf-${category.toLowerCase()}`
               return (
-                <Card key={category} className="overflow-hidden">
+                <section
+                  key={category}
+                  className={`fv-fridge-shelf ${isCollapsed ? 'pb-5' : ''}`}
+                >
                   <button
                     type="button"
                     onClick={() => toggleCategoryCollapse(category)}
                     aria-expanded={!isCollapsed}
-                    className={[
-                      'flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-hover cursor-pointer',
-                      !isCollapsed ? 'border-b border-line' : '',
-                    ].join(' ')}
+                    aria-controls={shelfId}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-t-[23px] px-4 pb-2.5 pt-3.5 text-left transition-colors hover:bg-surface-hover/60 sm:px-5"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <CatIcon size={16} strokeWidth={1.75} className="text-navy" />
-                      <h2 className="text-sm font-semibold text-navy">{category}</h2>
-                      <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-muted tabular-nums">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <CatIcon size={18} strokeWidth={1.8} className="shrink-0 text-primary-soft-ink" />
+                      <h2 className="truncate font-display text-xl font-semibold tracking-[-0.01em] text-navy sm:text-2xl">
+                        {category}
+                      </h2>
+                      <span className="font-display text-sm font-semibold text-muted tabular-nums">
                         {catItems.length}
                       </span>
                     </div>
                     <ChevronDown
-                      size={16}
-                      className={`text-muted transition-transform duration-200 ${
+                      size={18}
+                      className={`shrink-0 text-muted transition-transform duration-200 ${
                         isCollapsed ? '-rotate-90' : 'rotate-0'
                       }`}
                     />
                   </button>
 
-                  {!isCollapsed && (
-                    <ul className="divide-y divide-line">
+                  <div
+                    id={shelfId}
+                    hidden={isCollapsed}
+                    className="px-3.5 pb-8 pt-1 sm:px-4"
+                  >
+                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                       {catItems.map((item) => (
                         <ItemCard
                           key={item.id}
@@ -309,13 +410,16 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
                         />
                       ))}
                     </ul>
-                  )}
-                </Card>
+                  </div>
+                </section>
               )
             })
           ) : (
-            <Card className="overflow-hidden">
-              <ul className="divide-y divide-line">
+            <section
+              className="fv-fridge-shelf px-3.5 pb-8 pt-4 sm:px-4"
+              aria-label="All items"
+            >
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {filteredItems.map((item) => (
                   <ItemCard
                     key={item.id}
@@ -325,10 +429,11 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
                   />
                 ))}
               </ul>
-            </Card>
+            </section>
           )}
         </div>
       )}
+      {showHowTo && <InventoryHowToTour onClose={closeHowTo} />}
     </div>
   )
 }

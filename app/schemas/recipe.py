@@ -58,6 +58,7 @@ class RecipeResponse(GeneratedRecipe):
     id: str
     user_id: str
     image_url: Optional[str] = None
+    image_credit_url: Optional[str] = None
     is_saved: bool = False
     
     class Config:
@@ -67,3 +68,20 @@ class RecipeResponse(GeneratedRecipe):
 class RecipeWithStatus(RecipeResponse):
     ingredients: List[RecipeIngredientStatus]
     can_make: bool
+
+
+class RecipePhotoOption(BaseModel):
+    id: int
+    preview_url: str
+    page_url: str
+    tags: str
+    photographer: str
+
+
+class RecipePhotoSearchResponse(BaseModel):
+    query: Optional[str] = None
+    photos: List[RecipePhotoOption] = []
+
+
+class RecipePhotoSelectPayload(BaseModel):
+    photo_id: int

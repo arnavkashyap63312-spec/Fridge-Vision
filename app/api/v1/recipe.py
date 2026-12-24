@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import List, Set
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, HTTPException, status, Depends, File, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -15,16 +15,24 @@ from app.schemas.recipe import (
     RecipeSavePayload,
     RecipeRequest,
     GeneratedRecipe,
+    RecipePhotoSearchResponse,
+    RecipePhotoSelectPayload,
 )
 from app.services.ai_recipe import AIRecipeService
-from app.services.ai_image import RecipeImageService, RECIPE_IMAGES_DIR
-from app.core.database import get_db
+from app.services.recipe_photo import (
+    MAX_IMAGE_BYTES,
+    PixabayError,
+    PixabayNotConfiguredError,
+    RECIPE_IMAGES_DIR,
+    photo_service,
+    remove_local_recipe_image,
+)
+from app.core.database import SessionLocal, get_db
 from app.core.logger import get_logger
 
 router = APIRouter()
 logger = get_logger(__name__)
 ai_service = AIRecipeService()
-image_service = RecipeImageService()
 
 
 def _annotate_recipe(recipe: RecipeModel, fridge_names: Set[str]) -> dict:
@@ -43,6 +51,92 @@ def _active_fridge_names(db: Session) -> Set[str]:
         .all()
     )
     return {name.strip().lower() for (name,) in fridge_item_names}
+
+
+def _ingredient_names(recipe: RecipeModel) -> List[str]:
+    names: List[str] = []
+    for ingredient in recipe.ingredients or []:
+        if isinstance(ingredient, dict):
+            name = str(ingredient.get("name") or "").strip()
+            if name:
+                names.append(name)
+    return names
+
+
+def _has_recipe_photo(recipe: RecipeModel) -> bool:
+    url = (recipe.image_url or "").strip()
+    if not url or url == "string":
+        return False
+    if url.startswith("/api/v1/recipe-images/"):
+        filename = Path(url).name
+        return (RECIPE_IMAGES_DIR / filename).is_file()
+    return True
+
+
+def _apply_pixabay_hit(db_recipe: RecipeModel, hit: dict) -> None:
+    """Download a Pixabay hit into the local recipe image folder and update fields."""
+    old_image_url = db_recipe.image_url
+    image_url, _ = photo_service.download_photo(db_recipe.id, hit)
+    db_recipe.image_url = image_url
+    db_recipe.image_credit_url = photo_service.page_url_for_hit(hit)
+    db_recipe.updated_at = datetime.now().isoformat()
+    if old_image_url and old_image_url != image_url:
+        remove_local_recipe_image(old_image_url)
+
+
+def _try_auto_photo(db: Session, db_recipe: RecipeModel) -> None:
+    """Best-effort Pixabay photo fetch for a newly saved recipe."""
+    if _has_recipe_photo(db_recipe):
+        return
+    try:
+        hit = photo_service.find_best_photo(db_recipe.title, _ingredient_names(db_recipe))
+        if not hit:
+            logger.info("No Pixabay photo found for recipe %s", db_recipe.id)
+            return
+        _apply_pixabay_hit(db_recipe, hit)
+        db.commit()
+        db.refresh(db_recipe)
+    except PixabayNotConfiguredError as exc:
+        logger.warning("Skipped automatic recipe photo for %s: %s", db_recipe.id, exc)
+    except Exception as exc:
+        db.rollback()
+        logger.warning("Could not fetch automatic recipe photo for %s: %s", db_recipe.id, exc)
+        try:
+            db.refresh(db_recipe)
+        except Exception:
+            pass
+
+
+def backfill_missing_recipe_photos() -> None:
+    """Fetch photos once for existing recipes that currently have no photo."""
+    db = SessionLocal()
+    try:
+        recipes = db.query(RecipeModel).order_by(RecipeModel.created_at.asc()).all()
+        missing = [recipe for recipe in recipes if not _has_recipe_photo(recipe)]
+        if not missing:
+            return
+        logger.info("Backfilling photos for %d recipe(s) without a photo", len(missing))
+        for recipe in missing:
+            try:
+                hit = photo_service.find_best_photo(
+                    recipe.title, _ingredient_names(recipe)
+                )
+                if not hit:
+                    logger.info("No Pixabay photo found for recipe %s", recipe.id)
+                    continue
+                _apply_pixabay_hit(recipe, hit)
+                db.commit()
+                db.refresh(recipe)
+                logger.info("Saved Pixabay photo for existing recipe %s", recipe.id)
+            except PixabayNotConfiguredError as exc:
+                db.rollback()
+                logger.warning("Recipe photo backfill skipped: %s", exc)
+                break
+            except Exception as exc:
+                db.rollback()
+                logger.warning("Recipe photo backfill failed for %s: %s", recipe.id, exc)
+    finally:
+        db.close()
 
 
 # ---------------------------------------------------------------------
@@ -72,6 +166,7 @@ def get_recipe(recipe_id: str, db: Session = Depends(get_db)):
 
 # ---------------------------------------------------------------------
 # ENDPOINT 3: POST /recipes
+# Newly saved recipes automatically get a free Pixabay photo when possible.
 # ---------------------------------------------------------------------
 @router.post("/recipes", response_model=RecipeResponse, status_code=status.HTTP_201_CREATED)
 def add_recipe(payload: RecipePayload, db: Session = Depends(get_db)):
@@ -79,6 +174,7 @@ def add_recipe(payload: RecipePayload, db: Session = Depends(get_db)):
     db.add(new_recipe)
     db.commit()
     db.refresh(new_recipe)
+    _try_auto_photo(db, new_recipe)
     logger.info("Added recipe %s (%s, saved=%s)", new_recipe.id, new_recipe.title, new_recipe.is_saved)
     return new_recipe
 
@@ -96,12 +192,18 @@ def update_recipe(recipe_id: str, payload: RecipePayload, db: Session = Depends(
             detail="Recipe not found in database",
         )
 
+    old_image_url = db_recipe.image_url
     for field, value in payload.model_dump().items():
         setattr(db_recipe, field, value)
+    image_changed = payload.image_url != old_image_url
+    if image_changed:
+        db_recipe.image_credit_url = None
     db_recipe.updated_at = datetime.now().isoformat()
 
     db.commit()
     db.refresh(db_recipe)
+    if image_changed and old_image_url and old_image_url != payload.image_url:
+        remove_local_recipe_image(old_image_url)
     logger.info("Updated recipe %s (%s)", recipe_id, db_recipe.title)
     return db_recipe
 
@@ -131,13 +233,12 @@ def toggle_save_recipe(
 
 
 # ---------------------------------------------------------------------
-# ENDPOINT 6: POST /recipes/{recipe_id}/image
-# Generates ONE image per library recipe via gemini-3.1-flash-lite-image,
-# caches it on disk, stores image_url, and reuses it on subsequent calls.
-# Does NOT automatically retry on failure.
+# ENDPOINT 6: GET /recipes/{recipe_id}/photo-options
+# Search Pixabay using the recipe title, falling back to the main two
+# ingredients, then the main ingredient alone. Returns up to 6 matches.
 # ---------------------------------------------------------------------
-@router.post("/recipes/{recipe_id}/image", response_model=RecipeWithStatus)
-def generate_recipe_image(recipe_id: str, db: Session = Depends(get_db)):
+@router.get("/recipes/{recipe_id}/photo-options", response_model=RecipePhotoSearchResponse)
+def get_recipe_photo_options(recipe_id: str, db: Session = Depends(get_db)):
     db_recipe = db.query(RecipeModel).filter(RecipeModel.id == recipe_id).first()
     if not db_recipe:
         raise HTTPException(
@@ -145,39 +246,122 @@ def generate_recipe_image(recipe_id: str, db: Session = Depends(get_db)):
             detail="Recipe not found in database",
         )
 
-    # Reuse existing image if already generated and still present on disk.
-    if db_recipe.image_url and db_recipe.image_url.startswith("/api/v1/recipe-images/"):
-        existing_name = Path(db_recipe.image_url).name
-        if (RECIPE_IMAGES_DIR / existing_name).is_file():
-            return _annotate_recipe(db_recipe, _active_fridge_names(db))
-    elif db_recipe.image_url and db_recipe.image_url.startswith("http"):
-        return _annotate_recipe(db_recipe, _active_fridge_names(db))
-
-    ingredient_names = [i.get("name", "") for i in (db_recipe.ingredients or []) if i.get("name")]
     try:
-        image_url, _ = image_service.generate_and_save(
-            recipe_id=db_recipe.id,
-            title=db_recipe.title,
-            ingredients=ingredient_names,
-            meal_type=db_recipe.meal_type,
+        query, hits = photo_service.search_for_recipe(
+            db_recipe.title, _ingredient_names(db_recipe), per_page=6
         )
-    except Exception as e:
-        logger.error("Recipe image generation failed for %s: %s", recipe_id, e, exc_info=True)
+    except PixabayNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        )
+    except PixabayError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Image generation failed: {str(e)}",
+            detail=str(exc),
         )
 
-    db_recipe.image_url = image_url
-    db_recipe.updated_at = datetime.now().isoformat()
+    return {
+        "query": query,
+        "photos": [photo_service.to_option(hit) for hit in hits[:6]],
+    }
+
+
+# ---------------------------------------------------------------------
+# ENDPOINT 7: POST /recipes/{recipe_id}/photo
+# Download the chosen Pixabay photo locally and save it in image_url.
+# ---------------------------------------------------------------------
+@router.post("/recipes/{recipe_id}/photo", response_model=RecipeWithStatus)
+def choose_recipe_photo(
+    recipe_id: str,
+    payload: RecipePhotoSelectPayload,
+    db: Session = Depends(get_db),
+):
+    db_recipe = db.query(RecipeModel).filter(RecipeModel.id == recipe_id).first()
+    if not db_recipe:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Recipe not found in database",
+        )
+
+    try:
+        hit = photo_service.get_photo_by_id(payload.photo_id)
+    except PixabayNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        )
+    except PixabayError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        )
+    if not hit:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Photo not found on Pixabay.",
+        )
+
+    try:
+        _apply_pixabay_hit(db_recipe, hit)
+    except PixabayError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        )
+
     db.commit()
     db.refresh(db_recipe)
     return _annotate_recipe(db_recipe, _active_fridge_names(db))
 
 
 # ---------------------------------------------------------------------
-# ENDPOINT 7: GET /recipe-images/{filename}
-# Serve locally cached generated recipe images.
+# ENDPOINT 8: POST /recipes/{recipe_id}/photo/upload
+# Store a user-uploaded photo in the local recipe image folder.
+# ---------------------------------------------------------------------
+@router.post("/recipes/{recipe_id}/photo/upload", response_model=RecipeWithStatus)
+def upload_recipe_photo(
+    recipe_id: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    db_recipe = db.query(RecipeModel).filter(RecipeModel.id == recipe_id).first()
+    if not db_recipe:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Recipe not found in database",
+        )
+
+    try:
+        data = file.file.read(MAX_IMAGE_BYTES + 1)
+    finally:
+        file.file.close()
+
+    try:
+        image_url, _ = photo_service.save_uploaded_photo(
+            db_recipe.id, data, file.content_type
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        )
+
+    old_image_url = db_recipe.image_url
+    db_recipe.image_url = image_url
+    db_recipe.image_credit_url = None
+    db_recipe.updated_at = datetime.now().isoformat()
+    db.commit()
+    db.refresh(db_recipe)
+    if old_image_url and old_image_url != image_url:
+        remove_local_recipe_image(old_image_url)
+    return _annotate_recipe(db_recipe, _active_fridge_names(db))
+
+
+# ---------------------------------------------------------------------
+# ENDPOINT 9: GET /recipe-images/{filename}
+# Serve locally stored recipe photos.
 # ---------------------------------------------------------------------
 @router.get("/recipe-images/{filename}")
 def get_recipe_image(filename: str):
@@ -191,7 +375,7 @@ def get_recipe_image(filename: str):
 
 
 # ---------------------------------------------------------------------
-# ENDPOINT 8: DELETE /recipes/{recipe_id}
+# ENDPOINT 10: DELETE /recipes/{recipe_id}
 # ---------------------------------------------------------------------
 @router.delete("/recipes/{recipe_id}")
 def delete_recipe(recipe_id: str, db: Session = Depends(get_db)):
@@ -203,14 +387,8 @@ def delete_recipe(recipe_id: str, db: Session = Depends(get_db)):
             detail="Recipe not found in database",
         )
 
-    # Clean up locally generated image file if one exists.
-    if db_recipe.image_url and db_recipe.image_url.startswith("/api/v1/recipe-images/"):
-        file_path = RECIPE_IMAGES_DIR / Path(db_recipe.image_url).name
-        if file_path.is_file():
-            try:
-                file_path.unlink()
-            except OSError:
-                logger.warning("Failed to remove image file %s", file_path)
+    # Clean up a locally stored recipe photo if one exists.
+    remove_local_recipe_image(db_recipe.image_url)
 
     db.delete(db_recipe)
     db.commit()
@@ -219,7 +397,7 @@ def delete_recipe(recipe_id: str, db: Session = Depends(get_db)):
 
 
 # ---------------------------------------------------------------------
-# ENDPOINT 9: POST /recipes/generate
+# ENDPOINT 11: POST /recipes/generate
 # ---------------------------------------------------------------------
 @router.post("/recipes/generate", response_model=List[GeneratedRecipe])
 def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):

@@ -54,7 +54,7 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
           size="md"
         />
         <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold text-navy">
+          <h2 className="truncate font-display text-xl font-semibold leading-tight text-navy">
             Consume {item.item_name}
           </h2>
           <p className="text-xs text-muted">

@@ -76,6 +76,20 @@ export interface Recipe extends RecipePayload {
   updated_at: string
   can_make?: boolean
   is_saved: boolean
+  image_credit_url?: string | null
+}
+
+export interface RecipePhotoOption {
+  id: number
+  preview_url: string
+  page_url: string
+  tags: string
+  photographer: string
+}
+
+export interface RecipePhotoSearchResponse {
+  query: string | null
+  photos: RecipePhotoOption[]
 }
 
 export interface RecipeGenerateRequest {

@@ -9,7 +9,6 @@ interface Props {
   onEdit: (recipe: Recipe) => void
   onRequestDelete: (recipe: Recipe) => void
   onToggleSave: (recipe: Recipe) => void
-  onGenerateImage: (id: string) => Promise<Recipe>
 }
 
 export default function RecipeCard({
@@ -18,7 +17,6 @@ export default function RecipeCard({
   onEdit,
   onRequestDelete,
   onToggleSave,
-  onGenerateImage,
 }: Props) {
   const inFridgeCount = recipe.ingredients.filter((i) => i.in_fridge).length
   const missingCount = recipe.ingredients.filter((i) => !i.in_fridge && !i.optional).length
@@ -34,7 +32,6 @@ export default function RecipeCard({
       >
         <RecipeImage
           recipe={recipe}
-          onGenerateImage={onGenerateImage}
           aspectClass="aspect-[16/10]"
           roundedClass="rounded-none border-x-0 border-t-0"
         />

@@ -5,6 +5,7 @@ import type {
   Recipe,
   RecipeGenerateRequest,
   RecipePayload,
+  RecipePhotoSearchResponse,
   ScanPreviewResponse,
   ScanType,
 } from './types'
@@ -72,8 +73,17 @@ export const updateRecipe = (id: string, payload: RecipePayload) =>
 export const setRecipeSaved = (id: string, is_saved: boolean) =>
   request<Recipe>(`/recipes/${id}/save`, json('PATCH', { is_saved }))
 
-export const generateRecipeImage = (id: string) =>
-  request<Recipe>(`/recipes/${id}/image`, { method: 'POST' })
+export const searchRecipePhotos = (id: string) =>
+  request<RecipePhotoSearchResponse>(`/recipes/${id}/photo-options`)
+
+export const selectRecipePhoto = (id: string, photoId: number) =>
+  request<Recipe>(`/recipes/${id}/photo`, json('POST', { photo_id: photoId }))
+
+export function uploadRecipePhoto(id: string, file: File) {
+  const form = new FormData()
+  form.append('file', file)
+  return request<Recipe>(`/recipes/${id}/photo/upload`, { method: 'POST', body: form })
+}
 
 export const deleteRecipe = (id: string) =>
   request<{ message: string }>(`/recipes/${id}`, { method: 'DELETE' })

@@ -21,6 +21,7 @@ class RecipeModel(Base):
     steps = Column(JSON, nullable=False)
     prep_minutes = Column(Integer, nullable=True)
     image_url = Column(String, nullable=True)
+    image_credit_url = Column(String, nullable=True)
     is_saved = Column(Boolean, default=False, nullable=False)
 
     # Timestamps

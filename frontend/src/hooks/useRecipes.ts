@@ -63,10 +63,28 @@ export function useRecipes() {
     return updated
   }
 
-  const generateImage = async (id: string): Promise<Recipe> => {
-    const updated = await api.generateRecipeImage(id)
-    setRecipes((prev) => prev.map((r) => (r.id === id ? updated : r)))
-    return updated
+  const choosePhoto = async (id: string, photoId: number): Promise<Recipe> => {
+    try {
+      const updated = await api.selectRecipePhoto(id, photoId)
+      setRecipes((prev) => prev.map((r) => (r.id === id ? updated : r)))
+      setError(null)
+      return updated
+    } catch (e) {
+      setError((e as Error).message)
+      throw e
+    }
+  }
+
+  const uploadPhoto = async (id: string, file: File): Promise<Recipe> => {
+    try {
+      const updated = await api.uploadRecipePhoto(id, file)
+      setRecipes((prev) => prev.map((r) => (r.id === id ? updated : r)))
+      setError(null)
+      return updated
+    } catch (e) {
+      setError((e as Error).message)
+      throw e
+    }
   }
 
   return {
@@ -78,6 +96,7 @@ export function useRecipes() {
     update,
     remove,
     toggleSave,
-    generateImage,
+    choosePhoto,
+    uploadPhoto,
   }
 }

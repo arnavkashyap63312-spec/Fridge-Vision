@@ -1,11 +1,15 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { useSettings } from '../context/useSettings'
 import { useInventory } from '../hooks/useInventory'
+import { usePageHowTo } from '../hooks/usePageHowTo'
 import { CATEGORIES } from '../api/types'
 import { normalizeCategory } from '../utils/categories'
 import { EXPIRATION_BUCKET_ORDER, EXPIRATION_BUCKETS } from '../utils/expiration'
-import { Card, Switch } from '../components/ui'
+import { resetAllHowTos, SETTINGS_HOWTO_STORAGE_KEY } from '../utils/howTo'
+import { Card, Button, Switch } from '../components/ui'
+import HowToHelpButton from '../components/HowToHelpButton'
+import SettingsHowToTour from '../components/SettingsHowTo'
 import type { ThemeMode } from '../context/context'
 
 const THEME_OPTIONS: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
@@ -14,7 +18,11 @@ const THEME_OPTIONS: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
   { id: 'system', label: 'System', icon: Monitor },
 ]
 
-export default function SettingsPage() {
+interface Props {
+  onShowOnboarding: () => void
+}
+
+export default function SettingsPage({ onShowOnboarding }: Props) {
   const {
     theme,
     setTheme,
@@ -27,6 +35,13 @@ export default function SettingsPage() {
   } = useSettings()
 
   const { items } = useInventory()
+  const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(SETTINGS_HOWTO_STORAGE_KEY)
+  const [howTosReset, setHowTosReset] = useState(false)
+
+  const handleResetHowTos = () => {
+    resetAllHowTos()
+    setHowTosReset(true)
+  }
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {}
@@ -44,16 +59,23 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-navy">Settings</h1>
-        <p className="mt-1 text-sm text-muted">
-          Appearance and inventory preferences.
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">Settings</h1>
+          <p className="mt-1 text-sm text-muted">
+            Appearance and inventory preferences.
+          </p>
+        </div>
+        <HowToHelpButton
+          onClick={openHowTo}
+          label="Replay settings how-to guide"
+          className="mt-0.5"
+        />
       </div>
 
       {/* Appearance */}
       <section className="space-y-2">
-        <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted">
+        <h2 className="px-1 text-[13px] font-semibold text-muted">
           Appearance
         </h2>
         <Card className="divide-y divide-line overflow-hidden">
@@ -95,9 +117,43 @@ export default function SettingsPage() {
         </Card>
       </section>
 
+      {/* Getting started */}
+      <section className="space-y-2">
+        <h2 className="px-1 text-[13px] font-semibold text-muted">
+          Getting started
+        </h2>
+        <Card className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-medium text-ink">Onboarding tour</p>
+            <p className="text-xs text-muted">
+              Replay the welcome screen and three quick tips.
+            </p>
+          </div>
+          <Button variant="secondary" size="sm" onClick={onShowOnboarding}>
+            Show onboarding
+          </Button>
+        </Card>
+        <Card className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-medium text-ink">Page how-tos</p>
+            <p className="text-xs text-muted">
+              Show each page's quick guide again on your next visit.
+            </p>
+            {howTosReset && (
+              <p className="mt-1 text-xs font-medium text-forest-soft-ink">
+                All how-tos reset.
+              </p>
+            )}
+          </div>
+          <Button variant="secondary" size="sm" onClick={handleResetHowTos}>
+            Reset all how-tos
+          </Button>
+        </Card>
+      </section>
+
       {/* Inventory */}
       <section className="space-y-2">
-        <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted">
+        <h2 className="px-1 text-[13px] font-semibold text-muted">
           Inventory
         </h2>
         <Card className="divide-y divide-line overflow-hidden">
@@ -171,8 +227,8 @@ export default function SettingsPage() {
 
       {/* Compact expiration color legend */}
       <section className="space-y-2">
-        <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted">
-          Expiration Colors
+        <h2 className="px-1 text-[13px] font-semibold text-muted">
+          Expiration colors
         </h2>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 pt-0.5 text-xs text-muted">
           {EXPIRATION_BUCKET_ORDER.map((bucket) => {
@@ -186,6 +242,7 @@ export default function SettingsPage() {
           })}
         </div>
       </section>
+      {showHowTo && <SettingsHowToTour onClose={closeHowTo} />}
     </div>
   )
 }

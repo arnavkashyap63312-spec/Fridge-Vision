@@ -16,6 +16,10 @@ import RecipeCard from '../components/RecipeCard'
 import RecipeDetailView from '../components/RecipeDetailView'
 import RecipeFormModal from '../components/RecipeFormModal'
 import ConfirmDialog from '../components/ConfirmDialog'
+import HowToHelpButton from '../components/HowToHelpButton'
+import RecipesHowToTour from '../components/RecipesHowTo'
+import { usePageHowTo } from '../hooks/usePageHowTo'
+import { RECIPES_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import { Button, Card, selectClassName } from '../components/ui'
 import type { GeneratedRecipe, Recipe, RecipePayload } from '../api/types'
 
@@ -29,8 +33,9 @@ const SUGGESTION_CHIPS = [
 ]
 
 export default function RecipesPage() {
-  const { recipes, loading, error, create, update, remove, toggleSave, generateImage } =
+  const { recipes, loading, error, create, update, remove, toggleSave, choosePhoto, uploadPhoto } =
     useRecipes()
+  const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(RECIPES_HOWTO_STORAGE_KEY)
 
   const [prompt, setPrompt] = useState('')
   const [generating, setGenerating] = useState(false)
@@ -180,7 +185,8 @@ export default function RecipesPage() {
           onEdit={(r) => setEditingRecipe(r)}
           onRequestDelete={(r) => setPendingDelete(r)}
           onToggleSave={handleToggleSave}
-          onGenerateImage={generateImage}
+          onChoosePhoto={choosePhoto}
+          onUploadPhoto={uploadPhoto}
         />
         <RecipeFormModal
           key={editingRecipe?.id}
@@ -201,6 +207,7 @@ export default function RecipesPage() {
           onConfirm={handleConfirmDelete}
           onCancel={() => setPendingDelete(null)}
         />
+        {showHowTo && <RecipesHowToTour onClose={closeHowTo} />}
       </>
     )
   }
@@ -210,7 +217,7 @@ export default function RecipesPage() {
       {/* Page header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-navy">Recipes</h1>
+          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">Recipes</h1>
           <p className="mt-1 text-sm text-muted">
             {loading
               ? 'Loading recipes…'
@@ -218,10 +225,16 @@ export default function RecipesPage() {
           </p>
         </div>
 
-        <Button variant="secondary" onClick={() => setIsCreateOpen(true)}>
-          <Plus size={16} />
-          <span>Add Recipe</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" onClick={() => setIsCreateOpen(true)}>
+            <Plus size={16} />
+            <span>Add Recipe</span>
+          </Button>
+          <HowToHelpButton
+            onClick={openHowTo}
+            label="Replay recipes how-to guide"
+          />
+        </div>
       </div>
 
       {/* Prompt bar + suggestion chips */}
@@ -283,7 +296,7 @@ export default function RecipesPage() {
             <div>
               <h2 className="text-base font-semibold text-navy">Ideas from your fridge</h2>
               <p className="text-xs text-muted">
-                Save any recipe to add it to your Saved tab and generate its photo.
+                Save any recipe to add it to your Saved tab and fetch its photo.
               </p>
             </div>
             <button
@@ -476,7 +489,6 @@ export default function RecipesPage() {
               onEdit={(r) => setEditingRecipe(r)}
               onRequestDelete={(r) => setPendingDelete(r)}
               onToggleSave={handleToggleSave}
-              onGenerateImage={generateImage}
             />
           ))}
         </ul>
@@ -508,6 +520,7 @@ export default function RecipesPage() {
         onConfirm={handleConfirmDelete}
         onCancel={() => setPendingDelete(null)}
       />
+      {showHowTo && <RecipesHowToTour onClose={closeHowTo} />}
     </div>
   )
 }

@@ -1,6 +1,8 @@
-import { ArrowLeft, Bookmark, Check, Clock, Pencil, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowLeft, Bookmark, Camera, Check, Clock, Pencil, Trash2, X } from 'lucide-react'
 import type { Recipe } from '../api/types'
 import RecipeImage from './RecipeImage'
+import RecipePhotoPicker from './RecipePhotoPicker'
 import { Button, Card } from './ui'
 
 interface Props {
@@ -9,7 +11,8 @@ interface Props {
   onEdit: (recipe: Recipe) => void
   onRequestDelete: (recipe: Recipe) => void
   onToggleSave: (recipe: Recipe) => void
-  onGenerateImage: (id: string) => Promise<Recipe>
+  onChoosePhoto: (recipeId: string, photoId: number) => Promise<Recipe>
+  onUploadPhoto: (recipeId: string, file: File) => Promise<Recipe>
 }
 
 export default function RecipeDetailView({
@@ -18,8 +21,10 @@ export default function RecipeDetailView({
   onEdit,
   onRequestDelete,
   onToggleSave,
-  onGenerateImage,
+  onChoosePhoto,
+  onUploadPhoto,
 }: Props) {
+  const [photoPickerOpen, setPhotoPickerOpen] = useState(false)
   const inFridgeCount = recipe.ingredients.filter((i) => i.in_fridge).length
   const missingRequired = recipe.ingredients.filter((i) => !i.in_fridge && !i.optional)
 
@@ -59,12 +64,32 @@ export default function RecipeDetailView({
       </div>
 
       {/* Hero image */}
-      <RecipeImage
-        recipe={recipe}
-        onGenerateImage={onGenerateImage}
-        aspectClass="aspect-[16/9] sm:aspect-[21/9]"
-        roundedClass="rounded-[16px]"
-      />
+      <div className="relative">
+        <RecipeImage
+          recipe={recipe}
+          aspectClass="aspect-[16/9] sm:aspect-[21/9]"
+          roundedClass="rounded-[16px]"
+          showCredit
+        />
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => setPhotoPickerOpen(true)}
+          className="absolute right-3 top-3 z-10 bg-surface/90 shadow-[var(--shadow-card)] backdrop-blur-sm"
+        >
+          <Camera size={14} />
+          <span>Change photo</span>
+        </Button>
+      </div>
+
+      {photoPickerOpen && (
+        <RecipePhotoPicker
+          recipe={recipe}
+          onClose={() => setPhotoPickerOpen(false)}
+          onChoosePhoto={onChoosePhoto}
+          onUploadPhoto={onUploadPhoto}
+        />
+      )}
 
       {/* Title & metadata */}
       <div className="space-y-2">

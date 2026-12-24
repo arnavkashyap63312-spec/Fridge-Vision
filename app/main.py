@@ -34,6 +34,11 @@ def _run_schema_migrations() -> None:
                 text("ALTER TABLE recipe_table ADD COLUMN is_saved BOOLEAN NOT NULL DEFAULT 0")
             )
             logger.info("Migrated recipe_table: added is_saved column")
+        if "image_credit_url" not in recipe_cols:
+            conn.execute(
+                text("ALTER TABLE recipe_table ADD COLUMN image_credit_url VARCHAR")
+            )
+            logger.info("Migrated recipe_table: added image_credit_url column")
 
 
 _run_schema_migrations()
@@ -58,6 +63,18 @@ async def log_requests(request: Request, call_next):
 
 # Include v1 API routers
 app.include_router(v1_router)
+
+
+@app.on_event("startup")
+def _backfill_recipe_photos_on_startup() -> None:
+    """Fetch a free Pixabay photo for existing recipes that have no photo."""
+    try:
+        from app.api.v1.recipe import backfill_missing_recipe_photos
+
+        backfill_missing_recipe_photos()
+    except Exception:
+        logger.exception("Recipe photo backfill failed")
+
 
 @app.get("/")
 def root():

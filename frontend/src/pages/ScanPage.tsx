@@ -9,9 +9,13 @@ import {
 } from '../api/types'
 import { normalizeCategory } from '../utils/categories'
 import { resolveFoodIconKey } from '../utils/foodIcons'
+import { SCAN_HOWTO_STORAGE_KEY } from '../utils/howTo'
+import { usePageHowTo } from '../hooks/usePageHowTo'
 import ScanUpload from '../components/ScanUpload'
 import FoodIcon from '../components/FoodIcon'
 import IconPicker from '../components/IconPicker'
+import HowToHelpButton from '../components/HowToHelpButton'
+import ScanHowToTour from '../components/ScanHowTo'
 import { Button, Card, inputClassName, selectClassName } from '../components/ui'
 
 interface Props {
@@ -29,6 +33,7 @@ export default function ScanPage({ onViewInventory }: Props) {
   const [savingAll, setSavingAll] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [addedCount, setAddedCount] = useState<number | null>(null)
+  const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(SCAN_HOWTO_STORAGE_KEY)
 
   const handlePreview = (preview: ScanPreviewResponse) => {
     setAddedCount(null)
@@ -100,11 +105,18 @@ export default function ScanPage({ onViewInventory }: Props) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-navy">Scan</h1>
-        <p className="mt-1 text-sm text-muted">
-          Upload a fridge, cart, or receipt photo. You'll review and edit every item before anything is saved.
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">Scan</h1>
+          <p className="mt-1 text-sm text-muted">
+            Upload a fridge, cart, or receipt photo. You'll review and edit every item before anything is saved.
+          </p>
+        </div>
+        <HowToHelpButton
+          onClick={openHowTo}
+          label="Replay scan how-to guide"
+          className="mt-0.5"
+        />
       </div>
 
       {addedCount !== null && (
@@ -300,6 +312,8 @@ export default function ScanPage({ onViewInventory }: Props) {
           )}
         </section>
       )}
+
+      {showHowTo && <ScanHowToTour onClose={closeHowTo} />}
     </div>
   )
 }

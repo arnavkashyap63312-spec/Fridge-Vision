@@ -1,7 +1,12 @@
 import { useMemo, useState } from 'react'
 import { ChevronDown, Search, Sparkles, X } from 'lucide-react'
-import { FOOD_ICONS, getFoodIconUrl, resolveFoodIconKey } from '../utils/foodIcons'
-import CategoryIcon from './CategoryIcon'
+import {
+  FOOD_ICONS,
+  getCategoryIconUrl,
+  getFoodIconUrl,
+  resolveFoodIconKey,
+} from '../utils/foodIcons'
+import { normalizeCategory } from '../utils/categories'
 import FoodIcon from './FoodIcon'
 
 interface Props {
@@ -23,10 +28,10 @@ export default function IconPicker({ itemName, category, value, onChange }: Prop
         const entry = FOOD_ICONS.find((i) => i.key === autoKey)
         return `Auto (${entry?.label ?? autoKey})`
       }
-      return 'Auto (Neutral category icon)'
+      return `Auto (${normalizeCategory(category)} category icon)`
     }
     return FOOD_ICONS.find((i) => i.key === value)?.label ?? value
-  }, [value, autoKey])
+  }, [value, autoKey, category])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -110,7 +115,7 @@ export default function IconPicker({ itemName, category, value, onChange }: Prop
                 onChange(null)
                 setOpen(false)
               }}
-              title="Automatic match or neutral category icon"
+              title="Automatic match or colorful category icon"
               className={[
                 'flex flex-col items-center justify-center gap-1 rounded-[10px] border p-1.5 text-[10px] font-medium transition-colors cursor-pointer',
                 !value
@@ -121,7 +126,12 @@ export default function IconPicker({ itemName, category, value, onChange }: Prop
               {autoKey ? (
                 <Sparkles size={16} />
               ) : (
-                <CategoryIcon category={category} size={16} />
+                <img
+                  src={getCategoryIconUrl(category)}
+                  alt=""
+                  className="h-4 w-4 object-contain"
+                  loading="lazy"
+                />
               )}
               <span className="truncate w-full text-center">Auto</span>
             </button>
