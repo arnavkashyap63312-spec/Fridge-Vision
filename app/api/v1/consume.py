@@ -6,7 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.gemini import gemini_error_response, log_gemini_failure
+from app.core.gemini import (
+    GeminiCallError,
+    gemini_error_response,
+    log_gemini_failure,
+)
 from app.core.logger import get_logger
 from app.models.fridge import FridgeItemModel
 from app.schemas.consume import (
@@ -72,6 +76,8 @@ def preview_consume(payload: ConsumePreviewRequest, db: Session = Depends(get_db
     try:
         raw = ai_service.analyze(text, inventory)
         entries = build_consume_preview(raw, inventory)
+    except GeminiCallError as exc:
+        raise HTTPException(status_code=exc.http_status, detail=exc.detail) from exc
     except Exception as exc:
         log_gemini_failure("consume preview", exc)
         error_status, detail = gemini_error_response(exc)

@@ -16,6 +16,7 @@ import type {
 } from './types'
 
 const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api/v1`
+const REQUEST_TIMEOUT_MS = 100_000
 
 function demoModeEnabled() {
   return import.meta.env.DEV && new URLSearchParams(window.location.search).has('tourDemo')
@@ -29,10 +30,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error('This tour preview uses read-only demo data.')
   }
   let res: Response
+  const controller = new AbortController()
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
-    res = await fetch(`${BASE}${path}`, init)
-  } catch {
+    res = await fetch(`${BASE}${path}`, { ...init, signal: controller.signal })
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') {
+      throw new Error('The request took too long. Please try again.')
+    }
     throw new Error('Cannot reach API. Is the backend running?')
+  } finally {
+    window.clearTimeout(timeoutId)
   }
   if (!res.ok) {
     const body = await res.json().catch(() => null)

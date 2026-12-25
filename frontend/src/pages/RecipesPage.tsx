@@ -1,4 +1,4 @@
-import { useState, useMemo, type FormEvent } from 'react'
+import { useRef, useState, useMemo, type FormEvent } from 'react'
 import {
   AlertCircle,
   Bookmark,
@@ -6,6 +6,7 @@ import {
   Clock,
   Loader2,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
   X,
@@ -43,6 +44,12 @@ export default function RecipesPage() {
   const [prompt, setPrompt] = useState('')
   const [generating, setGenerating] = useState(false)
   const [genError, setGenError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [lastGenerate, setLastGenerate] = useState<{
+    userRequest: string
+    mealType: string | null
+  } | null>(null)
+  const generatingRef = useRef(false)
   const [suggestions, setSuggestions] = useState<GeneratedRecipe[] | null>(null)
   const [savedSuggestionKeys, setSavedSuggestionKeys] = useState<string[]>([])
   const [savingKey, setSavingKey] = useState<string | null>(null)
@@ -110,9 +117,13 @@ export default function RecipesPage() {
   const recipeLayoutRef = useFlipLayout<HTMLDivElement>(filteredRecipes.map((recipe) => recipe.id).join(','))
 
   const runGenerate = async (userRequest: string, mealType: string | null = null) => {
+    if (generatingRef.current) return
+    generatingRef.current = true
+    setLastGenerate({ userRequest, mealType })
     playSound('recipe')
     setGenerating(true)
     setGenError(null)
+    setSaveError(null)
     try {
       const results = await generateRecipes({
         user_request: userRequest.trim() || null,
@@ -123,9 +134,10 @@ export default function RecipesPage() {
       setSavedSuggestionKeys([])
       playSound('recipeDone')
     } catch (err) {
-      setGenError((err as Error).message || 'Could not generate recipes right now.')
+      setGenError((err as Error).message || 'The AI is temporarily unavailable. Please try again.')
       playSound('error')
     } finally {
+      generatingRef.current = false
       setGenerating(false)
     }
   }
@@ -137,7 +149,7 @@ export default function RecipesPage() {
 
   const handleSaveSuggestion = async (suggestion: GeneratedRecipe, key: string) => {
     setSavingKey(key)
-    setGenError(null)
+    setSaveError(null)
     try {
       await create({
         title: suggestion.title,
@@ -152,7 +164,7 @@ export default function RecipesPage() {
       setSavedSuggestionKeys((prev) => (prev.includes(key) ? prev : [...prev, key]))
       playSound('editSave')
     } catch (err) {
-      setGenError((err as Error).message || 'Could not save recipe.')
+      setSaveError((err as Error).message || 'Could not save recipe.')
       playSound('error')
     } finally {
       setSavingKey(null)
@@ -297,6 +309,7 @@ export default function RecipesPage() {
               data-sound="none"
               disabled={generating}
               onClick={() => {
+                if (generatingRef.current) return
                 setPrompt(chip.label)
                 void runGenerate(chip.prompt, chip.meal_type)
               }}
@@ -308,9 +321,38 @@ export default function RecipesPage() {
         </div>
 
         {genError && (
-          <div className="flex items-start gap-2 rounded-[10px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs font-medium text-urgent-soft-ink">
+          <div
+            role="alert"
+            className="flex flex-wrap items-start justify-between gap-2 rounded-[10px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs font-medium text-urgent-soft-ink"
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-2">
+              <AlertCircle size={15} className="mt-0.5 shrink-0" />
+              <span>{genError}</span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={generating || !lastGenerate}
+              onClick={() => {
+                if (lastGenerate) {
+                  void runGenerate(lastGenerate.userRequest, lastGenerate.mealType)
+                }
+              }}
+            >
+              <RefreshCw size={13} />
+              <span>Try again</span>
+            </Button>
+          </div>
+        )}
+
+        {saveError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-[10px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs font-medium text-urgent-soft-ink"
+          >
             <AlertCircle size={15} className="mt-0.5 shrink-0" />
-            <span>{genError}</span>
+            <span>{saveError}</span>
           </div>
         )}
       </Card>

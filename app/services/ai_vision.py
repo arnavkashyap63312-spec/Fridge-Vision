@@ -1,11 +1,7 @@
-import os
 import json
 from datetime import date
-from google import genai
 from google.genai import types
-from tenacity import retry, retry_if_exception, wait_exponential, stop_after_attempt
-from app.core.config import settings
-from app.core.gemini import is_retryable_gemini_error, log_gemini_retry
+from app.core.gemini import create_gemini_client, generate_gemini_content
 from app.schemas.fridge import (
     ALLOWED_CATEGORIES,
     FOOD_ICON_KEYS,
@@ -74,27 +70,12 @@ class VisionStrategyFactory:
 
 class AIVisionService:
     def __init__(self):
-        gemini_api_key = settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY")
-        if not gemini_api_key:
-            raise RuntimeError("GEMINI_API_KEY environment variable is missing in .env")
-        self.client = genai.Client(api_key=gemini_api_key)
+        self.client = None
 
-    @retry(
-        retry=retry_if_exception(is_retryable_gemini_error),
-        wait=wait_exponential(multiplier=1, min=2, max=10),
-        stop=stop_after_attempt(4),
-        before_sleep=log_gemini_retry,
-    )
-    def _call_gemini_with_retry(self, image_part, system_instruction):
-        return self.client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=["Extract all grocery items from this scan.", image_part],
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                response_mime_type="application/json",
-                response_schema=VisionScanResult,
-            ),
-        )
+    def _get_client(self):
+        if self.client is None:
+            self.client = create_gemini_client()
+        return self.client
 
     def process_scan(
         self, image_bytes: bytes, mime_type: str, scan_type: ScanType
@@ -107,7 +88,16 @@ class AIVisionService:
 
         image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
 
-        response = self._call_gemini_with_retry(image_part, system_instruction)
+        response = generate_gemini_content(
+            self._get_client(),
+            operation="scan preview",
+            contents=["Extract all grocery items from this scan.", image_part],
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                response_mime_type="application/json",
+                response_schema=VisionScanResult,
+            ),
+        )
 
         logger.info("AI response received for %s scan", scan_type.value)
 

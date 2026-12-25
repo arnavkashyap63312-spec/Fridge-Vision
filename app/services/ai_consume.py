@@ -1,15 +1,11 @@
 import json
 import math
-import os
 from datetime import date
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from google import genai
 from google.genai import types
-from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from app.core.config import settings
-from app.core.gemini import is_retryable_gemini_error, log_gemini_retry
+from app.core.gemini import create_gemini_client, generate_gemini_content
 from app.core.logger import get_logger
 from app.schemas.consume import (
     ConsumeAIEntry,
@@ -439,27 +435,12 @@ def _format_inventory(inventory: Sequence[FridgeItemResponse]) -> str:
 
 class AIConsumeService:
     def __init__(self):
-        gemini_api_key = settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY")
-        if not gemini_api_key:
-            raise RuntimeError("GEMINI_API_KEY environment variable is missing in .env")
-        self.client = genai.Client(api_key=gemini_api_key)
+        self.client = None
 
-    @retry(
-        retry=retry_if_exception(is_retryable_gemini_error),
-        wait=wait_exponential(multiplier=1, min=2, max=10),
-        stop=stop_after_attempt(4),
-        before_sleep=log_gemini_retry,
-    )
-    def _call_gemini_with_retry(self, contents: str, system_instruction: str):
-        return self.client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                response_mime_type="application/json",
-                response_schema=ConsumeAIResult,
-            ),
-        )
+    def _get_client(self):
+        if self.client is None:
+            self.client = create_gemini_client()
+        return self.client
 
     def analyze(self, text: str, inventory: Sequence[FridgeItemResponse]) -> ConsumeAIResult:
         schema_str = json.dumps(ConsumeAIResult.model_json_schema(), indent=2)
@@ -472,7 +453,16 @@ class AIConsumeService:
             f"Current inventory (use these exact ids only):\n{_format_inventory(inventory)}"
         )
 
-        response = self._call_gemini_with_retry(contents, system_instruction)
+        response = generate_gemini_content(
+            self._get_client(),
+            operation="consume preview",
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                response_mime_type="application/json",
+                response_schema=ConsumeAIResult,
+            ),
+        )
         logger.info("AI response received for consume matching")
         raw_text = response.text or ""
         logger.debug("Raw consume LLM output:\n%s", raw_text)

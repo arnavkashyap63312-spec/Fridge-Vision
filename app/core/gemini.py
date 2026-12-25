@@ -1,10 +1,16 @@
-"""Shared Gemini error handling, retry policy, and safe logging."""
+"""Shared Gemini client: retries, model fallback, time limits, and safe logging."""
 
 import os
+import queue
 import re
-from typing import Optional, Tuple
+import socket
+import threading
+import time
+from typing import Any, Optional, Tuple
 
-from tenacity import RetryCallState
+import httpx
+from google import genai
+from google.genai import types
 
 from app.core.config import settings
 from app.core.logger import get_logger
@@ -16,6 +22,51 @@ _KEY_HEADER_RE = re.compile(
     r"(x-goog-api-key['\"]?\s*[:=]\s*['\"]?)[^\s,'\"}]+", re.IGNORECASE
 )
 _KEY_TOKEN_RE = re.compile(r"\b(?:AQ\.[A-Za-z0-9._-]+|AIza[A-Za-z0-9._-]+)\b")
+
+_ERROR_RESPONSES = {
+    "quota": (429, "The AI limit has been reached. Please try again later."),
+    "timeout": (504, "The AI took too long to respond. Please try again."),
+    "temporary": (
+        503,
+        "The AI is temporarily unavailable. Please try again in a moment.",
+    ),
+    "auth": (
+        502,
+        "The AI service key was rejected. Check the server configuration.",
+    ),
+    "bad_request": (
+        502,
+        "The AI couldn't process that request. Please try again.",
+    ),
+    "model_unavailable": (
+        502,
+        "The configured AI models are unavailable. Check the server configuration.",
+    ),
+    "unknown": (
+        502,
+        "The AI couldn't complete that request. Please try again.",
+    ),
+}
+
+
+class GeminiCallError(Exception):
+    """A redacted Gemini failure with a user-safe message already chosen."""
+
+    def __init__(
+        self,
+        *,
+        http_status: int,
+        detail: str,
+        reason: str,
+        status_code: Optional[int],
+        message: str,
+    ) -> None:
+        super().__init__(message or detail)
+        self.http_status = http_status
+        self.detail = detail
+        self.reason = reason
+        self.status_code = status_code
+        self.message = message
 
 
 def redact_secrets(value: object) -> str:
@@ -34,6 +85,9 @@ def redact_secrets(value: object) -> str:
 
 def gemini_error_details(exc: BaseException) -> Tuple[Optional[int], str]:
     """Return the HTTP status code and redacted message from a Gemini exception."""
+    if isinstance(exc, GeminiCallError):
+        return exc.status_code, exc.message
+
     status_code: Optional[int] = None
     raw_code = getattr(exc, "status_code", None)
     if isinstance(raw_code, int) and not isinstance(raw_code, bool):
@@ -57,7 +111,7 @@ def gemini_error_details(exc: BaseException) -> Tuple[Optional[int], str]:
 
 
 def log_gemini_failure(operation: str, exc: BaseException) -> Tuple[Optional[int], str]:
-    """Log the actual Gemini status code and message without exposing credentials."""
+    """Log the actual status code and redacted message for an unexpected AI error."""
     status_code, message = gemini_error_details(exc)
     logger.error(
         "Gemini %s failed | status=%s | message=%s",
@@ -68,76 +122,324 @@ def log_gemini_failure(operation: str, exc: BaseException) -> Tuple[Optional[int
     return status_code, message
 
 
-def log_gemini_retry(retry_state: RetryCallState) -> None:
-    """Log a retry attempt with the redacted Gemini error details."""
-    exc = retry_state.outcome.exception() if retry_state.outcome else None
-    if exc is None:
-        return
+def create_gemini_client() -> genai.Client:
+    """Build the shared SDK client lazily so non-AI pages still work without a key."""
+    api_key = settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        message = "GEMINI_API_KEY environment variable is missing in .env"
+        logger.error("Gemini client configuration failed | status=missing_key | message=%s", message)
+        raise GeminiCallError(
+            http_status=502,
+            detail="The AI service key is not configured. Check the server configuration.",
+            reason="auth",
+            status_code=None,
+            message=message,
+        )
+    timeout_ms = max(1, int(settings.GEMINI_REQUEST_TIMEOUT_SECONDS * 1000))
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=timeout_ms),
+    )
+
+
+def _is_timeout_error(exc: BaseException) -> bool:
+    if isinstance(exc, (TimeoutError, socket.timeout, httpx.TimeoutException)):
+        return True
+    name = type(exc).__name__.lower()
+    return "timeout" in name or "timedout" in name
+
+
+def _classify_gemini_error(exc: BaseException) -> str:
+    if _is_timeout_error(exc):
+        return "timeout"
+
+    status_code, message = gemini_error_details(exc)
+    lower = message.lower()
+
+    if status_code == 429 or any(
+        token in lower
+        for token in ("resource_exhausted", "quota", "rate limit", "rate_limit")
+    ):
+        return "quota"
+    if status_code in (401, 403) or any(
+        token in lower
+        for token in (
+            "api_key_invalid",
+            "api key not valid",
+            "invalid api key",
+            "unauthenticated",
+            "permission_denied",
+        )
+    ):
+        return "auth"
+    if status_code == 404 or (
+        "model" in lower
+        and any(
+            token in lower
+            for token in ("not found", "no longer available", "not available")
+        )
+    ):
+        return "model_unavailable"
+    if status_code == 400 or any(
+        token in lower
+        for token in ("invalid_argument", "bad request", "invalid json")
+    ):
+        return "bad_request"
+    if (
+        status_code in (408, 409, 425, 500, 502, 503, 504)
+        or (status_code is not None and status_code >= 500)
+        or isinstance(exc, (httpx.TransportError, ConnectionError))
+    ):
+        return "temporary"
+    if any(
+        token in lower
+        for token in (
+            "unavailable",
+            "high demand",
+            "overloaded",
+            "deadline",
+            "temporarily",
+            "try again later",
+            "connection reset",
+            "connection error",
+        )
+    ):
+        return "temporary"
+    if status_code is not None and 400 <= status_code < 500:
+        return "bad_request"
+    return "unknown"
+
+
+def _config_for_call(
+    config: Optional[types.GenerateContentConfig], timeout_seconds: float
+) -> types.GenerateContentConfig:
+    timeout_ms = max(1, int(timeout_seconds * 1000))
+    http_options = types.HttpOptions(
+        timeout=timeout_ms,
+        retry_options=types.HttpRetryOptions(attempts=1),
+    )
+    if config is None:
+        return types.GenerateContentConfig(http_options=http_options)
+    return config.model_copy(update={"http_options": http_options})
+
+
+def _invoke_with_timeout(call: Any, timeout_seconds: float) -> Any:
+    """Run one SDK call in a daemon thread so a hung request cannot block forever."""
+    outcome: "queue.Queue[Tuple[bool, Any]]" = queue.Queue(maxsize=1)
+
+    def runner() -> None:
+        try:
+            outcome.put((True, call()))
+        except BaseException as exc:  # Keep the original exception type for mapping.
+            outcome.put((False, exc))
+
+    thread = threading.Thread(target=runner, daemon=True, name="gemini-request")
+    thread.start()
+    try:
+        ok, payload = outcome.get(timeout=max(0.001, timeout_seconds))
+    except queue.Empty:
+        raise TimeoutError(
+            f"Gemini request timed out after {timeout_seconds:.1f}s"
+        ) from None
+    if ok:
+        return payload
+    raise payload
+
+
+def _build_call_error(reason: str, exc: BaseException) -> GeminiCallError:
+    http_status, detail = _ERROR_RESPONSES.get(reason, _ERROR_RESPONSES["unknown"])
+    status_code, message = gemini_error_details(exc)
+    return GeminiCallError(
+        http_status=http_status,
+        detail=detail,
+        reason=reason,
+        status_code=status_code,
+        message=message,
+    )
+
+
+def _status_label(status_code: Optional[int], reason: str) -> str:
+    if status_code is not None:
+        return str(status_code)
+    return "timeout" if reason == "timeout" else "unknown"
+
+
+def _log_attempt_failure(
+    operation: str,
+    model: str,
+    attempt: int,
+    reason: str,
+    exc: BaseException,
+) -> None:
     status_code, message = gemini_error_details(exc)
     logger.warning(
-        "Gemini request attempt %d failed | status=%s | message=%s; retrying",
-        retry_state.attempt_number,
-        status_code if status_code is not None else "unknown",
+        "Gemini %s attempt failed | model=%s | attempt=%d | reason=%s | "
+        "status=%s | message=%s",
+        operation,
+        model,
+        attempt,
+        reason,
+        _status_label(status_code, reason),
         message,
     )
 
 
-def is_retryable_gemini_error(exc: BaseException) -> bool:
-    """Retry transient failures, but not quota bans, auth failures, or bad models."""
+def _log_final_failure(
+    operation: str,
+    models_tried: list,
+    reason: str,
+    exc: BaseException,
+) -> None:
     status_code, message = gemini_error_details(exc)
-    lower = message.lower()
+    logger.error(
+        "Gemini %s failed | models=%s | reason=%s | status=%s | message=%s",
+        operation,
+        ",".join(models_tried),
+        reason,
+        _status_label(status_code, reason),
+        message,
+    )
 
-    if status_code in (400, 401, 403, 404):
-        return False
-    if status_code == 429:
-        details = redact_secrets(getattr(exc, "details", ""))
-        combined = f"{lower} {details.lower()}"
-        if "per day" in combined or "daily" in combined:
-            return False
-        # Long retry delays (e.g. retryDelay: 34960s) indicate a quota window, not a blip.
-        match = re.search(r"retrydelay[\"']?\s*[:=]\s*[\"']?(\d+(?:\.\d+)?)s", combined)
-        if match and float(match.group(1)) > 60:
-            return False
-        return True
-    if status_code is not None and 400 <= status_code < 500:
-        return False
-    return True
+
+def generate_gemini_content(
+    client: genai.Client,
+    *,
+    operation: str,
+    contents: Any,
+    config: Optional[types.GenerateContentConfig],
+) -> Any:
+    """Shared entry point for every AI feature with bounded retries and fallback.
+
+    - 500/503/timeouts: retry once on the same model, then try the next model.
+    - 429: move straight to the backup model without retrying the same model.
+    - Bad key / bad request: stop immediately, log the real reason, never switch.
+    - Hard request and total deadlines keep the app from hanging forever.
+    """
+    models = list(settings.GEMINI_MODELS) or ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    request_timeout = max(0.1, float(settings.GEMINI_REQUEST_TIMEOUT_SECONDS))
+    total_timeout = max(0.1, float(settings.GEMINI_TOTAL_TIMEOUT_SECONDS))
+    # Keep retries bounded to the requested one or two extra attempts.
+    max_retries = min(2, max(0, int(settings.GEMINI_MAX_RETRIES)))
+    retry_wait = max(0.0, float(settings.GEMINI_RETRY_WAIT_SECONDS))
+    deadline = time.monotonic() + total_timeout
+
+    models_tried = []
+    last_exc: BaseException = TimeoutError("Gemini request could not start")
+    last_reason = "timeout"
+    saw_quota = False
+    quota_backup_used = False
+
+    for model_index, model in enumerate(models):
+        if quota_backup_used:
+            break
+        is_quota_backup = saw_quota
+        models_tried.append(model)
+        attempt = 0
+
+        while True:
+            attempt += 1
+            remaining = deadline - time.monotonic()
+            try:
+                if remaining <= 0:
+                    raise TimeoutError(
+                        f"Gemini total time limit of {total_timeout:g}s exceeded"
+                    )
+                attempt_timeout = min(request_timeout, remaining)
+                call_config = _config_for_call(config, attempt_timeout)
+                response = _invoke_with_timeout(
+                    lambda m=model, c=call_config: client.models.generate_content(
+                        model=m,
+                        contents=contents,
+                        config=c,
+                    ),
+                    attempt_timeout,
+                )
+                if model_index > 0 or attempt > 1:
+                    logger.info(
+                        "Gemini %s succeeded | model=%s | attempt=%d",
+                        operation,
+                        model,
+                        attempt,
+                    )
+                return response
+            except Exception as exc:
+                last_exc = exc
+                reason = _classify_gemini_error(exc)
+                last_reason = reason
+                if reason == "quota":
+                    saw_quota = True
+                _log_attempt_failure(operation, model, attempt, reason, exc)
+
+                if reason in ("auth", "bad_request", "unknown"):
+                    _log_final_failure(operation, models_tried, reason, exc)
+                    # The raw exception chain may contain credentials from SDK messages.
+                    raise _build_call_error(reason, exc) from None
+
+                if reason in ("quota", "model_unavailable"):
+                    break
+
+                remaining_after = deadline - time.monotonic()
+                # After a 429, the backup model gets exactly one attempt.
+                can_retry = (
+                    attempt <= max_retries
+                    and not is_quota_backup
+                    and remaining_after > 0.01
+                )
+                if can_retry:
+                    wait = min(
+                        retry_wait * (2 ** (attempt - 1)),
+                        max(0.0, remaining_after - 0.01),
+                    )
+                    if wait > 0:
+                        logger.info(
+                            "Gemini %s retrying | model=%s | attempt=%d | wait=%.2fs",
+                            operation,
+                            model,
+                            attempt + 1,
+                            wait,
+                        )
+                        time.sleep(wait)
+                    continue
+                break
+
+        if is_quota_backup:
+            quota_backup_used = True
+            break
+        if model_index < len(models) - 1:
+            logger.info(
+                "Gemini %s switching model | from=%s | to=%s",
+                operation,
+                model,
+                models[model_index + 1],
+            )
+        else:
+            break
+
+    user_reason = "quota" if saw_quota else last_reason
+    _log_final_failure(operation, models_tried, user_reason, last_exc)
+    raise _build_call_error(user_reason, last_exc) from None
 
 
 def gemini_error_response(exc: BaseException) -> Tuple[int, str]:
-    """Map a Gemini exception to a clear HTTP status and user-facing message."""
-    status_code, message = gemini_error_details(exc)
-    lower = message.lower()
+    """Map a Gemini exception to a clear HTTP status and friendly message."""
+    if isinstance(exc, GeminiCallError):
+        return exc.http_status, exc.detail
 
-    if status_code == 429 or "resource_exhausted" in lower or "quota" in lower or "rate limit" in lower:
-        return (
-            429,
-            "Gemini rate limit or quota reached. Please try again later, or check your "
-            "Gemini API plan and quota.",
-        )
-    if status_code in (401, 403) or any(
-        token in lower
-        for token in ("api_key_invalid", "api key not valid", "unauthenticated", "permission_denied")
-    ):
-        return (
-            502,
-            "Gemini rejected the server's API key. Check GEMINI_API_KEY on the server.",
-        )
-    if status_code == 404 or (
-        "model" in lower
-        and any(token in lower for token in ("no longer available", "not found", "not available"))
-    ):
-        return (
-            502,
-            f"The configured Gemini model ({settings.GEMINI_MODEL}) is unavailable to this "
-            "API key. Check GEMINI_MODEL on the server.",
-        )
-    if status_code in (500, 502, 503, 504) or "unavailable" in lower or "deadline" in lower:
-        return (
-            502,
-            "Gemini is temporarily unavailable. Please try again in a moment.",
-        )
-    return (
-        502,
-        "Gemini couldn't complete the request right now. Please try again.",
-    )
+    if isinstance(exc, (TimeoutError, socket.timeout, httpx.TimeoutException)):
+        return _ERROR_RESPONSES["timeout"]
+
+    status_code, message = gemini_error_details(exc)
+    reason = _classify_gemini_error(exc)
+    if reason == "temporary":
+        if status_code == 504:
+            return _ERROR_RESPONSES["timeout"]
+        return _ERROR_RESPONSES["temporary"]
+    if reason == "model_unavailable":
+        return _ERROR_RESPONSES["model_unavailable"]
+    if reason == "quota":
+        return _ERROR_RESPONSES["quota"]
+    if reason == "auth":
+        return _ERROR_RESPONSES["auth"]
+    if reason == "bad_request":
+        return _ERROR_RESPONSES["bad_request"]
+    return _ERROR_RESPONSES["unknown"]

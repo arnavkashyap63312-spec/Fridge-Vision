@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { AlertCircle, Camera, Loader2, ReceiptText, Upload, X } from 'lucide-react'
+import { AlertCircle, Camera, Loader2, ReceiptText, RefreshCw, Upload, X } from 'lucide-react'
 import { previewScan } from '../api/client'
 import type { ScanPreviewResponse, ScanType } from '../api/types'
 import { Button } from './ui'
@@ -17,6 +17,7 @@ export default function ScanUpload({ onPreview }: Props) {
   const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const busyRef = useRef(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const { playSound } = useSoundEffects()
@@ -50,23 +51,30 @@ export default function ScanUpload({ onPreview }: Props) {
     selectFile(dropped)
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
+  async function submitScan() {
+    if (busyRef.current) return
     if (!file) {
       playSound('error')
       return
     }
+    busyRef.current = true
     setBusy(true)
     setError(null)
     try {
       const result = await previewScan(scanType, file)
       onPreview(result)
     } catch (err) {
-      setError((err as Error).message || 'Scan failed. Please try another photo.')
+      setError((err as Error).message || 'The AI is temporarily unavailable. Please try again.')
       playSound('error')
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    await submitScan()
   }
 
   return (
@@ -221,11 +229,23 @@ export default function ScanUpload({ onPreview }: Props) {
       )}
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-[12px] border border-urgent-border bg-urgent-soft px-4 py-3 text-xs text-urgent-soft-ink">
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-[12px] border border-urgent-border bg-urgent-soft px-4 py-3 text-xs text-urgent-soft-ink"
+        >
           <AlertCircle size={16} className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="font-semibold">Couldn't scan this image</p>
             <p className="mt-0.5 opacity-90">{error}</p>
+            <button
+              type="button"
+              onClick={() => void submitScan()}
+              disabled={busy || !file}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-[10px] border border-urgent-border bg-surface px-3 py-1.5 text-[11px] font-semibold text-urgent-soft-ink transition-colors hover:bg-surface-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw size={12} />
+              <span>Try again</span>
+            </button>
           </div>
         </div>
       )}

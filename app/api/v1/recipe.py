@@ -28,7 +28,11 @@ from app.services.recipe_photo import (
     remove_local_recipe_image,
 )
 from app.core.database import SessionLocal, get_db
-from app.core.gemini import gemini_error_response, log_gemini_failure
+from app.core.gemini import (
+    GeminiCallError,
+    gemini_error_response,
+    log_gemini_failure,
+)
 from app.core.logger import get_logger
 
 router = APIRouter()
@@ -422,6 +426,8 @@ def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
 
     try:
         recipes = ai_service.generate_recipes(names, request)
+    except GeminiCallError as exc:
+        raise HTTPException(status_code=exc.http_status, detail=exc.detail) from exc
     except Exception as exc:
         log_gemini_failure("recipe generation", exc)
         error_status, detail = gemini_error_response(exc)

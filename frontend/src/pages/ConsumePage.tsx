@@ -213,6 +213,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
 
   const [text, setText] = useState('')
   const [matching, setMatching] = useState(false)
+  const matchingRef = useRef(false)
   const [matchError, setMatchError] = useState<string | null>(null)
   const [entries, setEntries] = useState<ConsumeReviewEntry[] | null>(null)
   const [submittedText, setSubmittedText] = useState<string | null>(null)
@@ -391,10 +392,11 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
 
   const handleMatch = async () => {
     const cleaned = text.trim()
-    if (!cleaned || matching) {
+    if (!cleaned || matchingRef.current) {
       if (!cleaned) playSound('error')
       return
     }
+    matchingRef.current = true
     setMatching(true)
     resetMessages()
     setUndoneNotice(null)
@@ -409,9 +411,10 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
       playSound('scanDone')
       void refreshInventory()
     } catch (err) {
-      setMatchError((err as Error).message || 'Gemini could not match that meal right now.')
+      setMatchError((err as Error).message || 'The AI is temporarily unavailable. Please try again.')
       playSound('error')
     } finally {
+      matchingRef.current = false
       setMatching(false)
     }
   }
@@ -806,9 +809,20 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                   className="animate-fade-in flex items-start gap-2 rounded-[12px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs text-urgent-soft-ink"
                 >
                   <AlertCircle size={15} className="mt-0.5 shrink-0" />
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold">Couldn’t match that meal</p>
                     <p className="mt-0.5">{matchError}</p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void handleMatch()}
+                      disabled={matching || !text.trim()}
+                      className="mt-2"
+                    >
+                      <RotateCcw size={13} />
+                      <span>Try again</span>
+                    </Button>
                   </div>
                 </div>
               )}

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { CATEGORIES, type FridgeItemPayload } from '../api/types'
 import { normalizeCategory } from '../utils/categories'
 import FoodIcon from './FoodIcon'
@@ -36,6 +36,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
       : EMPTY
   )
   const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
   const [validationError, setValidationError] = useState<string | null>(null)
   const { playSound } = useSoundEffects()
 
@@ -55,6 +56,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (busyRef.current) return
     const cleanName = form.item_name.trim()
     const cleanUnit = form.unit.trim()
 
@@ -69,6 +71,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
       return
     }
 
+    busyRef.current = true
     setBusy(true)
     setValidationError(null)
     try {
@@ -88,6 +91,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
       // error surfaced by caller
       playSound('error')
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
   }
