@@ -1,4 +1,9 @@
 import type {
+  ConsumeConfirmResponse,
+  ConsumeConfirmUpdate,
+  ConsumePreviewResponse,
+  ConsumeUndoResponse,
+  ConsumeUndoSnapshot,
   FridgeItem,
   FridgeItemPayload,
   GeneratedRecipe,
@@ -100,3 +105,12 @@ export const deleteRecipe = (id: string) =>
 
 export const generateRecipes = (payload: RecipeGenerateRequest) =>
   request<GeneratedRecipe[]>('/recipes/generate', json('POST', payload))
+
+export const previewConsume = (text: string) =>
+  request<ConsumePreviewResponse>('/consume/preview', json('POST', { text }))
+
+export const confirmConsume = (updates: ConsumeConfirmUpdate[]) =>
+  request<ConsumeConfirmResponse>('/consume/confirm', json('POST', { updates }))
+
+export const undoConsume = (snapshots: ConsumeUndoSnapshot[]) =>
+  request<ConsumeUndoResponse>('/consume/undo', json('POST', { snapshots }))

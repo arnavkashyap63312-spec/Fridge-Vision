@@ -106,3 +106,52 @@ export interface GeneratedRecipe {
   category?: string | null
   ingredients: RecipeIngredient[]
 }
+
+// Mirrors app/schemas/consume.py. Keep in sync when the backend changes.
+
+export type ConsumeStatus = 'ready' | 'needs_clarification' | 'not_found'
+
+export interface ConsumePreviewEntry {
+  id: string
+  spoken_text: string
+  status: ConsumeStatus
+  item_id: string | null
+  item_name: string | null
+  category: string | null
+  icon_key: string | null
+  unit: string | null
+  quantity_before: number | null
+  amount_consumed: number | null
+  quantity_after: number | null
+  unsure: boolean
+  clarification: string | null
+  alternative_item_ids: string[]
+  suggested_item_id: string | null
+  suggestion_reason: string | null
+}
+
+export interface ConsumePreviewResponse {
+  entries: ConsumePreviewEntry[]
+}
+
+export interface ConsumeConfirmUpdate {
+  item_id: string
+  amount_consumed: number
+}
+
+export interface ConsumeUndoSnapshot {
+  item_id: string
+  quantity_before: number
+  is_consumed_before: boolean
+  quantity_after: number
+  is_consumed_after: boolean
+}
+
+export interface ConsumeConfirmResponse {
+  updated_items: FridgeItem[]
+  undo: ConsumeUndoSnapshot[]
+}
+
+export interface ConsumeUndoResponse {
+  updated_items: FridgeItem[]
+}

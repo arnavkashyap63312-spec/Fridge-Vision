@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.gemini import gemini_error_response, log_gemini_failure
 from app.core.logger import get_logger
 from app.models.fridge import FridgeItemModel
 from app.schemas.consume import (
@@ -72,11 +73,9 @@ def preview_consume(payload: ConsumePreviewRequest, db: Session = Depends(get_db
         raw = ai_service.analyze(text, inventory)
         entries = build_consume_preview(raw, inventory)
     except Exception as exc:
-        logger.error("Consume matching failed", exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Gemini could not match that meal right now. Your text is still here—please try again.",
-        )
+        log_gemini_failure("consume preview", exc)
+        error_status, detail = gemini_error_response(exc)
+        raise HTTPException(status_code=error_status, detail=detail) from exc
 
     logger.info(
         "Consume preview: %d entries (%s)",

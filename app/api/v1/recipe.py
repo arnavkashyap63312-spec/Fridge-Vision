@@ -28,6 +28,7 @@ from app.services.recipe_photo import (
     remove_local_recipe_image,
 )
 from app.core.database import SessionLocal, get_db
+from app.core.gemini import gemini_error_response, log_gemini_failure
 from app.core.logger import get_logger
 
 router = APIRouter()
@@ -421,12 +422,10 @@ def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
 
     try:
         recipes = ai_service.generate_recipes(names, request)
-    except Exception as e:
-        logger.error("Recipe generation failed", exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"AI call for recipe generation failed: {str(e)}",
-        )
+    except Exception as exc:
+        log_gemini_failure("recipe generation", exc)
+        error_status, detail = gemini_error_response(exc)
+        raise HTTPException(status_code=error_status, detail=detail) from exc
 
     logger.info("Successfully generated %d recipes.", len(recipes))
     return recipes

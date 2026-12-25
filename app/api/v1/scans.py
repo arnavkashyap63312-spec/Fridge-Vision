@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.core.database import get_db
+from app.core.gemini import gemini_error_response, log_gemini_failure
 from app.models.fridge import FridgeItemModel
 from app.schemas.fridge import ScanType, VisionScanResult, FridgeItemResponse, ScanPreviewResponse
 from app.services.ai_vision import AIVisionService
@@ -34,12 +35,10 @@ async def preview_scan(
         scan_result: VisionScanResult = ai_service.process_scan(
             image_bytes=image_bytes, mime_type=file.content_type, scan_type=scan_type
         )
-    except Exception as e:
-        logger.error("Vision preview processing failed for %s", file.filename, exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Vision processing failed: {str(e)}",
-        )
+    except Exception as exc:
+        log_gemini_failure("scan preview", exc)
+        error_status, detail = gemini_error_response(exc)
+        raise HTTPException(status_code=error_status, detail=detail) from exc
 
     # Enforce expiration_is_estimated consistency before sending to UI.
     normalized_items = []
@@ -87,14 +86,10 @@ async def upload_and_process_scan(
         )
     # Tells our AI to look at the photo and find the different food.
     # Then redefines everything and saves teh final list into scan result.
-    except Exception as e:
-        # LOG TODO 7: Log at ERROR that vision processing failed. Pass exc_info=True so the traceback is included.
-        # Hint: logger.error("Vision processing failed for %s", file.filename, exc_info=True)
-        logger.error("Vision processings failed for %s", file.filename, exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Vision processing failed: {str(e)}",
-        )
+    except Exception as exc:
+        log_gemini_failure("scan processing", exc)
+        error_status, detail = gemini_error_response(exc)
+        raise HTTPException(status_code=error_status, detail=detail) from exc
 
     saved_db_items = []
     for item in scan_result.detected_items:

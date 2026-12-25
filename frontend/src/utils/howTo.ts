@@ -1,6 +1,7 @@
 export const SCAN_HOWTO_STORAGE_KEY = 'fv_scan_howto_seen'
 export const INVENTORY_HOWTO_STORAGE_KEY = 'fv_inventory_howto_seen'
 export const ADD_HOWTO_STORAGE_KEY = 'fv_add_howto_seen'
+export const CONSUME_HOWTO_STORAGE_KEY = 'fv_consume_howto_seen'
 export const RECIPES_HOWTO_STORAGE_KEY = 'fv_recipes_howto_seen'
 export const SETTINGS_HOWTO_STORAGE_KEY = 'fv_settings_howto_seen'
 
@@ -8,6 +9,7 @@ export const ALL_HOWTO_STORAGE_KEYS = [
   SCAN_HOWTO_STORAGE_KEY,
   INVENTORY_HOWTO_STORAGE_KEY,
   ADD_HOWTO_STORAGE_KEY,
+  CONSUME_HOWTO_STORAGE_KEY,
   RECIPES_HOWTO_STORAGE_KEY,
   SETTINGS_HOWTO_STORAGE_KEY,
 ]

@@ -5,10 +5,12 @@ import {
   Plus,
   Refrigerator,
   Settings,
+  Utensils,
   type LucideIcon,
 } from 'lucide-react'
 import InventoryPage from './pages/InventoryPage'
 import AddItemPage from './pages/AddItemPage'
+import ConsumePage from './pages/ConsumePage'
 import ScanPage from './pages/ScanPage'
 import RecipesPage from './pages/RecipesPage'
 import SettingsPage from './pages/SettingsPage'
@@ -21,11 +23,12 @@ import { SoundProvider } from './context/SoundProvider'
 import { useSoundEffects } from './context/useSoundEffects'
 import { hasCompletedOnboarding, markOnboardingCompleted } from './utils/onboarding'
 
-type Tab = 'inventory' | 'add' | 'scan' | 'recipes' | 'settings'
+type Tab = 'inventory' | 'add' | 'consume' | 'scan' | 'recipes' | 'settings'
 
 const NAV_ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'inventory', label: 'Inventory', icon: Refrigerator },
   { id: 'add', label: 'Add', icon: Plus },
+  { id: 'consume', label: 'Consume', icon: Utensils },
   { id: 'scan', label: 'Scan', icon: Camera },
   { id: 'recipes', label: 'Recipes', icon: BookOpen },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -226,6 +229,8 @@ function MainContent() {
           <InventoryPage onNavigateToAdd={() => setTab('add')} />
         ) : tab === 'add' ? (
           <AddItemPage onViewInventory={() => setTab('inventory')} />
+        ) : tab === 'consume' ? (
+          <ConsumePage onNavigateToAdd={() => setTab('add')} />
         ) : tab === 'scan' ? (
           <ScanPage onViewInventory={() => setTab('inventory')} />
         ) : tab === 'recipes' ? (
@@ -243,7 +248,7 @@ function MainContent() {
       >
         <div
           ref={mobileContainerRef}
-          className="relative flex items-center justify-between gap-1 rounded-[26px] border border-line bg-surface/92 p-1.5 shadow-[var(--shadow-float)] backdrop-blur-md"
+          className="relative flex items-center justify-between gap-0.5 rounded-[26px] border border-line bg-surface/92 p-1.5 shadow-[var(--shadow-float)] backdrop-blur-md"
         >
           {/* Shared sliding active pill */}
           <span
@@ -269,13 +274,13 @@ function MainContent() {
                 onClick={() => setTab(id)}
                 aria-current={active ? 'page' : undefined}
                 className={[
-                  'relative z-10 flex min-h-12 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[20px] px-1 text-[10.5px] leading-none transition-colors duration-200',
+                  'relative z-10 flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[20px] px-0.5 text-[9.5px] leading-none tracking-[-0.01em] whitespace-nowrap transition-colors duration-200 min-[360px]:text-[10px] min-[420px]:text-[10.5px]',
                   active
                     ? 'font-semibold text-[#59664B] dark:text-[#1E2319]'
                     : 'font-medium text-muted hover:bg-peach/65 hover:text-navy dark:hover:bg-surface-hover dark:hover:text-ink',
                 ].join(' ')}
               >
-                <Icon size={19} strokeWidth={active ? 2.15 : 1.8} />
+                <Icon size={18} strokeWidth={active ? 2.15 : 1.8} />
                 <span>{label}</span>
               </button>
             )

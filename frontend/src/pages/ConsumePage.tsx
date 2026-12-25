@@ -1,0 +1,1082 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Loader2,
+  PencilLine,
+  Plus,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react'
+import { confirmConsume, listItems, previewConsume, undoConsume } from '../api/client'
+import type { ConsumePreviewEntry, ConsumeUndoSnapshot, FridgeItem } from '../api/types'
+import ConsumeReviewCard, {
+  type ConsumeEntryItem,
+  type ConsumeReviewEntry,
+  type ConsumeRow,
+} from '../components/ConsumeReviewCard'
+import ConsumeHowToTour from '../components/ConsumeHowTo'
+import FoodIcon from '../components/FoodIcon'
+import HowToHelpButton from '../components/HowToHelpButton'
+import { Button, Card, inputClassName } from '../components/ui'
+import { useSoundEffects } from '../context/useSoundEffects'
+import { usePageHowTo } from '../hooks/usePageHowTo'
+import { normalizeCategory } from '../utils/categories'
+import { formatQuantityUnit } from '../utils/format'
+import { CONSUME_HOWTO_STORAGE_KEY } from '../utils/howTo'
+
+interface Props {
+  onNavigateToAdd?: () => void
+}
+
+interface ConsumeChange {
+  itemId: string
+  name: string
+  category: string
+  iconKey: string | null
+  unit: string
+  quantityBefore: number
+  quantityAfter: number
+  removed: boolean
+}
+
+interface ConfirmedState {
+  changes: ConsumeChange[]
+  snapshots: ConsumeUndoSnapshot[]
+  backupEntries: ConsumeReviewEntry[]
+  backupText: string
+}
+
+const LAST_CONFIRMATION_KEY = 'fv_consume_last_confirmation_v1'
+const EXAMPLE_TEXT = 'I had 2 eggs, some cheese and half the milk'
+const MAX_TEXT_LENGTH = 600
+
+function roundAmount(value: number): number {
+  return Math.round((value + Number.EPSILON) * 10000) / 10000
+}
+
+function parseAmountInput(value: string): number | null {
+  const trimmed = value.trim()
+  if (trimmed === '') return null
+  const parsed = Number(trimmed)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isValidEntryItem(value: unknown): value is ConsumeEntryItem {
+  if (!isRecord(value)) return false
+  return (
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    typeof value.category === 'string' &&
+    (value.iconKey === null || typeof value.iconKey === 'string') &&
+    typeof value.unit === 'string' &&
+    typeof value.quantity === 'number' &&
+    Number.isFinite(value.quantity) &&
+    (value.expirationDate === null || typeof value.expirationDate === 'string')
+  )
+}
+
+function isValidReviewEntry(value: unknown): value is ConsumeReviewEntry {
+  if (!isRecord(value)) return false
+  return (
+    typeof value.localId === 'string' &&
+    typeof value.spokenText === 'string' &&
+    (value.itemId === null || typeof value.itemId === 'string') &&
+    (value.fallbackItem === null || isValidEntryItem(value.fallbackItem)) &&
+    typeof value.amountInput === 'string' &&
+    (value.clarification === null || typeof value.clarification === 'string') &&
+    typeof value.unsure === 'boolean' &&
+    Array.isArray(value.alternativeItemIds) &&
+    value.alternativeItemIds.every((id) => typeof id === 'string') &&
+    (value.suggestedItemId === null || typeof value.suggestedItemId === 'string') &&
+    (value.suggestionReason === null || typeof value.suggestionReason === 'string')
+  )
+}
+
+function isValidChange(value: unknown): value is ConsumeChange {
+  if (!isRecord(value)) return false
+  return (
+    typeof value.itemId === 'string' &&
+    typeof value.name === 'string' &&
+    typeof value.category === 'string' &&
+    (value.iconKey === null || typeof value.iconKey === 'string') &&
+    typeof value.unit === 'string' &&
+    typeof value.quantityBefore === 'number' &&
+    Number.isFinite(value.quantityBefore) &&
+    typeof value.quantityAfter === 'number' &&
+    Number.isFinite(value.quantityAfter) &&
+    typeof value.removed === 'boolean'
+  )
+}
+
+function isValidSnapshot(value: unknown): value is ConsumeUndoSnapshot {
+  if (!isRecord(value)) return false
+  return (
+    typeof value.item_id === 'string' &&
+    typeof value.quantity_before === 'number' &&
+    Number.isFinite(value.quantity_before) &&
+    typeof value.is_consumed_before === 'boolean' &&
+    typeof value.quantity_after === 'number' &&
+    Number.isFinite(value.quantity_after) &&
+    typeof value.is_consumed_after === 'boolean'
+  )
+}
+
+function readLastConfirmation(): ConfirmedState | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage.getItem(LAST_CONFIRMATION_KEY)
+    if (!raw) return null
+    const parsed: unknown = JSON.parse(raw)
+    if (!isRecord(parsed)) return null
+    const { changes, snapshots, backupEntries, backupText } = parsed
+    if (
+      !Array.isArray(changes) ||
+      changes.length === 0 ||
+      !changes.every(isValidChange) ||
+      !Array.isArray(snapshots) ||
+      snapshots.length === 0 ||
+      !snapshots.every(isValidSnapshot)
+    ) {
+      return null
+    }
+    return {
+      changes,
+      snapshots,
+      backupEntries: Array.isArray(backupEntries)
+        ? backupEntries.filter(isValidReviewEntry)
+        : [],
+      backupText: typeof backupText === 'string' ? backupText : '',
+    }
+  } catch {
+    return null
+  }
+}
+
+function writeLastConfirmation(state: ConfirmedState | null): void {
+  try {
+    if (state) {
+      window.sessionStorage.setItem(LAST_CONFIRMATION_KEY, JSON.stringify(state))
+    } else {
+      window.sessionStorage.removeItem(LAST_CONFIRMATION_KEY)
+    }
+  } catch {
+    // Session storage can be unavailable; undo still works until this page unmounts.
+  }
+}
+
+function mapPreviewEntry(entry: ConsumePreviewEntry, index: number): ConsumeReviewEntry {
+  const hasItem =
+    Boolean(entry.item_id) &&
+    Boolean(entry.item_name) &&
+    entry.unit !== null &&
+    entry.quantity_before !== null &&
+    Number.isFinite(entry.quantity_before)
+  const fallbackItem: ConsumeEntryItem | null = hasItem
+    ? {
+        id: entry.item_id as string,
+        name: entry.item_name as string,
+        category: normalizeCategory(entry.category ?? 'Other'),
+        iconKey: entry.icon_key ?? null,
+        unit: entry.unit as string,
+        quantity: entry.quantity_before as number,
+        expirationDate: null,
+      }
+    : null
+  const readyAmount =
+    entry.status === 'ready' && entry.amount_consumed !== null
+      ? String(entry.amount_consumed)
+      : ''
+
+  return {
+    localId: `consume-${Date.now()}-${index}`,
+    spokenText: entry.spoken_text || 'that food',
+    itemId: fallbackItem ? fallbackItem.id : null,
+    fallbackItem,
+    amountInput: readyAmount,
+    clarification: entry.clarification,
+    unsure: entry.unsure,
+    alternativeItemIds: fallbackItem ? entry.alternative_item_ids ?? [] : [],
+    suggestedItemId: fallbackItem ? entry.suggested_item_id ?? null : null,
+    suggestionReason: fallbackItem ? entry.suggestion_reason ?? null : null,
+  }
+}
+
+export default function ConsumePage({ onNavigateToAdd }: Props) {
+  const { playSound } = useSoundEffects()
+  const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(CONSUME_HOWTO_STORAGE_KEY)
+
+  const [text, setText] = useState('')
+  const [matching, setMatching] = useState(false)
+  const [matchError, setMatchError] = useState<string | null>(null)
+  const [entries, setEntries] = useState<ConsumeReviewEntry[] | null>(null)
+  const [submittedText, setSubmittedText] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const [confirmError, setConfirmError] = useState<string | null>(null)
+  const [undoneNotice, setUndoneNotice] = useState<string | null>(null)
+  const [undoing, setUndoing] = useState(false)
+  const [undoError, setUndoError] = useState<string | null>(null)
+  const [confirmed, setConfirmed] = useState<ConfirmedState | null>(() => readLastConfirmation())
+
+  const [inventory, setInventory] = useState<FridgeItem[]>([])
+  const [inventoryLoaded, setInventoryLoaded] = useState(false)
+  const [inventoryError, setInventoryError] = useState<string | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const updateConfirmed = useCallback((next: ConfirmedState | null) => {
+    setConfirmed(next)
+    writeLastConfirmation(next)
+  }, [])
+
+  const refreshInventory = useCallback(async () => {
+    try {
+      const items = await listItems()
+      setInventory(items.filter((item) => !item.is_consumed))
+      setInventoryError(null)
+    } catch (err) {
+      setInventoryError((err as Error).message || 'Could not load your fridge items.')
+    } finally {
+      setInventoryLoaded(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshInventory()
+  }, [refreshInventory])
+
+  const pickerItems = useMemo<ConsumeEntryItem[]>(
+    () =>
+      inventory
+        .filter((item) => item.quantity > 0)
+        .map((item) => ({
+          id: item.id,
+          name: item.item_name,
+          category: normalizeCategory(item.category),
+          iconKey: item.icon_key ?? null,
+          unit: item.unit,
+          quantity: item.quantity,
+          expirationDate: item.expiration_date ?? null,
+        }))
+        .sort(
+          (a, b) =>
+            a.name.localeCompare(b.name) ||
+            (a.expirationDate ?? '').localeCompare(b.expirationDate ?? '') ||
+            a.id.localeCompare(b.id),
+        ),
+    [inventory],
+  )
+
+  const rows = useMemo<ConsumeRow[]>(() => {
+    if (!entries) return []
+    const byId = new Map(pickerItems.map((item) => [item.id, item]))
+
+    const base = entries.map((entry) => {
+      const item = entry.itemId
+        ? byId.get(entry.itemId) ??
+          (entry.fallbackItem?.id === entry.itemId ? entry.fallbackItem : null)
+        : null
+      const amount = parseAmountInput(entry.amountInput)
+      let amountError: string | null = null
+      let individualReady = false
+
+      if (item && entry.amountInput.trim() !== '') {
+        if (amount === null || amount <= 0) {
+          amountError = 'Enter an amount greater than 0.'
+        } else if (amount > item.quantity + 1e-6) {
+          amountError = `You only have ${formatQuantityUnit(item.quantity, item.unit)} of ${item.name} left.`
+        } else {
+          individualReady = true
+        }
+      }
+
+      return { entry, item, amount, amountError, individualReady }
+    })
+
+    const totals = new Map<string, number>()
+    for (const row of base) {
+      if (row.item && row.individualReady && row.amount !== null) {
+        totals.set(row.item.id, roundAmount((totals.get(row.item.id) ?? 0) + row.amount))
+      }
+    }
+
+    return base.map(({ entry, item, amount, amountError, individualReady }) => {
+      if (!item) {
+        return {
+          entry,
+          item: null,
+          amount: null,
+          amountError: null,
+          overflowError: null,
+          ready: false,
+          remaining: null,
+          question: null,
+          suggested: null,
+          suggestionReason: null,
+          alternatives: [],
+        }
+      }
+
+      const total = totals.get(item.id) ?? 0
+      const overflowError =
+        individualReady && total > item.quantity + 1e-6
+          ? `Together, your ${item.name} amounts add up to ${formatQuantityUnit(total, item.unit)}, more than the ${formatQuantityUnit(item.quantity, item.unit)} you have.`
+          : null
+      const ready = individualReady && !overflowError
+      const remaining = ready ? Math.max(0, roundAmount(item.quantity - total)) : null
+      const question =
+        !ready && !amountError && !overflowError && entry.amountInput.trim() === ''
+          ? entry.clarification?.trim() ||
+            `How much ${item.name} did you eat? You have ${formatQuantityUnit(item.quantity, item.unit)}.`
+          : null
+
+      const lookup = (id: string | null): ConsumeEntryItem | null => {
+        if (!id) return null
+        return (
+          byId.get(id) ?? (entry.fallbackItem?.id === id ? entry.fallbackItem : null)
+        )
+      }
+      const suggested = lookup(entry.suggestedItemId)
+      const alternativeIds: string[] = []
+      for (const id of [entry.suggestedItemId, ...entry.alternativeItemIds]) {
+        if (
+          id &&
+          id !== item.id &&
+          id !== entry.suggestedItemId &&
+          !alternativeIds.includes(id)
+        ) {
+          alternativeIds.push(id)
+        }
+      }
+      const alternatives = alternativeIds
+        .map(lookup)
+        .filter((candidate): candidate is ConsumeEntryItem => candidate !== null)
+
+      return {
+        entry,
+        item,
+        amount,
+        amountError,
+        overflowError,
+        ready,
+        remaining,
+        question,
+        suggested,
+        suggestionReason: entry.suggestionReason,
+        alternatives,
+      }
+    })
+  }, [entries, pickerItems])
+
+  const activeRows = rows.filter((row) => row.item !== null)
+  const pendingRows = activeRows.filter((row) => !row.ready)
+  const readyRows = activeRows.filter((row) => row.ready)
+  const notFoundRows = rows.filter((row) => row.item === null)
+  const readyItemIds = new Set(readyRows.map((row) => row.item!.id))
+  const removedItemIds = new Set(
+    readyRows.filter((row) => (row.remaining ?? 1) <= 0).map((row) => row.item!.id),
+  )
+  const canConfirm =
+    readyRows.length > 0 && pendingRows.length === 0 && !confirming
+
+  const resetMessages = () => {
+    setMatchError(null)
+    setConfirmError(null)
+    setUndoError(null)
+  }
+
+  const handleMatch = async () => {
+    const cleaned = text.trim()
+    if (!cleaned || matching) {
+      if (!cleaned) playSound('error')
+      return
+    }
+    setMatching(true)
+    resetMessages()
+    setUndoneNotice(null)
+    setEntries(null)
+    setSubmittedText(null)
+
+    try {
+      const response = await previewConsume(cleaned)
+      const mapped = response.entries.map(mapPreviewEntry)
+      setSubmittedText(cleaned)
+      setEntries(mapped)
+      playSound('scanDone')
+      void refreshInventory()
+    } catch (err) {
+      setMatchError((err as Error).message || 'Gemini could not match that meal right now.')
+      playSound('error')
+    } finally {
+      setMatching(false)
+    }
+  }
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void handleMatch()
+  }
+
+  const handleCancelReview = () => {
+    setEntries(null)
+    setSubmittedText(null)
+    setConfirmError(null)
+    setUndoneNotice(null)
+  }
+
+  const handlePick = (localId: string, itemId: string | null) => {
+    setEntries((prev) =>
+      prev
+        ? prev.map((entry) => {
+            if (entry.localId !== localId) return entry
+            if (itemId === null) {
+              return {
+                ...entry,
+                itemId: null,
+                fallbackItem: null,
+                amountInput: '',
+                clarification: null,
+                unsure: false,
+                alternativeItemIds: [],
+                suggestedItemId: null,
+                suggestionReason: null,
+              }
+            }
+            if (entry.itemId === itemId) return entry
+            const candidates = [entry.suggestedItemId, ...entry.alternativeItemIds].filter(
+              (id): id is string => Boolean(id),
+            )
+            const keepSuggestion = candidates.includes(itemId)
+            return {
+              ...entry,
+              itemId,
+              fallbackItem: null,
+              amountInput: '',
+              clarification: null,
+              unsure: false,
+              suggestedItemId: keepSuggestion ? entry.suggestedItemId : null,
+              suggestionReason: keepSuggestion ? entry.suggestionReason : null,
+              alternativeItemIds: keepSuggestion ? entry.alternativeItemIds : [],
+            }
+          })
+        : prev,
+    )
+    setConfirmError(null)
+  }
+
+  const handleAmount = (localId: string, value: string) => {
+    setEntries((prev) =>
+      prev
+        ? prev.map((entry) =>
+            entry.localId === localId ? { ...entry, amountInput: value } : entry,
+          )
+        : prev,
+    )
+    setConfirmError(null)
+  }
+
+  const handleRemove = (localId: string) => {
+    setEntries((prev) => (prev ? prev.filter((entry) => entry.localId !== localId) : prev))
+    setConfirmError(null)
+  }
+
+  const handleConfirm = async () => {
+    if (!entries || confirming || !canConfirm) return
+    const updates = readyRows.map((row) => ({
+      item_id: row.item!.id,
+      amount_consumed: roundAmount(row.amount!),
+    }))
+    setConfirming(true)
+    setConfirmError(null)
+
+    try {
+      const response = await confirmConsume(updates)
+      const updatedById = new Map(response.updated_items.map((item) => [item.id, item]))
+      const changes: ConsumeChange[] = response.undo.map((snapshot) => {
+        const item = updatedById.get(snapshot.item_id)
+        return {
+          itemId: snapshot.item_id,
+          name: item?.item_name ?? 'Item',
+          category: normalizeCategory(item?.category ?? 'Other'),
+          iconKey: item?.icon_key ?? null,
+          unit: item?.unit ?? '',
+          quantityBefore: snapshot.quantity_before,
+          quantityAfter: snapshot.quantity_after,
+          removed: snapshot.quantity_after <= 0,
+        }
+      })
+      const nextConfirmed: ConfirmedState = {
+        changes,
+        snapshots: response.undo,
+        backupEntries: entries,
+        backupText: submittedText ?? text,
+      }
+      updateConfirmed(nextConfirmed)
+      setEntries(null)
+      setSubmittedText(null)
+      setText('')
+      setUndoneNotice(null)
+      playSound(changes.some((change) => change.removed) ? 'delete' : 'editSave')
+      void refreshInventory()
+    } catch (err) {
+      setConfirmError(
+        (err as Error).message || 'Could not update your inventory. Nothing was changed.',
+      )
+      playSound('error')
+      void refreshInventory()
+    } finally {
+      setConfirming(false)
+    }
+  }
+
+  const handleUndo = async () => {
+    if (!confirmed || undoing) return
+    setUndoing(true)
+    setUndoError(null)
+
+    try {
+      await undoConsume(confirmed.snapshots)
+      playSound('add')
+      await refreshInventory()
+      const backupEntries = confirmed.backupEntries
+      const backupText = confirmed.backupText
+      updateConfirmed(null)
+      setConfirmError(null)
+      setSubmittedText(backupText || null)
+      setText(backupText)
+      setEntries(backupEntries)
+      setUndoneNotice('Undone — your fridge is back to how it was before that meal.')
+    } catch (err) {
+      setUndoError((err as Error).message || 'Could not undo that confirmation.')
+      playSound('error')
+      void refreshInventory()
+    } finally {
+      setUndoing(false)
+    }
+  }
+
+  const handleLogAnother = () => {
+    updateConfirmed(null)
+    setUndoError(null)
+    setConfirmError(null)
+    setUndoneNotice(null)
+    setEntries(null)
+    setSubmittedText(null)
+    setText('')
+    window.setTimeout(() => textareaRef.current?.focus(), 0)
+  }
+
+  const inventoryIsEmpty =
+    inventoryLoaded && !inventoryError && inventory.length === 0
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">
+            Consume
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Tell us what you ate. We’ll match it to your fridge — nothing changes until you
+            confirm.
+          </p>
+        </div>
+        <HowToHelpButton
+          onClick={openHowTo}
+          label="Replay consume how-to guide"
+          className="mt-0.5"
+        />
+      </div>
+
+      {inventoryError && !confirmed && (
+        <div className="animate-fade-in flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-soon-border bg-soon-soft px-4 py-3 text-xs text-soon-soft-ink">
+          <span className="flex items-start gap-2">
+            <AlertCircle size={15} className="mt-0.5 shrink-0" />
+            <span>Could not refresh your fridge list: {inventoryError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => void refreshInventory()}
+            className="cursor-pointer rounded-full border border-soon-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-soon-soft-ink transition-colors hover:brightness-95"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {confirmed ? (
+        <Card className="animate-fade-in overflow-hidden">
+          <div className="space-y-4 p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-forest-border bg-forest-soft text-forest-soft-ink">
+                <CheckCircle2 size={22} />
+              </span>
+              <div>
+                <h2 className="font-display text-xl font-semibold tracking-[-0.01em] text-navy">
+                  Meal recorded
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  Your fridge has been updated. Nothing else changed.
+                </p>
+              </div>
+            </div>
+
+            <ul className="divide-y divide-line rounded-[14px] border border-line bg-bg/50 px-4">
+              {confirmed.changes.map((change) => {
+                const eaten = Math.max(
+                  0,
+                  roundAmount(change.quantityBefore - change.quantityAfter),
+                )
+                return (
+                  <li key={change.itemId} className="flex items-center gap-3 py-3">
+                    <FoodIcon
+                      itemName={change.name}
+                      category={change.category}
+                      iconKey={change.iconKey}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-ink">
+                        {change.name}
+                        {change.removed && (
+                          <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-forest-soft-ink">
+                            · Removed
+                          </span>
+                        )}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted">
+                        Eaten: {formatQuantityUnit(eaten, change.unit)}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right text-xs tabular-nums">
+                      <span className="text-muted">
+                        {formatQuantityUnit(change.quantityBefore, change.unit)}
+                      </span>
+                      <span className="mx-1.5 text-muted" aria-hidden="true">
+                        →
+                      </span>
+                      <span
+                        className={
+                          change.removed
+                            ? 'font-semibold text-forest-soft-ink'
+                            : 'font-semibold text-navy'
+                        }
+                      >
+                        {formatQuantityUnit(change.quantityAfter, change.unit)}
+                      </span>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+
+            {undoError && (
+              <div
+                role="alert"
+                className="animate-fade-in flex items-start gap-2 rounded-[12px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs text-urgent-soft-ink"
+              >
+                <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                <div>
+                  <p className="font-semibold">Couldn’t undo</p>
+                  <p className="mt-0.5">{undoError}</p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+              <Button
+                variant="secondary"
+                data-sound="none"
+                disabled={undoing}
+                onClick={() => void handleUndo()}
+              >
+                {undoing ? (
+                  <>
+                    <Loader2 size={15} className="animate-spin" />
+                    <span>Undoing…</span>
+                  </>
+                ) : (
+                  <>
+                    <RotateCcw size={15} />
+                    <span>Undo</span>
+                  </>
+                )}
+              </Button>
+              <Button variant="primary" data-sound="open" onClick={handleLogAnother}>
+                <Plus size={16} />
+                <span>Log another meal</span>
+              </Button>
+            </div>
+            <p className="text-[11px] text-muted">
+              Undo stays available while these items haven’t changed since you confirmed.
+            </p>
+          </div>
+        </Card>
+      ) : inventoryIsEmpty ? (
+        <Card className="animate-fade-in p-6 text-center sm:p-8">
+          <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-line bg-bg text-muted">
+            <Sparkles size={20} />
+          </span>
+          <h2 className="mt-3 font-display text-xl font-semibold tracking-[-0.01em] text-navy">
+            Your fridge is empty
+          </h2>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
+            Add items to your fridge first, then come back to tell us what you ate and we’ll
+            match it to your stock.
+          </p>
+          {onNavigateToAdd && (
+            <Button variant="primary" className="mt-4" onClick={onNavigateToAdd}>
+              <Plus size={16} />
+              <span>Add an item</span>
+            </Button>
+          )}
+        </Card>
+      ) : entries === null ? (
+        <>
+          <Card className="p-5 sm:p-6">
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div>
+                <label
+                  htmlFor="consume-text"
+                  className="block font-display text-lg font-semibold tracking-[-0.01em] text-navy"
+                >
+                  What did you eat?
+                </label>
+                <p id="consume-hint" className="mt-0.5 text-xs text-muted">
+                  A sentence is enough — food names, rough amounts, and words like “half”,
+                  “some”, or “all”.
+                </p>
+              </div>
+
+              <textarea
+                ref={textareaRef}
+                id="consume-text"
+                rows={3}
+                maxLength={MAX_TEXT_LENGTH}
+                placeholder={EXAMPLE_TEXT}
+                aria-describedby="consume-hint"
+                disabled={matching}
+                value={text}
+                onChange={(event) => {
+                  setText(event.target.value)
+                  if (matchError) setMatchError(null)
+                }}
+                onKeyDown={(event) => {
+                  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                    event.preventDefault()
+                    void handleMatch()
+                  }
+                }}
+                className={`${inputClassName} min-h-[104px] resize-y leading-relaxed`}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {!text.trim() ? (
+                  <button
+                    type="button"
+                    disabled={matching}
+                    onClick={() => {
+                      setText(EXAMPLE_TEXT)
+                      setMatchError(null)
+                      textareaRef.current?.focus()
+                    }}
+                    className="cursor-pointer rounded-full border border-dashed border-line-strong bg-bg px-2.5 py-1 text-left text-[11px] font-medium text-muted transition-colors hover:border-primary-border hover:bg-primary-soft hover:text-primary-soft-ink disabled:opacity-50"
+                  >
+                    Try an example: “{EXAMPLE_TEXT}”
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-muted">
+                    Press <kbd className="rounded border border-line bg-bg px-1">⌘</kbd>/
+                    <kbd className="rounded border border-line bg-bg px-1">Ctrl</kbd> + Enter
+                    to match
+                  </span>
+                )}
+                <span className="ml-auto text-[11px] tabular-nums text-muted">
+                  {text.length}/{MAX_TEXT_LENGTH}
+                </span>
+              </div>
+
+              {matchError && (
+                <div
+                  role="alert"
+                  className="animate-fade-in flex items-start gap-2 rounded-[12px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs text-urgent-soft-ink"
+                >
+                  <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-semibold">Couldn’t match that meal</p>
+                    <p className="mt-0.5">{matchError}</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                <p className="text-xs text-muted">
+                  Gemini only suggests matches. Your fridge changes after you confirm.
+                </p>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  data-sound="scan"
+                  disabled={!text.trim() || matching}
+                  className="w-full sm:w-auto"
+                >
+                  {matching ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      <span>Matching…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={16} />
+                      <span>Match with AI</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          </Card>
+
+          {matching && (
+            <Card className="animate-fade-in mt-4 space-y-3 p-5" aria-live="polite">
+              <div className="flex items-center gap-2 text-sm font-medium text-navy">
+                <Loader2 size={16} className="animate-spin" />
+                <span>Matching your meal to your fridge…</span>
+              </div>
+              {[0, 1].map((line) => (
+                <div key={line} className="flex items-center gap-3">
+                  <div className="skeleton h-10 w-10 shrink-0 rounded-[12px]" />
+                  <div className="flex-1 space-y-2">
+                    <div
+                      className="skeleton h-3 rounded-full"
+                      style={{ width: line === 0 ? '52%' : '38%' }}
+                    />
+                    <div
+                      className="skeleton h-3 rounded-full"
+                      style={{ width: line === 0 ? '32%' : '24%' }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </Card>
+          )}
+        </>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-display text-xl font-semibold tracking-[-0.01em] text-navy">
+                {rows.length === 0
+                  ? 'Nothing to review'
+                  : `Review ${rows.length} item${rows.length === 1 ? '' : 's'}`}
+              </h2>
+              {submittedText && (
+                <p className="mt-1 break-words text-sm text-muted">
+                  You said: <span className="text-ink">“{submittedText}”</span>
+                </p>
+              )}
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-sound="close"
+              disabled={confirming}
+              onClick={handleCancelReview}
+            >
+              <PencilLine size={14} />
+              <span>Edit text</span>
+            </Button>
+          </div>
+
+          {undoneNotice && (
+            <div
+              role="status"
+              className="animate-fade-in flex items-start gap-2 rounded-[12px] border border-primary-border bg-primary-soft px-4 py-3 text-xs font-medium text-primary-soft-ink"
+            >
+              <RotateCcw size={15} className="mt-0.5 shrink-0" />
+              <span>{undoneNotice}</span>
+            </div>
+          )}
+
+          {rows.length === 0 ? (
+            <Card className="animate-fade-in p-6 text-center sm:p-8">
+              <p className="text-sm font-medium text-ink">
+                We couldn’t match anything in that description.
+              </p>
+              <p className="mx-auto mt-1 max-w-sm text-xs text-muted">
+                Try naming the foods and rough amounts, like “2 eggs, some cheese and half
+                the milk”.
+              </p>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="mt-3"
+                data-sound="close"
+                onClick={handleCancelReview}
+              >
+                <PencilLine size={14} />
+                <span>Edit text</span>
+              </Button>
+            </Card>
+          ) : (
+            <>
+              {activeRows.length > 0 && (
+                <div className="space-y-3">
+                  {notFoundRows.length > 0 && (
+                    <div>
+                      <h3 className="font-display text-base font-semibold tracking-[-0.01em] text-navy">
+                        Matched to your fridge
+                      </h3>
+                      <p className="text-xs text-muted">
+                        Check the item and amount. You can switch items or change amounts
+                        before confirming.
+                      </p>
+                    </div>
+                  )}
+                  {activeRows.map((row) => (
+                    <ConsumeReviewCard
+                      key={row.entry.localId}
+                      row={row}
+                      pickerItems={pickerItems}
+                      onPick={handlePick}
+                      onAmount={handleAmount}
+                      onRemove={handleRemove}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {notFoundRows.length > 0 && (
+                <div className="space-y-3">
+                  <div>
+                    <h3 className="font-display text-base font-semibold tracking-[-0.01em] text-navy">
+                      Not found in your fridge
+                    </h3>
+                    <p className="text-xs text-muted">
+                      These won’t be changed. Pick an item if one of yours is a match, or
+                      remove them.
+                    </p>
+                  </div>
+                  {notFoundRows.map((row) => (
+                    <ConsumeReviewCard
+                      key={row.entry.localId}
+                      row={row}
+                      pickerItems={pickerItems}
+                      onPick={handlePick}
+                      onAmount={handleAmount}
+                      onRemove={handleRemove}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {activeRows.length > 0 ? (
+                <Card className="p-4 sm:p-5">
+                  <div className="space-y-3">
+                    {confirmError && (
+                      <div
+                        role="alert"
+                        className="animate-fade-in flex items-start gap-2 rounded-[12px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs text-urgent-soft-ink"
+                      >
+                        <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                        <div>
+                          <p className="font-semibold">Couldn’t update your inventory</p>
+                          <p className="mt-0.5">{confirmError}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {pendingRows.length > 0 && (
+                      <p className="flex items-start gap-2 text-xs font-medium text-soon-soft-ink">
+                        <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                        <span>
+                          Answer or remove the highlighted{' '}
+                          {pendingRows.length === 1 ? 'item' : `${pendingRows.length} items`}{' '}
+                          above to confirm.
+                        </span>
+                      </p>
+                    )}
+
+                    {readyRows.length === 0 && pendingRows.length === 0 && (
+                      <p className="text-xs text-muted">
+                        Nothing to update yet. Pick an item for one of the unmatched foods
+                        above, or try a different description.
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-xs text-muted">
+                        {readyRows.length > 0 ? (
+                          <>
+                            Confirming will update{' '}
+                            <strong className="font-semibold text-ink">
+                              {readyItemIds.size} item{readyItemIds.size === 1 ? '' : 's'}
+                            </strong>
+                            {removedItemIds.size > 0 && (
+                              <>
+                                {' '}
+                                and remove{' '}
+                                <strong className="font-semibold text-ink">
+                                  {removedItemIds.size}
+                                </strong>{' '}
+                                from your inventory
+                              </>
+                            )}
+                            .
+                          </>
+                        ) : (
+                          'Nothing is saved until you confirm.'
+                        )}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          disabled={confirming}
+                          onClick={handleCancelReview}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          variant="primary"
+                          data-sound="none"
+                          disabled={!canConfirm}
+                          onClick={() => void handleConfirm()}
+                        >
+                          {confirming ? (
+                            <>
+                              <Loader2 size={16} className="animate-spin" />
+                              <span>Confirming…</span>
+                            </>
+                          ) : (
+                            <>
+                              <Check size={16} />
+                              <span>
+                                Confirm
+                                {readyRows.length > 0
+                                  ? ` ${readyItemIds.size} item${readyItemIds.size === 1 ? '' : 's'}`
+                                  : ''}
+                              </span>
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              ) : (
+                <Card className="p-4 text-center text-xs text-muted">
+                  Pick an item above to record it, or edit your text to try different words.
+                </Card>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {showHowTo && <ConsumeHowToTour onClose={closeHowTo} />}
+    </div>
+  )
+}

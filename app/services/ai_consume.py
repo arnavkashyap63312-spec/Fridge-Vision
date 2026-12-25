@@ -1,5 +1,4 @@
 import json
-import logging
 import math
 import os
 from datetime import date
@@ -7,9 +6,10 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from google import genai
 from google.genai import types
-from tenacity import before_sleep_log, retry, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from app.core.config import settings
+from app.core.gemini import is_retryable_gemini_error, log_gemini_retry
 from app.core.logger import get_logger
 from app.schemas.consume import (
     ConsumeAIEntry,
@@ -64,6 +64,7 @@ Return one JSON object matching the provided schema with these rules:
      "part of", or an unspecified portion are vague.
    - For vague amounts set `unsure: true`, `amount_consumed: null`, `amount_remaining: null`, and
      write a short clarification asking how much, including the available quantity and unit.
+     Use grammatically correct quantity wording ("1 item", "2 items", "0.5 cartons").
    - Never guess a number for a vague amount.
 
 5. Stock bounds:
@@ -85,6 +86,41 @@ def _fmt_number(value: float) -> str:
     if rounded == int(rounded):
         return str(int(rounded))
     return f"{rounded:g}"
+
+
+_UNIT_SINGULARS = {
+    "items": "item",
+    "cartons": "carton",
+    "bottles": "bottle",
+    "cans": "can",
+    "jars": "jar",
+    "bags": "bag",
+    "boxes": "box",
+    "bunches": "bunch",
+    "cloves": "clove",
+    "loaves": "loaf",
+    "slices": "slice",
+    "packs": "pack",
+    "packages": "package",
+    "tubs": "tub",
+    "cups": "cup",
+    "gallons": "gallon",
+    "quarts": "quart",
+    "pints": "pint",
+    "heads": "head",
+    "stalks": "stalk",
+    "pieces": "piece",
+    "pcs": "pc",
+}
+
+
+def _fmt_quantity_unit(quantity: float, unit: str) -> str:
+    cleaned = (unit or "").strip()
+    if not cleaned:
+        return _fmt_number(quantity)
+    if abs(float(quantity) - 1) <= 1e-6:
+        cleaned = _UNIT_SINGULARS.get(cleaned.lower(), cleaned)
+    return f"{_fmt_number(quantity)} {cleaned}"
 
 
 def _clean_optional_text(value: Optional[str]) -> Optional[str]:
@@ -139,7 +175,7 @@ def _clarification_for(
     if existing:
         return existing
     name = item.item_name
-    available = f"{_fmt_number(before)} {item.unit}"
+    available = _fmt_quantity_unit(before, item.unit)
     if before <= 0:
         return f"You have no {name} left in your fridge. How much did you eat?"
     if exceeds:
@@ -331,7 +367,7 @@ def _merge_item_entries(entries: List[ConsumePreviewEntry]) -> List[ConsumePrevi
                         "unsure": True,
                         "clarification": (
                             f"That adds up to more {first.item_name} than you have "
-                            f"({_fmt_number(before)} {first.unit}). How much did you eat?"
+                            f"({_fmt_quantity_unit(before, first.unit)}). How much did you eat?"
                         ),
                     }
                 )
@@ -364,7 +400,7 @@ def _merge_item_entries(entries: List[ConsumePreviewEntry]) -> List[ConsumePrevi
                         " ".join(questions[:2])
                         if questions
                         else f"How much {first.item_name} did you eat? "
-                        f"You have {_fmt_number(float(first.quantity_before or 0))} {first.unit}."
+                        f"You have {_fmt_quantity_unit(float(first.quantity_before or 0), first.unit)}."
                     ),
                 }
             )
@@ -409,13 +445,14 @@ class AIConsumeService:
         self.client = genai.Client(api_key=gemini_api_key)
 
     @retry(
+        retry=retry_if_exception(is_retryable_gemini_error),
         wait=wait_exponential(multiplier=1, min=2, max=10),
         stop=stop_after_attempt(4),
-        before_sleep=before_sleep_log(logger, logging.WARNING),
+        before_sleep=log_gemini_retry,
     )
     def _call_gemini_with_retry(self, contents: str, system_instruction: str):
         return self.client.models.generate_content(
-            model="gemini-3.7-flash",
+            model=settings.GEMINI_MODEL,
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,

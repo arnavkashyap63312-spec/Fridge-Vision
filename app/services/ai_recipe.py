@@ -1,11 +1,11 @@
 import os
 import json
-import logging
 from typing import List
 from google import genai
 from google.genai import types
-from tenacity import retry, wait_exponential, stop_after_attempt, before_sleep_log
+from tenacity import retry, retry_if_exception, wait_exponential, stop_after_attempt
 from app.core.config import settings
+from app.core.gemini import is_retryable_gemini_error, log_gemini_retry
 from app.schemas.recipe import RecipeRequest, GeneratedRecipe, GeneratedRecipeList
 from app.core.logger import get_logger
 
@@ -36,18 +36,21 @@ class AIRecipeService:
     def __init__(self):
         gemini_api_key = settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY")
         if not gemini_api_key:
-                    raise RuntimeError("GEMINI_API_KEY environment variable is missing in .env")
+            raise RuntimeError("GEMINI_API_KEY environment variable is missing in .env")
         # RECIPE TODO 4: If there is no API key, stop right away with a clear error instead of
         # failing later on the first request.
         # Hint: AIVisionService.__init__ in ai_vision.py does exactly this. Raise a RuntimeError.
         self.client = genai.Client(api_key=gemini_api_key)
 
     @retry(
-        wait=wait_exponential(multiplier=1, min=2, max=10), stop=stop_after_attempt(4), before_sleep=before_sleep_log(logger, logging.WARNING)
+        retry=retry_if_exception(is_retryable_gemini_error),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        stop=stop_after_attempt(4),
+        before_sleep=log_gemini_retry,
     )
     def _call_gemini_with_retry(self, contents, system_instruction):
         return self.client.models.generate_content(
-            model="gemini-3.7-flash",  # Same model as the vision service
+            model=settings.GEMINI_MODEL,
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,

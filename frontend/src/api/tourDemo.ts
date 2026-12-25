@@ -1,4 +1,4 @@
-import type { FridgeItem, GeneratedRecipe, Recipe } from './types'
+import type { ConsumePreviewResponse, FridgeItem, GeneratedRecipe, Recipe } from './types'
 
 const now = new Date('2025-03-01T12:00:00Z').toISOString()
 const item = (id: string, item_name: string, category: string, quantity: number, unit: string, icon_key: string, days: number | null): FridgeItem => ({
@@ -40,5 +40,13 @@ export function tourDemoResponse(path: string): unknown | undefined {
       { item_name: 'Cherry tomatoes', category: 'Produce', quantity: 6, unit: 'items', expiration_date: null, expiration_is_estimated: false, icon_key: 'tomato' },
     ],
   }
+  if (path === '/consume/preview') return {
+    entries: [
+      { id: 'demo-consume-1', spoken_text: '2 eggs', status: 'needs_clarification', item_id: 'demo-1', item_name: 'Organic eggs', category: 'Dairy', icon_key: 'egg', unit: 'carton', quantity_before: 1, amount_consumed: null, quantity_after: null, unsure: true, clarification: 'How much of the egg carton did you use? You have 1 carton.', alternative_item_ids: [], suggested_item_id: null, suggestion_reason: null },
+      { id: 'demo-consume-2', spoken_text: 'some cheese', status: 'needs_clarification', item_id: 'demo-4', item_name: 'Cheddar cheese', category: 'Dairy', icon_key: 'cheese', unit: 'block', quantity_before: 1, amount_consumed: null, quantity_after: null, unsure: true, clarification: 'How much cheddar cheese did you eat? You have 1 block.', alternative_item_ids: [], suggested_item_id: null, suggestion_reason: null },
+      { id: 'demo-consume-3', spoken_text: 'half the bread', status: 'ready', item_id: 'demo-6', item_name: 'Sourdough bread', category: 'Bakery', icon_key: 'bread', unit: 'loaf', quantity_before: 1, amount_consumed: 0.5, quantity_after: 0.5, unsure: false, clarification: null, alternative_item_ids: [], suggested_item_id: null, suggestion_reason: null },
+      { id: 'demo-consume-4', spoken_text: 'a bowl of rice', status: 'not_found', item_id: null, item_name: null, category: null, icon_key: null, unit: null, quantity_before: null, amount_consumed: null, quantity_after: null, unsure: false, clarification: null, alternative_item_ids: [], suggested_item_id: null, suggestion_reason: null },
+    ],
+  } satisfies ConsumePreviewResponse
   return undefined
 }

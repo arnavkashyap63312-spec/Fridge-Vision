@@ -46,7 +46,7 @@ function buttonSound(target: Element): SoundName | null {
   }
 
   const label = `${control.getAttribute('aria-label') ?? ''} ${control.innerText ?? ''}`.toLowerCase().replace(/\s+/g, ' ').trim()
-  if (/^(inventory|add|scan|recipes|settings)$/.test(label) && control.closest('nav')) return 'page'
+  if (/^(inventory|add|consume|scan|recipes|settings)$/.test(label) && control.closest('nav')) return 'page'
   if (/open .*options/.test(label)) return 'open'
   if (/generate|make recipes/.test(label)) return 'recipe'
   if (/analyze with ai|start scan/.test(label)) return 'scan'
