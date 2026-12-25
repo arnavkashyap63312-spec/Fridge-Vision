@@ -1,0 +1,189 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { synthesizeSound, type SoundName } from '../audio/soundEffects'
+import { SoundContext } from './soundContext'
+
+const ENABLED_KEY = 'fv_sounds_enabled'
+const VOLUME_KEY = 'fv_sounds_volume'
+const VOLUME_85_RESET_KEY = 'fv_sounds_volume_85_reset_v1'
+const MASTER_GAIN = 0.2
+
+function storedEnabled() {
+  try { return localStorage.getItem(ENABLED_KEY) !== 'false' } catch { return true }
+}
+
+function storedVolume() {
+  try {
+    if (localStorage.getItem(VOLUME_85_RESET_KEY) !== 'true') {
+      localStorage.setItem(VOLUME_KEY, '0.85')
+      localStorage.setItem(VOLUME_85_RESET_KEY, 'true')
+      return 0.85
+    }
+    const stored = localStorage.getItem(VOLUME_KEY)
+    if (stored === null) return 0.85
+    const value = Number(stored)
+    return Number.isFinite(value) && value >= 0 && value <= 1 ? value : 0.36
+  } catch { return 0.85 }
+}
+
+function buttonSound(target: Element): SoundName | null {
+  const explicit = target.closest<HTMLElement>('[data-sound]')?.dataset.sound
+  if (explicit === 'none') return null
+  if (explicit) return explicit as SoundName
+
+  const control = target.closest<HTMLElement>('button, [role="button"], [role="switch"], [role="radio"], [role="checkbox"], summary')
+  if (!control || (control as HTMLButtonElement).disabled || control.getAttribute('aria-disabled') === 'true') return null
+  const role = control.getAttribute('role')
+  if (role === 'switch') return control.getAttribute('aria-checked') === 'true' ? 'toggleOn' : 'toggleOff'
+  if (role === 'radio') return 'page'
+  if (role === 'checkbox') return control.getAttribute('aria-checked') === 'true' ? 'toggleOn' : 'toggleOff'
+  if (control.hasAttribute('aria-expanded')) return control.getAttribute('aria-expanded') === 'true' ? 'open' : 'close'
+  if (control.hasAttribute('aria-pressed')) {
+    if (control.closest('fieldset')?.querySelector('legend')?.textContent?.includes('Scan type')) return 'page'
+    return control.getAttribute('aria-pressed') === 'true' ? 'toggleOn' : 'toggleOff'
+  }
+  if (control instanceof HTMLElement && control.tagName === 'SUMMARY') {
+    return control.parentElement?.matches('details[open]') ? 'open' : 'close'
+  }
+
+  const label = `${control.getAttribute('aria-label') ?? ''} ${control.innerText ?? ''}`.toLowerCase().replace(/\s+/g, ' ').trim()
+  if (/^(inventory|add|scan|recipes|settings)$/.test(label) && control.closest('nav')) return 'page'
+  if (/open .*options/.test(label)) return 'open'
+  if (/generate|make recipes/.test(label)) return 'recipe'
+  if (/analyze with ai|start scan/.test(label)) return 'scan'
+  if (/delete|remove|consume|use up|mark as used/.test(label)) return 'delete'
+  if (/save|edit|update/.test(label)) return 'editSave'
+  if (/close|cancel|back|discard|done/.test(label)) return 'close'
+  if (/watch .*tour|show onboarding|add item|add recipe|open .*options|replay .*guide/.test(label)) return 'open'
+  return 'tap'
+}
+
+export function SoundProvider({ children }: { children: ReactNode }) {
+  const [enabledState, setEnabledState] = useState(storedEnabled)
+  const [volumeState, setVolumeState] = useState(storedVolume)
+  const [appMuted, setAppMutedState] = useState(false)
+  const contextRef = useRef<AudioContext | null>(null)
+  const masterRef = useRef<GainNode | null>(null)
+  const unlockedRef = useRef(false)
+  const voicesRef = useRef<Set<{ stop: () => void }>>(new Set())
+  const enabledRef = useRef(enabledState)
+  const mutedRef = useRef(appMuted)
+  const volumeRef = useRef(volumeState)
+
+  const stopVoices = useCallback(() => {
+    for (const voice of voicesRef.current) voice.stop()
+    voicesRef.current.clear()
+  }, [])
+
+  const ensureAudio = useCallback(() => {
+    if (typeof window === 'undefined' || !window.AudioContext) return null
+    if (!contextRef.current) {
+      try {
+        const context = new window.AudioContext()
+        const master = context.createGain()
+        const safetyCompressor = context.createDynamicsCompressor()
+        master.gain.value = volumeRef.current * MASTER_GAIN
+        safetyCompressor.threshold.value = -18
+        safetyCompressor.knee.value = 14
+        safetyCompressor.ratio.value = 3
+        safetyCompressor.attack.value = 0.004
+        safetyCompressor.release.value = 0.16
+        master.connect(safetyCompressor).connect(context.destination)
+        contextRef.current = context
+        masterRef.current = master
+      } catch {
+        return null
+      }
+    }
+    const context = contextRef.current
+    if (context.state !== 'running') void context.resume().catch(() => undefined)
+    return context
+  }, [stopVoices])
+
+  const playSound = useCallback((name: SoundName, allowWhenDisabled = false) => {
+    if ((!enabledRef.current && !allowWhenDisabled) || mutedRef.current || !unlockedRef.current) return
+    const context = contextRef.current
+    const master = masterRef.current
+    if (!context || !master || context.state === 'closed') return
+    if (import.meta.env.DEV) {
+      window.dispatchEvent(new CustomEvent('fv:sound', { detail: name }))
+    }
+    if (name === 'recipeDone' || name === 'scanDone' || name === 'error') stopVoices()
+    master.gain.setTargetAtTime(volumeRef.current * MASTER_GAIN, context.currentTime, 0.015)
+
+    if (voicesRef.current.size >= 5) {
+      const oldest = voicesRef.current.values().next().value
+      oldest?.stop()
+      if (oldest) voicesRef.current.delete(oldest)
+    }
+    const voice = synthesizeSound(context, master, name)
+    voicesRef.current.add(voice)
+    window.setTimeout(() => voicesRef.current.delete(voice), 950)
+  }, [])
+
+  useEffect(() => {
+    enabledRef.current = enabledState
+    volumeRef.current = volumeState
+    mutedRef.current = appMuted
+    try {
+      localStorage.setItem(ENABLED_KEY, String(enabledState))
+      localStorage.setItem(VOLUME_KEY, String(volumeState))
+    } catch { /* The sound controls still work for this visit if storage is unavailable. */ }
+    if (!enabledState || appMuted) stopVoices()
+    if (masterRef.current && contextRef.current) {
+      masterRef.current.gain.setTargetAtTime(enabledState && !appMuted ? volumeState * MASTER_GAIN : 0, contextRef.current.currentTime, 0.015)
+    }
+  }, [enabledState, volumeState, appMuted, stopVoices])
+
+  useEffect(() => {
+    const unlock = () => {
+      unlockedRef.current = true
+      ensureAudio()
+    }
+    const onClick = (event: MouseEvent) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      if (target.matches('.fv-modal-overlay') || target instanceof HTMLDialogElement) {
+        playSound('close')
+        return
+      }
+      if (target.closest('select')) return
+      const sound = buttonSound(target)
+      const isSoundToggle = target.closest('[role="switch"][aria-label="App sound effects"]')
+      if (sound) playSound(sound, Boolean(isSoundToggle))
+    }
+    const onChange = (event: Event) => {
+      const target = event.target
+      if (target instanceof HTMLSelectElement && !target.matches('[data-sound="none"]')) playSound('tap')
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && document.querySelector('.fv-modal-overlay, dialog[open]')) playSound('close')
+    }
+    document.addEventListener('pointerdown', unlock, true)
+    document.addEventListener('keydown', unlock, true)
+    document.addEventListener('click', onClick)
+    document.addEventListener('change', onChange)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', unlock, true)
+      document.removeEventListener('keydown', unlock, true)
+      document.removeEventListener('click', onClick)
+      document.removeEventListener('change', onChange)
+      document.removeEventListener('keydown', onKeyDown)
+      stopVoices()
+    }
+  }, [ensureAudio, playSound, stopVoices])
+
+  const setEnabled = useCallback((value: boolean) => setEnabledState(value), [])
+  const setVolume = useCallback((value: number) => setVolumeState(Math.max(0, Math.min(1, value))), [])
+  const setAppMuted = useCallback((value: boolean) => {
+    mutedRef.current = value
+    setAppMutedState(value)
+    if (value) stopVoices()
+  }, [stopVoices])
+
+  return (
+    <SoundContext.Provider value={{ enabled: enabledState, setEnabled, volume: volumeState, setVolume, playSound, setAppMuted }}>
+      {children}
+    </SoundContext.Provider>
+  )
+}

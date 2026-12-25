@@ -49,27 +49,27 @@ function ThemeSwitchIllustration() {
       </g>
 
       {/* Light preview card */}
-      <rect x="56" y="156" width="132" height="90" rx="14" fill="#FFFDF8" stroke="#D4C8B2" strokeWidth="1.6" />
-      <circle cx="78" cy="178" r="9" fill="#FDEBD7" />
-      <circle cx="78" cy="178" r="3.4" fill="#F2A65A" />
-      <text x="94" y="182" fontSize="10" fontWeight="600" fill="#2B2D2F" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
+      <rect x="56" y="156" width="132" height="90" rx="14" fill="#FCFBF7" stroke="#D9DCD1" strokeWidth="1.6" />
+      <circle cx="78" cy="178" r="9" fill="#F5E3D9" />
+      <circle cx="78" cy="178" r="3.4" fill="#AEB99A" />
+      <text x="94" y="182" fontSize="10" fontWeight="600" fill="#2E332A" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
         Light
       </text>
-      <rect x="68" y="198" width="104" height="6" rx="3" fill="#E6DDCC" />
-      <rect x="68" y="212" width="74" height="6" rx="3" fill="#EFECE5" />
-      <rect x="68" y="226" width="42" height="12" rx="6" fill="#F2A65A" />
+      <rect x="68" y="198" width="104" height="6" rx="3" fill="#D9DCD1" />
+      <rect x="68" y="212" width="74" height="6" rx="3" fill="#EFECE3" />
+      <rect x="68" y="226" width="42" height="12" rx="6" fill="#AEB99A" />
 
       {/* Dark preview card */}
-      <rect x="212" y="156" width="132" height="90" rx="14" fill="#26292D" stroke="#4A4F56" strokeWidth="1.6" />
-      <circle cx="234" cy="178" r="9" fill="#3A3E43" />
-      <path d="M238 173a6 6 0 1 0 3.5 10.5 5 5 0 0 1-3.5-10.5Z" fill="#FFE1AC" />
-      <text x="250" y="182" fontSize="10" fontWeight="600" fill="#F3EEE3" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
+      <rect x="212" y="156" width="132" height="90" rx="14" fill="#232720" stroke="#4A5243" strokeWidth="1.6" />
+      <circle cx="234" cy="178" r="9" fill="#343A2F" />
+      <path d="M238 173a6 6 0 1 0 3.5 10.5 5 5 0 0 1-3.5-10.5Z" fill="#E5C5B5" />
+      <text x="250" y="182" fontSize="10" fontWeight="600" fill="#F2EFE7" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
         Dark
       </text>
-      <rect x="224" y="198" width="104" height="6" rx="3" fill="#3A3E43" />
-      <rect x="224" y="212" width="74" height="6" rx="3" fill="#2F3338" />
-      <rect x="224" y="226" width="42" height="12" rx="6" fill="#F2A65A" />
-      <g fill="#FFE1AC" opacity="0.85">
+      <rect x="224" y="198" width="104" height="6" rx="3" fill="#343A2F" />
+      <rect x="224" y="212" width="74" height="6" rx="3" fill="#2B3027" />
+      <rect x="224" y="226" width="42" height="12" rx="6" fill="#AEB99A" />
+      <g fill="#E5C5B5" opacity="0.85">
         <circle cx="316" cy="172" r="1.4" />
         <circle cx="328" cy="184" r="1.1" />
         <circle cx="310" cy="188" r="1" />

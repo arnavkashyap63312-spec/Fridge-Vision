@@ -13,6 +13,7 @@ import HowToHelpButton from '../components/HowToHelpButton'
 import InventoryHowToTour from '../components/InventoryHowTo'
 import { Button, selectClassName } from '../components/ui'
 import { useInventory } from '../hooks/useInventory'
+import { useFlipLayout } from '../hooks/useFlipLayout'
 import { usePageHowTo } from '../hooks/usePageHowTo'
 import { useSettings } from '../context/useSettings'
 import { INVENTORY_HOWTO_STORAGE_KEY } from '../utils/howTo'
@@ -108,6 +109,9 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
     return groups
   }, [filteredItems])
 
+  const layoutRevision = `${loading}:${useFirstItems.map((item) => item.id).join(',')}:${filteredItems.map((item) => item.id).join(',')}:${Object.entries(collapsedCategories).map(([key, value]) => `${key}=${value}`).join(',')}`
+  const inventoryLayoutRef = useFlipLayout<HTMLDivElement>(layoutRevision)
+
   const toggleCategoryCollapse = (cat: string) => {
     setCollapsedCategories((prev) => ({ ...prev, [cat]: !prev[cat] }))
   }
@@ -123,7 +127,7 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
   const hasFilters = Boolean(selectedBucket || searchQuery.trim())
 
   return (
-    <div className="space-y-7">
+    <div ref={inventoryLayoutRef} className="space-y-7">
       {/* Page header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -397,19 +401,22 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
 
                   <div
                     id={shelfId}
-                    hidden={isCollapsed}
-                    className="px-3.5 pb-8 pt-1 sm:px-4"
+                    aria-hidden={isCollapsed}
+                    inert={isCollapsed}
+                    className={`fv-collapse-panel grid transition-[grid-template-rows,opacity] duration-200 ease-out ${isCollapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'}`}
                   >
-                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                      {catItems.map((item) => (
-                        <ItemCard
-                          key={item.id}
-                          item={item}
-                          onUpdate={handleUpdate}
-                          onConsume={handleConsume}
-                        />
-                      ))}
-                    </ul>
+                    <div className="min-h-0 overflow-hidden px-3.5 pb-8 pt-1 sm:px-4">
+                      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                        {catItems.map((item) => (
+                          <ItemCard
+                            key={item.id}
+                            item={item}
+                            onUpdate={handleUpdate}
+                            onConsume={handleConsume}
+                          />
+                        ))}
+                      </ul>
+                    </div>
                   </div>
                 </section>
               )

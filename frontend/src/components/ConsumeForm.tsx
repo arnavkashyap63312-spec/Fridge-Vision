@@ -3,6 +3,7 @@ import type { FridgeItem } from '../api/types'
 import { formatQuantityUnit } from '../utils/format'
 import { Button, inputClassName } from './ui'
 import FoodIcon from './FoodIcon'
+import { useSoundEffects } from '../context/useSoundEffects'
 
 interface Props {
   item: FridgeItem
@@ -16,6 +17,7 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { playSound } = useSoundEffects()
 
   const numericAmount = parseFloat(amountInput)
   const isNumber = !isNaN(numericAmount)
@@ -30,13 +32,18 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!isValid) return
+    if (!isValid) {
+      playSound('error')
+      return
+    }
     setBusy(true)
     setError(null)
     try {
       await onSubmit(item.quantity === 0 ? 0 : numericAmount)
+      playSound(isConsumingAll ? 'delete' : 'editSave')
     } catch (err) {
       setError((err as Error).message || 'Failed to consume item')
+      playSound('error')
     } finally {
       setBusy(false)
     }
@@ -143,7 +150,7 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
           <Button variant="secondary" disabled={busy} onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={busy || !isValid}>
+          <Button type="submit" variant="primary" disabled={busy || !isValid} data-sound="none">
             {busy
               ? 'Consuming…'
               : isConsumingAll

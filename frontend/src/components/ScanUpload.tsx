@@ -3,6 +3,7 @@ import { AlertCircle, Camera, Loader2, ReceiptText, Upload, X } from 'lucide-rea
 import { previewScan } from '../api/client'
 import type { ScanPreviewResponse, ScanType } from '../api/types'
 import { Button } from './ui'
+import { useSoundEffects } from '../context/useSoundEffects'
 
 interface Props {
   onPreview: (preview: ScanPreviewResponse) => void
@@ -18,6 +19,7 @@ export default function ScanUpload({ onPreview }: Props) {
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
+  const { playSound } = useSoundEffects()
 
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
 
@@ -35,6 +37,7 @@ export default function ScanUpload({ onPreview }: Props) {
     }
     if (!ACCEPTED_TYPES.includes(candidate.type)) {
       setError('Please choose a JPEG, PNG, or WEBP image.')
+      playSound('error')
       return
     }
     setFile(candidate)
@@ -49,7 +52,10 @@ export default function ScanUpload({ onPreview }: Props) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!file) return
+    if (!file) {
+      playSound('error')
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -57,6 +63,7 @@ export default function ScanUpload({ onPreview }: Props) {
       onPreview(result)
     } catch (err) {
       setError((err as Error).message || 'Scan failed. Please try another photo.')
+      playSound('error')
     } finally {
       setBusy(false)
     }
@@ -223,7 +230,7 @@ export default function ScanUpload({ onPreview }: Props) {
         </div>
       )}
 
-      <Button type="submit" variant="primary" disabled={busy || !file} className="w-full py-3">
+      <Button type="submit" variant="primary" data-sound="scan" disabled={busy || !file} className="w-full py-3">
         {busy ? (
           <>
             <Loader2 size={16} className="animate-spin" />

@@ -22,10 +22,11 @@ export default function RecipeCard({
   const missingCount = recipe.ingredients.filter((i) => !i.in_fridge && !i.optional).length
 
   return (
-    <li className="group flex flex-col overflow-hidden rounded-[16px] border border-line bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-line-strong">
+    <li data-layout-key={`recipe:${recipe.id}`} className="group flex flex-col overflow-hidden rounded-[16px] border border-line bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-line-strong">
       {/* Large clickable image */}
       <button
         type="button"
+        data-sound="open"
         onClick={() => onView(recipe)}
         className="relative block w-full text-left cursor-pointer focus:outline-none"
         aria-label={`Open ${recipe.title}`}
@@ -43,6 +44,7 @@ export default function RecipeCard({
           {/* Full title, wraps cleanly up to 2 lines — never cut off */}
           <button
             type="button"
+            data-sound="open"
             onClick={() => onView(recipe)}
             className="block w-full text-left cursor-pointer"
           >
@@ -81,6 +83,7 @@ export default function RecipeCard({
           <Button
             size="sm"
             variant={recipe.is_saved ? 'primary' : 'secondary'}
+            data-sound="editSave"
             onClick={() => onToggleSave(recipe)}
             aria-pressed={recipe.is_saved}
             aria-label={recipe.is_saved ? `Unsave ${recipe.title}` : `Save ${recipe.title}`}
@@ -93,6 +96,7 @@ export default function RecipeCard({
             <Button
               size="sm"
               variant="ghost"
+              data-sound="open"
               onClick={() => onEdit(recipe)}
               aria-label={`Edit ${recipe.title}`}
               className="px-2"
@@ -102,6 +106,7 @@ export default function RecipeCard({
             <Button
               size="sm"
               variant="ghost"
+              data-sound="open"
               onClick={() => onRequestDelete(recipe)}
               aria-label={`Delete ${recipe.title}`}
               className="px-2 hover:bg-urgent-soft hover:text-urgent-soft-ink"

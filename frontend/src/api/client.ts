@@ -12,7 +12,17 @@ import type {
 
 const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api/v1`
 
+function demoModeEnabled() {
+  return import.meta.env.DEV && new URLSearchParams(window.location.search).has('tourDemo')
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (demoModeEnabled()) {
+    const { tourDemoResponse } = await import('./tourDemo')
+    const demo = tourDemoResponse(path)
+    if (demo !== undefined) return demo as T
+    throw new Error('This tour preview uses read-only demo data.')
+  }
   let res: Response
   try {
     res = await fetch(`${BASE}${path}`, init)

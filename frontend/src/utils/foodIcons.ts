@@ -54,6 +54,12 @@ export const FOOD_ICONS: FoodIconEntry[] = [
   { key: 'lettuce', label: 'Lettuce & Greens', keywords: ['lettuce', 'romaine', 'iceberg', 'spinach', 'kale', 'arugula', 'greens', 'mixed greens', 'spring mix', 'bok choy', 'watercress', 'swiss chard', 'collard greens', 'collards'], category: 'Produce' },
   { key: 'cabbage', label: 'Cabbage', keywords: ['cabbage', 'red cabbage', 'green cabbage', 'napa cabbage', 'savoy cabbage'], category: 'Produce' },
   { key: 'cauliflower', label: 'Cauliflower', keywords: ['cauliflower', 'cauliflowers'], category: 'Produce' },
+  { key: 'celery', label: 'Celery', keywords: ['celery', 'celery stalk', 'celery sticks'], category: 'Produce' },
+  { key: 'radish', label: 'Radish', keywords: ['radish', 'radishes', 'daikon', 'daikon radish'], category: 'Produce' },
+  { key: 'beet', label: 'Beet', keywords: ['beet', 'beets', 'beetroot', 'beetroots'], category: 'Produce' },
+  { key: 'leek', label: 'Leek', keywords: ['leek', 'leeks'], category: 'Produce' },
+  { key: 'artichoke', label: 'Artichoke', keywords: ['artichoke', 'artichokes'], category: 'Produce' },
+  { key: 'okra', label: 'Okra', keywords: ['okra', 'lady finger', 'lady fingers'], category: 'Produce' },
   { key: 'brussels_sprouts', label: 'Brussels Sprouts', keywords: ['brussels sprout', 'brussels sprouts', 'brussel sprout', 'brussel sprouts', 'brussels', 'brussel'], category: 'Produce' },
   { key: 'asparagus', label: 'Asparagus', keywords: ['asparagus'], category: 'Produce' },
   { key: 'corn', label: 'Corn', keywords: ['corn', 'sweetcorn', 'corn on the cob'], category: 'Produce' },
@@ -75,6 +81,7 @@ export const FOOD_ICONS: FoodIconEntry[] = [
   { key: 'yogurt', label: 'Yogurt', keywords: ['yogurt', 'yogurts', 'yoghurt', 'yoghurts', 'greek yogurt', 'greek yoghurt', 'skyr', 'kefir'], category: 'Dairy' },
   { key: 'butter', label: 'Butter', keywords: ['butter', 'margarine', 'ghee'], category: 'Dairy' },
   { key: 'ice_cream', label: 'Ice Cream', keywords: ['ice cream', 'gelato', 'sorbet', 'frozen yogurt'], category: 'Dairy' },
+  { key: 'sour_cream', label: 'Sour Cream', keywords: ['sour cream', 'sour creams', 'crème fraîche', 'creme fraiche'], category: 'Dairy' },
 
   // Meat & Seafood
   { key: 'chicken', label: 'Chicken', keywords: ['chicken', 'turkey', 'poultry', 'chicken breast', 'chicken thighs', 'chicken wings', 'rotisserie chicken', 'ground chicken', 'ground turkey'], category: 'Meat' },
@@ -88,6 +95,7 @@ export const FOOD_ICONS: FoodIconEntry[] = [
   { key: 'squid', label: 'Squid / Calamari', keywords: ['squid', 'squids', 'calamari'], category: 'Meat' },
   { key: 'octopus', label: 'Octopus', keywords: ['octopus', 'octopuses'], category: 'Meat' },
   { key: 'oyster', label: 'Oyster / Shellfish', keywords: ['oyster', 'oysters', 'clam', 'clams', 'mussel', 'mussels', 'scallop', 'scallops'], category: 'Meat' },
+  { key: 'deli_meat', label: 'Deli Meat', keywords: ['deli meat', 'deli meats', 'lunch meat', 'lunch meats', 'cold cuts', 'turkey slices', 'turkey breast', 'ham slices', 'roast beef slices', 'pastrami', 'mortadella'], category: 'Meat' },
 
   // Bakery & Grains
   { key: 'bread', label: 'Bread', keywords: ['bread', 'sourdough', 'toast', 'loaf', 'loaves', 'bun', 'buns', 'roll', 'rolls', 'white bread', 'wheat bread', 'whole wheat bread', 'multigrain bread', 'rye bread'], category: 'Bakery' },
@@ -103,6 +111,9 @@ export const FOOD_ICONS: FoodIconEntry[] = [
   { key: 'pretzel', label: 'Pretzel', keywords: ['pretzel', 'pretzels'], category: 'Bakery' },
   { key: 'cookie', label: 'Cookie', keywords: ['cookie', 'cookies', 'biscuit', 'biscuits', 'shortbread', 'macaron', 'macarons'], category: 'Bakery' },
   { key: 'doughnut', label: 'Doughnut', keywords: ['doughnut', 'doughnuts', 'donut', 'donuts'], category: 'Bakery' },
+  { key: 'muffin', label: 'Muffin / Cupcake', keywords: ['muffin', 'muffins', 'cupcake', 'cupcakes'], category: 'Bakery' },
+  { key: 'cake', label: 'Cake', keywords: ['cake', 'cakes', 'birthday cake', 'cheesecake', 'layer cake'], category: 'Bakery' },
+  { key: 'pie', label: 'Pie / Tart', keywords: ['pie', 'pies', 'tart', 'tarts', 'fruit pie', 'pumpkin pie'], category: 'Bakery' },
 
   // Pantry, Condiments & Snacks
   { key: 'canned_food', label: 'Canned Food', keywords: ['canned', 'can of', 'cans of', 'tinned', 'tin of', 'canned food', 'canned goods'], category: 'Pantry' },
@@ -118,6 +129,8 @@ export const FOOD_ICONS: FoodIconEntry[] = [
   { key: 'chocolate', label: 'Chocolate', keywords: ['chocolate', 'chocolates', 'cocoa', 'chocolate bar', 'chocolate bars', 'chocolate chips'], category: 'Pantry' },
   { key: 'candy', label: 'Candy', keywords: ['candy', 'candies', 'gummies', 'gummy', 'sweetarts', 'sweet tarts', 'lollipop', 'lollipops', 'marshmallow', 'marshmallows', 'gum'], category: 'Pantry' },
   { key: 'crackers', label: 'Crackers', keywords: ['cracker', 'crackers', 'saltine', 'saltines', 'cheese crackers', 'graham cracker', 'graham crackers', 'ritz', 'triscuit'], category: 'Pantry' },
+  { key: 'granola_bar', label: 'Snack Bar', keywords: ['granola bar', 'granola bars', 'energy bar', 'energy bars', 'protein bar', 'protein bars', 'snack bar', 'snack bars'], category: 'Pantry' },
+  { key: 'leftovers', label: 'Leftovers / Prepared Meal', keywords: ['leftover', 'leftovers', 'leftover meal', 'leftover food', 'meal prep', 'prepared meal', 'prepared meals', 'ready meal', 'ready meals'], category: 'Other' },
   { key: 'chips', label: 'Chips', keywords: ['chip', 'chips', 'potato chip', 'potato chips', 'tortilla chips', 'corn chips', 'crisps', 'nacho', 'nachos', 'pringles', 'doritos', 'cheetos'], category: 'Pantry' },
   { key: 'popcorn', label: 'Popcorn', keywords: ['popcorn', 'popcorn kernels'], category: 'Pantry' },
   { key: 'sushi', label: 'Sushi', keywords: ['sushi', 'sushi roll', 'sushi rolls', 'nori', 'wasabi', 'sashimi', 'maki', 'nigiri'], category: 'Pantry' },
@@ -165,6 +178,19 @@ export function getCategoryIconUrl(category?: string | null): string {
   return getFoodIconUrl(getCategoryIconKey(category))
 }
 
+function keywordForms(keyword: string): string[] {
+  const words = keyword.split(' ')
+  const last = words.at(-1) ?? keyword
+  const stem = words.slice(0, -1)
+  const forms = new Set([keyword])
+
+  if (/[^aeiou]y$/.test(last)) forms.add([...stem, `${last.slice(0, -1)}ies`].join(' '))
+  else if (/(s|x|z|ch|sh)$/.test(last)) forms.add([...stem, `${last}es`].join(' '))
+  else if (!last.endsWith('s')) forms.add([...stem, `${last}s`].join(' '))
+
+  return [...forms]
+}
+
 /**
  * Resolves the best local flat icon key for a food item.
  * 1. Honors an explicit user/AI `icon_key` if it is a known food or category key.
@@ -185,6 +211,8 @@ export function resolveFoodIconKey(itemName: string, explicitKey?: string | null
 
   const normalized = itemName
     .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/['’]s\b/g, '')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -198,18 +226,18 @@ export function resolveFoodIconKey(itemName: string, explicitKey?: string | null
   const allCandidates: { entry: FoodIconEntry; keyword: string; score: number }[] = []
 
   for (const entry of FOOD_ICONS) {
-    for (const kw of entry.keywords) {
-      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const regex = new RegExp(`\\b${escaped}\\b`)
-      const match = regex.exec(normalized)
-      if (!match) continue
+    for (const keyword of entry.keywords) {
+      for (const phrase of keywordForms(keyword)) {
+        const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const regex = new RegExp(`\\b${escaped}\\b`)
+        const match = regex.exec(normalized)
+        if (!match) continue
 
-      const endPos = match.index + kw.length
-      const isAtEnd = endPos === normalized.length
-      const isMultiWord = kw.includes(' ')
-      // Higher score: matches end noun > multi-word phrase > earlier keyword
-      const score = (isAtEnd ? 100 : 0) + (isMultiWord ? 30 : 0) + match.index * 0.1 + kw.length * 0.01
-      allCandidates.push({ entry, keyword: kw, score })
+        const isAtEnd = match.index + phrase.length === normalized.length
+        const wordCount = phrase.split(' ').length
+        const score = (isAtEnd ? 100 : 0) + wordCount * 20 + phrase.length * 0.1 + match.index * 0.01
+        allCandidates.push({ entry, keyword: phrase, score })
+      }
     }
   }
 

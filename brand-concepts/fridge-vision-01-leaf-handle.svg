@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Option 1: Leaf handle fridge</title>
+  <rect x="12" y="5" width="40" height="54" rx="11" fill="#AEB99A" stroke="#354332" stroke-width="3"/>
+  <path d="M14 28h36" stroke="#59664B" stroke-width="2.5"/>
+  <path d="M43 15v7" stroke="#354332" stroke-width="3" stroke-linecap="round"/>
+  <path d="M43 39v8" stroke="#354332" stroke-width="3" stroke-linecap="round"/>
+  <path d="M41.5 19.5c-6.2-1.3-9.4-5-9.4-9.1 5.9.2 9.5 3.1 9.4 9.1Z" fill="#6F8664" stroke="#354332" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="m33.5 10.8 7.2 7" stroke="#D9E0CC" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

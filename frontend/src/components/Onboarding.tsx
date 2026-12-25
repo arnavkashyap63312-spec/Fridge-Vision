@@ -5,15 +5,17 @@ import {
   CalendarClock,
   Camera,
   ChefHat,
-  Refrigerator,
+  Play,
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from './ui'
+import BrandMark from './BrandMark'
 
 export type OnboardingDestination = 'inventory' | 'scan'
 
 interface Props {
   onComplete: (destination: OnboardingDestination) => void
+  onWatchTour: () => void
 }
 
 interface Slide {
@@ -458,7 +460,7 @@ const SLIDES: Slide[] = [
   },
 ]
 
-export default function Onboarding({ onComplete }: Props) {
+export default function Onboarding({ onComplete, onWatchTour }: Props) {
   const [step, setStep] = useState(0)
   const [direction, setDirection] = useState<'forward' | 'back'>('forward')
 
@@ -483,22 +485,34 @@ export default function Onboarding({ onComplete }: Props) {
       <header className="fv-onboarding-header mx-auto flex w-full max-w-5xl shrink-0 items-center justify-between gap-3 px-5 py-3 sm:px-8 sm:py-4">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] bg-primary text-primary-ink">
-            <Refrigerator size={19} strokeWidth={1.9} />
+            <BrandMark className="h-8 w-8" />
           </span>
           <span className="text-[15px] font-semibold tracking-tight text-navy">
             Fridge Vision
           </span>
         </div>
 
-        {step < FINAL_STEP ? (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => onComplete('inventory')}
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-5 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+            data-sound="none"
+            onClick={onWatchTour}
+            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
           >
-            Skip
+            <Play size={14} fill="currentColor" />
+            Watch the tour
           </button>
-        ) : null}
+          {step < FINAL_STEP ? (
+            <button
+              type="button"
+              data-sound="none"
+              onClick={() => onComplete('inventory')}
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-5 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+            >
+              Skip
+            </button>
+          ) : null}
+        </div>
       </header>
 
       <main className="fv-onboarding-main mx-auto flex min-h-0 w-full max-w-5xl flex-1 items-center justify-center px-5 pb-3 pt-1 sm:px-8 sm:pb-4 sm:pt-2">
@@ -512,8 +526,8 @@ export default function Onboarding({ onComplete }: Props) {
                 aria-hidden="true"
                 className="absolute -inset-4 rounded-[32px] bg-primary-soft"
               />
-              <span className="relative inline-flex h-20 w-20 items-center justify-center rounded-[24px] border border-primary-border bg-primary text-primary-ink shadow-[var(--shadow-soft)]">
-                <Refrigerator size={38} strokeWidth={1.8} />
+              <span className="relative inline-flex h-20 w-20 items-center justify-center rounded-[24px] border border-primary-border bg-primary shadow-[var(--shadow-soft)]">
+                <BrandMark className="h-[76px] w-[76px]" />
               </span>
             </div>
             <p className="text-sm font-medium text-muted">
@@ -583,6 +597,7 @@ export default function Onboarding({ onComplete }: Props) {
             <div className="mt-8 flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
               <Button
                 variant="primary"
+                data-sound="none"
                 className="w-full sm:w-auto"
                 onClick={() => onComplete('scan')}
               >
@@ -591,6 +606,7 @@ export default function Onboarding({ onComplete }: Props) {
               </Button>
               <Button
                 variant="secondary"
+                data-sound="none"
                 className="w-full sm:w-auto"
                 onClick={() => onComplete('inventory')}
               >

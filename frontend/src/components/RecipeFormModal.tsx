@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Plus, X } from 'lucide-react'
+import { useAnimatedExit } from '../hooks/useAnimatedExit'
 import type { Recipe, RecipeIngredient, RecipePayload } from '../api/types'
 import { Button, inputClassName } from './ui'
+import { useSoundEffects } from '../context/useSoundEffects'
 
 interface Props {
   initial?: Recipe | RecipePayload | null
@@ -23,6 +25,8 @@ const COMMON_CATEGORIES = [
 ]
 
 export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: Props) {
+  const { playSound } = useSoundEffects()
+  const { closing, dismiss } = useAnimatedExit(onClose, isOpen)
   const isEditing = Boolean(initial && 'id' in initial && initial.id)
   const [title, setTitle] = useState(initial?.title ?? '')
   const [prepMinutes, setPrepMinutes] = useState<string>(
@@ -69,6 +73,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
 
     if (!title.trim()) {
       setFormError('Please enter a recipe title.')
+      playSound('error')
       return
     }
 
@@ -86,12 +91,14 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
 
     if (cleanIngredients.length === 0) {
       setFormError('Please add at least one ingredient.')
+      playSound('error')
       return
     }
 
     const cleanSteps = steps.map((s) => s.trim()).filter((s) => s.length > 0)
     if (cleanSteps.length === 0) {
       setFormError('Please add at least one preparation step.')
+      playSound('error')
       return
     }
 
@@ -106,9 +113,11 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
         ingredients: cleanIngredients,
         steps: cleanSteps,
       })
-      onClose()
+      playSound('editSave')
+      dismiss()
     } catch (err) {
       setFormError((err as Error).message || 'Failed to save recipe.')
+      playSound('error')
     } finally {
       setSaving(false)
     }
@@ -118,19 +127,19 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-xs"
+      className={`fv-modal-overlay fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(e) => {
-        if (e.target === e.currentTarget && !saving) onClose()
+        if (e.target === e.currentTarget && !saving) dismiss()
       }}
     >
-      <div className="animate-fade-in relative my-8 w-full max-w-lg rounded-[16px] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-modal)] sm:p-6">
+      <div className="fv-modal-panel relative my-8 w-full max-w-lg rounded-[16px] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-modal)] sm:p-6">
         <div className="flex items-center justify-between border-b border-line pb-4">
           <h2 className="text-lg font-semibold text-navy">
             {isEditing ? 'Edit Recipe' : 'Create Recipe'}
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={dismiss}
             disabled={saving}
             aria-label="Close modal"
             className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer disabled:opacity-50"
@@ -355,10 +364,10 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
           </div>
 
           <div className="flex items-center justify-end gap-2.5 border-t border-line pt-4">
-            <Button variant="secondary" onClick={onClose} disabled={saving}>
+            <Button variant="secondary" onClick={dismiss} disabled={saving}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={saving}>
+            <Button type="submit" variant="primary" data-sound="none" disabled={saving}>
               {saving ? 'Saving…' : isEditing ? 'Save Changes' : 'Create Recipe'}
             </Button>
           </div>

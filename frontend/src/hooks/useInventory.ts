@@ -7,15 +7,15 @@ export function useInventory() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const refresh = useCallback(async () => {
-    setLoading(true)
+  const refresh = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true)
     try {
       setItems(await api.listItems())
       setError(null)
     } catch (e) {
       setError((e as Error).message)
     } finally {
-      setLoading(false)
+      if (showLoading) setLoading(false)
     }
   }, [])
 
@@ -27,7 +27,8 @@ export function useInventory() {
   const run = async (fn: () => Promise<unknown>) => {
     try {
       await fn()
-      await refresh()
+      // Keep the current cards on screen so layout motion can animate the updated result.
+      await refresh(false)
     } catch (e) {
       setError((e as Error).message)
       throw e

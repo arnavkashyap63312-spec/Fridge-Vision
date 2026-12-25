@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
+import { useAnimatedExit } from '../hooks/useAnimatedExit'
 import { GUIDED_TOUR_SELECTOR, markHowToSeen, skipAllHowTos } from '../utils/howTo'
 import { Button } from './ui'
 
@@ -26,6 +27,11 @@ export default function HowToTour({
 }: Props) {
   const [stepIndex, setStepIndex] = useState(0)
   const [direction, setDirection] = useState<'forward' | 'back'>('forward')
+  const { closing, dismiss } = useAnimatedExit(onClose)
+  const finish = () => {
+    markHowToSeen(storageKey)
+    dismiss()
+  }
 
   const total = steps.length
   const safeIndex = Math.min(stepIndex, Math.max(total - 1, 0))
@@ -36,13 +42,12 @@ export default function HowToTour({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        markHowToSeen(storageKey)
-        onClose()
+        finish()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, storageKey])
+  }, [finish])
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -55,7 +60,7 @@ export default function HowToTour({
   // Never fight another guided tour for the screen: step aside if one starts.
   useEffect(() => {
     const checkForGuidedTour = () => {
-      if (document.querySelector(GUIDED_TOUR_SELECTOR)) onClose()
+      if (document.querySelector(GUIDED_TOUR_SELECTOR)) dismiss()
     }
     checkForGuidedTour()
     const observer = new MutationObserver(checkForGuidedTour)
@@ -66,19 +71,14 @@ export default function HowToTour({
       attributeFilter: ['data-guided-tour'],
     })
     return () => observer.disconnect()
-  }, [onClose])
+  }, [dismiss])
 
   if (!step) return null
-
-  const dismiss = () => {
-    markHowToSeen(storageKey)
-    onClose()
-  }
 
   const dismissAll = () => {
     markHowToSeen(storageKey)
     skipAllHowTos()
-    onClose()
+    dismiss()
   }
 
   const goNext = () => {
@@ -96,15 +96,15 @@ export default function HowToTour({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/45 backdrop-blur-xs"
+      className={`fv-modal-overlay fixed inset-0 z-50 overflow-y-auto bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(event) => {
-        if (event.target === event.currentTarget) dismiss()
+        if (event.target === event.currentTarget) finish()
       }}
     >
       <div
         className="flex min-h-full items-center justify-center p-3 sm:p-4"
         onClick={(event) => {
-          if (event.target === event.currentTarget) dismiss()
+          if (event.target === event.currentTarget) finish()
         }}
       >
         <div
@@ -124,7 +124,7 @@ export default function HowToTour({
             </button>
             <button
               type="button"
-              onClick={dismiss}
+              onClick={finish}
               className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-xs font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
               Skip
@@ -177,7 +177,7 @@ export default function HowToTour({
 
               <div className="justify-self-end">
                 {isLast ? (
-                  <Button size="sm" variant="primary" onClick={dismiss}>
+                  <Button size="sm" variant="primary" onClick={finish}>
                     <Check size={14} />
                     <span>Got it</span>
                   </Button>

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, Check, ExternalLink, ImageUp, Loader2, X } from 'lucide-react'
 import { searchRecipePhotos } from '../api/client'
 import type { Recipe, RecipePhotoOption } from '../api/types'
+import { useAnimatedExit } from '../hooks/useAnimatedExit'
 import { Button } from './ui'
+import { useSoundEffects } from '../context/useSoundEffects'
 
 interface Props {
   recipe: Recipe
@@ -24,6 +26,8 @@ export default function RecipePhotoPicker({
   const [selectingId, setSelectingId] = useState<number | null>(null)
   const [uploading, setUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { closing, dismiss } = useAnimatedExit(onClose)
+  const { playSound } = useSoundEffects()
 
   const busy = selectingId !== null || uploading
 
@@ -39,20 +43,21 @@ export default function RecipePhotoPicker({
       .catch((err) => {
         if (cancelled) return
         setError((err as Error)?.message || 'Could not load photos right now.')
+        playSound('error')
         setLoading(false)
       })
     return () => {
       cancelled = true
     }
-  }, [recipe.id])
+  }, [recipe.id, playSound])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && selectingId === null && !uploading) onClose()
+      if (event.key === 'Escape' && selectingId === null && !uploading) dismiss()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, selectingId, uploading])
+  }, [dismiss, selectingId, uploading])
 
   const handleSelect = async (photo: RecipePhotoOption) => {
     if (busy) return
@@ -60,9 +65,11 @@ export default function RecipePhotoPicker({
     setError(null)
     try {
       await onChoosePhoto(recipe.id, photo.id)
-      onClose()
+      playSound('editSave')
+      dismiss()
     } catch (err) {
       setError((err as Error)?.message || 'Could not use that photo right now.')
+      playSound('error')
       setSelectingId(null)
     }
   }
@@ -73,9 +80,11 @@ export default function RecipePhotoPicker({
     setError(null)
     try {
       await onUploadPhoto(recipe.id, file)
-      onClose()
+      playSound('editSave')
+      dismiss()
     } catch (err) {
       setError((err as Error)?.message || 'Could not upload that photo right now.')
+      playSound('error')
       setUploading(false)
     }
   }
@@ -85,12 +94,12 @@ export default function RecipePhotoPicker({
       role="dialog"
       aria-modal="true"
       aria-label="Change recipe photo"
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-xs"
+      className={`fv-modal-overlay fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose()
+        if (e.target === e.currentTarget && !busy) dismiss()
       }}
     >
-      <div className="animate-fade-in relative my-8 w-full max-w-2xl rounded-[16px] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-modal)] sm:p-6">
+      <div className="fv-modal-panel relative my-8 w-full max-w-2xl rounded-[16px] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-modal)] sm:p-6">
         <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
           <div>
             <h2 className="text-lg font-semibold text-navy">Change photo</h2>
@@ -100,7 +109,7 @@ export default function RecipePhotoPicker({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={dismiss}
             disabled={busy}
             aria-label="Close photo picker"
             className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer disabled:opacity-50"
@@ -142,6 +151,7 @@ export default function RecipePhotoPicker({
                   <li key={photo.id}>
                     <button
                       type="button"
+                      data-sound="none"
                       onClick={() => handleSelect(photo)}
                       disabled={disabled}
                       aria-label={

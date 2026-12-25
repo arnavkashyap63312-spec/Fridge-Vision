@@ -41,19 +41,21 @@ export default function RecipeDetailView({
           <Button
             size="sm"
             variant={recipe.is_saved ? 'primary' : 'secondary'}
+            data-sound="editSave"
             onClick={() => onToggleSave(recipe)}
             aria-pressed={recipe.is_saved}
           >
             <Bookmark size={14} fill={recipe.is_saved ? 'currentColor' : 'none'} />
             <span>{recipe.is_saved ? 'Saved' : 'Save recipe'}</span>
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => onEdit(recipe)}>
+          <Button size="sm" variant="secondary" data-sound="open" onClick={() => onEdit(recipe)}>
             <Pencil size={14} />
             <span className="hidden sm:inline">Edit</span>
           </Button>
           <Button
             size="sm"
             variant="danger"
+            data-sound="open"
             onClick={() => onRequestDelete(recipe)}
             aria-label={`Delete ${recipe.title}`}
           >
@@ -74,6 +76,7 @@ export default function RecipeDetailView({
         <Button
           size="sm"
           variant="secondary"
+          data-sound="open"
           onClick={() => setPhotoPickerOpen(true)}
           className="absolute right-3 top-3 z-10 bg-surface/90 shadow-[var(--shadow-card)] backdrop-blur-sm"
         >

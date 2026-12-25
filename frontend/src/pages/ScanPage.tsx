@@ -11,12 +11,14 @@ import { normalizeCategory } from '../utils/categories'
 import { resolveFoodIconKey } from '../utils/foodIcons'
 import { SCAN_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import { usePageHowTo } from '../hooks/usePageHowTo'
+import { useFlipLayout } from '../hooks/useFlipLayout'
 import ScanUpload from '../components/ScanUpload'
 import FoodIcon from '../components/FoodIcon'
 import IconPicker from '../components/IconPicker'
 import HowToHelpButton from '../components/HowToHelpButton'
 import ScanHowToTour from '../components/ScanHowTo'
 import { Button, Card, inputClassName, selectClassName } from '../components/ui'
+import { useSoundEffects } from '../context/useSoundEffects'
 
 interface Props {
   onViewInventory: () => void
@@ -33,9 +35,12 @@ export default function ScanPage({ onViewInventory }: Props) {
   const [savingAll, setSavingAll] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [addedCount, setAddedCount] = useState<number | null>(null)
+  const scanLayoutRef = useFlipLayout<HTMLDivElement>(reviewItems?.map((item) => item._localId).join(',') ?? '')
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(SCAN_HOWTO_STORAGE_KEY)
+  const { playSound } = useSoundEffects()
 
   const handlePreview = (preview: ScanPreviewResponse) => {
+    playSound('scanDone')
     setAddedCount(null)
     setSaveError(null)
     setScanSummary(preview.scan_summary)
@@ -76,6 +81,7 @@ export default function ScanPage({ onViewInventory }: Props) {
       const cleanUnit = item.unit.trim() || 'items'
       if (!cleanName || cleanName.toLowerCase() === 'string') {
         setSaveError('Please fix or remove any item with a blank name before adding.')
+        playSound('error')
         setSavingAll(false)
         return
       }
@@ -96,8 +102,10 @@ export default function ScanPage({ onViewInventory }: Props) {
       setAddedCount(saved.length)
       setReviewItems(null)
       setScanSummary(null)
+      playSound('add')
     } catch (err) {
       setSaveError((err as Error).message || 'Could not save scanned items.')
+      playSound('error')
     } finally {
       setSavingAll(false)
     }
@@ -166,6 +174,7 @@ export default function ScanPage({ onViewInventory }: Props) {
                 <Button
                   size="sm"
                   variant="primary"
+                  data-sound="none"
                   disabled={savingAll}
                   onClick={handleAddAll}
                 >
@@ -192,11 +201,12 @@ export default function ScanPage({ onViewInventory }: Props) {
               </p>
             </Card>
           ) : (
-            <div className="space-y-3">
+            <div ref={scanLayoutRef} className="space-y-3">
               {reviewItems.map((item) => {
                 const iconOpen = expandedIconId === item._localId
                 return (
-                  <Card key={item._localId} className="p-4 space-y-3">
+                  <div key={item._localId} data-layout-key={`scan:${item._localId}`}>
+                  <Card className="p-4 space-y-3">
                     <div className="flex items-start gap-3">
                       <button
                         type="button"
@@ -306,6 +316,7 @@ export default function ScanPage({ onViewInventory }: Props) {
                       </div>
                     )}
                   </Card>
+                  </div>
                 )
               })}
             </div>

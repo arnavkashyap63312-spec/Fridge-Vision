@@ -2,6 +2,7 @@ import { useState, useEffect, type ReactNode } from 'react'
 import { SettingsContext, type ThemeMode } from './context'
 
 function readInitialTheme(): ThemeMode {
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('tourDemo')) return 'light'
   const saved = localStorage.getItem('fv_theme_mode')
   if (saved === 'light' || saved === 'dark' || saved === 'system') return saved
   // Migrate legacy boolean setting; default to light for new users.

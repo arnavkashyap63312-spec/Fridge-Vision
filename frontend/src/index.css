@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ─────────────────────────────────────────────────────────────
-   Fridge Vision — Warm Minimal Design System
+   Fridge Vision — Botanical Minimal Design System
    Light mode is the default. Dark mode activates via `.dark`.
    ───────────────────────────────────────────────────────────── */
 
@@ -11,114 +11,144 @@
   color-scheme: light;
 
   /* Core surfaces & ink */
-  --bg: #F7F2E8;
-  --surface: #FFFDF8;
-  --surface-subtle: #F1EBE0;
-  --surface-hover: #F5EFE4;
-  --text: #2B2D2F;
-  --text-muted: #66635C;
-  --border: #E6DDCC;
-  --border-strong: #D4C8B2;
+  --bg: #F7F4ED;
+  --surface: #FCFBF7;
+  --surface-subtle: #EFECE3;
+  --surface-hover: #F5E3D9;
+  --text: #2E332A;
+  --text-muted: #6E7665;
+  --border: #D9DCD1;
+  --border-strong: #B9BFB0;
 
-  /* Brand & semantic accents */
-  --primary: #F2A65A;
-  --primary-hover: #E99746;
-  --primary-ink: #2B2D2F;
-  --primary-soft: #FDEBD7;
-  --primary-soft-ink: #8C4E12;
-  --primary-border: #F2C99E;
+  /* Botanical palette tokens */
+  --primary: #AEB99A;
+  --primary-hover: #9FAA8B;
+  --primary-ink: #2E3626;
+  --primary-soft: #E8ECE1;
+  --primary-soft-ink: #59664B;
+  --primary-border: #C4CEB4;
 
-  --green: #2F5D46;
-  --green-soft: #E5EFE9;
-  --green-soft-ink: #244937;
-  --green-border: #BFD4C7;
+  --green: #59664B;
+  --green-soft: #E5ECE0;
+  --green-soft-ink: #434E38;
+  --green-border: #BEC9B0;
 
-  --navy: #1F3A5F;
-  --navy-soft: #E8EEF5;
+  --navy: #59664B;
+  --navy-soft: #E8EDE2;
 
-  --urgent: #B4482F;
-  --urgent-soft: #F8E5DF;
-  --urgent-soft-ink: #8F3420;
-  --urgent-border: #E7BDB2;
+  --secondary: #89917D;
+  --blush: #E5C5B5;
+  --peach: #F5E3D9;
 
-  --neutral-soft: #EFECE5;
-  --neutral-soft-ink: #57544D;
-  --neutral-border: #DDD7CB;
+  --urgent: #A65242;
+  --urgent-soft: #F3DDD5;
+  --urgent-soft-ink: #6E3429;
+  --urgent-border: #DFB6A9;
+
+  --soon: #C9826E;
+  --soon-soft: #F5E3D9;
+  --soon-soft-ink: #7A4335;
+  --soon-border: #E5C5B5;
+
+  --neutral-soft: #ECECE5;
+  --neutral-soft-ink: #5E6455;
+  --neutral-border: #D4D7CE;
+
+  /* Fridge cabinet interior */
+  --fridge-frame: #C2C8B9;
+  --fridge-bg-top: #F2F5F1;
+  --fridge-bg-mid: #E8EFE9;
+  --fridge-bg-bottom: #EFF3EE;
 
   /* Radii & soft shadows */
   --radius-sm: 10px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --shadow-soft: 0 1px 2px rgba(43, 45, 47, 0.04), 0 4px 12px rgba(43, 45, 47, 0.04);
-  --shadow-card: 0 1px 3px rgba(43, 45, 47, 0.04);
-  --shadow-float: 0 12px 32px rgba(43, 45, 47, 0.12), 0 2px 6px rgba(43, 45, 47, 0.06);
-  --shadow-modal: 0 16px 40px rgba(31, 58, 95, 0.14);
+  --shadow-soft: 0 1px 2px rgba(46, 51, 42, 0.04), 0 4px 12px rgba(46, 51, 42, 0.05);
+  --shadow-card: 0 1px 3px rgba(46, 51, 42, 0.04);
+  --shadow-float: 0 12px 32px rgba(46, 51, 42, 0.11), 0 2px 6px rgba(46, 51, 42, 0.05);
+  --shadow-modal: 0 16px 40px rgba(46, 51, 42, 0.16);
   --font-display-stack: "Bricolage Grotesque Variable", "Figtree", ui-sans-serif, system-ui, sans-serif;
 
   /* Illustration food palette */
   --food-milk: #FBF0DE;
   --food-milk-shade: #E3CDAF;
-  --food-cap: #3D6597;
+  --food-cap: #6E8270;
   --food-egg: #FFF8EB;
   --food-yolk: #F4B63F;
   --food-cheese: #F2C14E;
   --food-cheese-shade: #D4A139;
-  --food-juice: #F09A3E;
-  --food-juice-shade: #D67D2A;
-  --food-yogurt: #F5DDE3;
-  --food-berry: #D95B6D;
-  --food-carrot: #E7813D;
-  --food-carrot-shade: #C7652A;
-  --food-carrot-top: #4E8C5F;
-  --food-tomato: #D85643;
-  --food-tomato-shade: #B84334;
-  --food-broccoli: #4E8B60;
-  --food-broccoli-shade: #3A6C49;
-  --food-apple: #CF5147;
-  --food-apple-shade: #AF3F37;
-  --food-strawberry: #D94D5C;
-  --food-strawberry-shade: #B83B4B;
-  --food-leaf: #4E8B60;
+  --food-juice: #E79B59;
+  --food-juice-shade: #C97D3D;
+  --food-yogurt: #F5E3D9;
+  --food-berry: #C97371;
+  --food-carrot: #DC834B;
+  --food-carrot-shade: #BD6632;
+  --food-carrot-top: #59664B;
+  --food-tomato: #C96452;
+  --food-tomato-shade: #A84C3C;
+  --food-broccoli: #5F8A5B;
+  --food-broccoli-shade: #486B45;
+  --food-apple: #C45C52;
+  --food-apple-shade: #A1463E;
+  --food-strawberry: #CD5D63;
+  --food-strawberry-shade: #AC464D;
+  --food-leaf: #59664B;
   --food-seed: #F8E4AF;
-  --food-fridge-interior: #35444D;
-  --food-warm-light: #FFE1AC;
+  --food-fridge-interior: #3E473D;
+  --food-warm-light: #EFE6D4;
 }
 
 .dark {
   color-scheme: dark;
 
-  --bg: #1C1E21;
-  --surface: #26292D;
-  --surface-subtle: #2F3338;
-  --surface-hover: #2C3035;
-  --text: #F3EEE3;
-  --text-muted: #ABA69C;
-  --border: #3A3E43;
-  --border-strong: #4A4F56;
+  /* Deep herb charcoal, layered with warm stone and fresh sage. */
+  --bg: #171B18;
+  --surface: #202621;
+  --surface-subtle: #29312A;
+  --surface-hover: #323D33;
+  --text: #F3F1E8;
+  --text-muted: #B0B9AA;
+  --border: #3A463B;
+  --border-strong: #526151;
 
-  --primary: #F2A65A;
-  --primary-hover: #F5B472;
-  --primary-ink: #1C1E21;
-  --primary-soft: rgba(242, 166, 90, 0.16);
-  --primary-soft-ink: #F5BA7F;
-  --primary-border: rgba(242, 166, 90, 0.38);
+  --primary: #B9C99F;
+  --primary-hover: #C9D7B1;
+  --primary-ink: #20271D;
+  --primary-soft: rgba(185, 201, 159, 0.14);
+  --primary-soft-ink: #D0DDBB;
+  --primary-border: rgba(185, 201, 159, 0.34);
 
-  --green: #7FB795;
-  --green-soft: rgba(127, 183, 149, 0.14);
-  --green-soft-ink: #9ACBA9;
-  --green-border: rgba(127, 183, 149, 0.34);
+  --green: #A9C28F;
+  --green-soft: rgba(169, 194, 143, 0.14);
+  --green-soft-ink: #C7DDB2;
+  --green-border: rgba(169, 194, 143, 0.32);
 
-  --navy: #8FB0DA;
-  --navy-soft: rgba(143, 176, 218, 0.14);
+  --navy: #D2DCC2;
+  --navy-soft: rgba(185, 201, 159, 0.12);
 
-  --urgent: #E58A72;
-  --urgent-soft: rgba(229, 138, 114, 0.15);
-  --urgent-soft-ink: #F0A38F;
-  --urgent-border: rgba(229, 138, 114, 0.36);
+  --secondary: #A0AB9A;
+  --blush: #E7BBA5;
+  --peach: rgba(231, 187, 165, 0.12);
 
-  --neutral-soft: rgba(243, 238, 227, 0.07);
-  --neutral-soft-ink: #ABA69C;
-  --neutral-border: #3A3E43;
+  --urgent: #F09A86;
+  --urgent-soft: rgba(240, 154, 134, 0.14);
+  --urgent-soft-ink: #FFC1B2;
+  --urgent-border: rgba(240, 154, 134, 0.34);
+
+  --soon: #F0C08D;
+  --soon-soft: rgba(240, 192, 141, 0.13);
+  --soon-soft-ink: #F7D7B4;
+  --soon-border: rgba(240, 192, 141, 0.3);
+
+  --neutral-soft: rgba(232, 237, 225, 0.07);
+  --neutral-soft-ink: #B0B9AA;
+  --neutral-border: #3A463B;
+
+  --fridge-frame: #526151;
+  --fridge-bg-top: #252E28;
+  --fridge-bg-mid: #1D2521;
+  --fridge-bg-bottom: #222B25;
 
   --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.28);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.22);
@@ -128,30 +158,30 @@
   /* Richer food fills so illustrations stay colorful in dark mode */
   --food-milk: #F5E5CC;
   --food-milk-shade: #CFB797;
-  --food-cap: #6E96CA;
+  --food-cap: #8FA890;
   --food-egg: #FFF3DC;
   --food-yolk: #F6BA42;
   --food-cheese: #F4C553;
   --food-cheese-shade: #D8A43B;
-  --food-juice: #F39A3F;
-  --food-juice-shade: #D97F2E;
+  --food-juice: #EC9E5B;
+  --food-juice-shade: #CE8040;
   --food-yogurt: #ECCBD5;
-  --food-berry: #E26A7B;
-  --food-carrot: #EC8843;
-  --food-carrot-shade: #CA692E;
-  --food-carrot-top: #5B9B6E;
-  --food-tomato: #E25C4B;
-  --food-tomato-shade: #C04638;
-  --food-broccoli: #5DA175;
-  --food-broccoli-shade: #44815A;
-  --food-apple: #DB5C51;
-  --food-apple-shade: #BA463E;
-  --food-strawberry: #E35968;
-  --food-strawberry-shade: #C24455;
-  --food-leaf: #5DA175;
+  --food-berry: #DC7B7A;
+  --food-carrot: #E48B4F;
+  --food-carrot-shade: #C26D34;
+  --food-carrot-top: #7F9A70;
+  --food-tomato: #DB6D5A;
+  --food-tomato-shade: #B85242;
+  --food-broccoli: #6E9E69;
+  --food-broccoli-shade: #517C4E;
+  --food-apple: #D6695D;
+  --food-apple-shade: #B25046;
+  --food-strawberry: #DD6B70;
+  --food-strawberry-shade: #BA5157;
+  --food-leaf: #7F9A70;
   --food-seed: #F8E7B8;
-  --food-fridge-interior: #2C3940;
-  --food-warm-light: #FFDD9F;
+  --food-fridge-interior: #2A322B;
+  --food-warm-light: #DFD5C2;
 }
 
 @theme inline {
@@ -177,10 +207,17 @@
   --color-forest-border: var(--green-border);
   --color-navy: var(--navy);
   --color-navy-soft: var(--navy-soft);
+  --color-secondary: var(--secondary);
+  --color-blush: var(--blush);
+  --color-peach: var(--peach);
   --color-urgent: var(--urgent);
   --color-urgent-soft: var(--urgent-soft);
   --color-urgent-soft-ink: var(--urgent-soft-ink);
   --color-urgent-border: var(--urgent-border);
+  --color-soon: var(--soon);
+  --color-soon-soft: var(--soon-soft);
+  --color-soon-soft-ink: var(--soon-soft-ink);
+  --color-soon-border: var(--soon-border);
   --color-neutral-soft: var(--neutral-soft);
   --color-neutral-soft-ink: var(--neutral-soft-ink);
   --color-neutral-border: var(--neutral-border);
@@ -192,6 +229,7 @@ html {
   color: var(--text);
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
 body {
@@ -201,6 +239,7 @@ body {
   font-family: "Figtree", ui-sans-serif, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
 /* Native dialogs */
@@ -210,54 +249,290 @@ dialog {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-modal);
+  opacity: 0;
+  transform: translateY(6px) scale(0.985);
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.2, 0.72, 0.24, 1),
+    display 220ms allow-discrete,
+    overlay 220ms allow-discrete;
+}
+
+dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
 }
 
 dialog::backdrop {
   background: rgba(28, 30, 33, 0.48);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  transition: background-color 180ms ease, backdrop-filter 180ms ease;
 }
 
-/* Fridge shelf styling: soft interior depth with a thin physical shelf lip */
-.fv-fridge-shelf {
+dialog:not([open])::backdrop {
+  background: transparent;
+  backdrop-filter: blur(0);
+}
+
+@keyframes fv-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fv-modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes fv-overlay-out {
+  to { opacity: 0; }
+}
+
+@keyframes fv-modal-out {
+  to { opacity: 0; transform: translateY(5px) scale(0.985); }
+}
+
+.fv-modal-overlay {
+  animation: fv-overlay-in 180ms ease-out both;
+}
+
+.fv-modal-panel {
+  animation: fv-modal-in 220ms cubic-bezier(0.2, 0.72, 0.24, 1) both;
+}
+
+.fv-tour-panel:fullscreen {
+  display: flex;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  flex-direction: column;
+  justify-content: center;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.fv-tour-panel:fullscreen video {
+  max-height: calc(100dvh - 190px);
+}
+
+.fv-modal-exit {
+  animation: fv-overlay-out 180ms ease-in both;
+}
+
+.fv-modal-exit .fv-modal-panel,
+.fv-modal-exit .fv-howto-card {
+  animation: fv-modal-out 180ms ease-in both;
+}
+
+button {
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.2, 0.72, 0.24, 1);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+input,
+select,
+textarea {
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+}
+
+:is([class*="bg-"], [class*="text-"], [class*="border-"]) {
+  transition-property: background-color, color, border-color, box-shadow, opacity, transform;
+  transition-duration: 220ms;
+  transition-timing-function: ease-out;
+}
+
+@keyframes fv-food-image-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.fv-food-image {
+  animation: fv-food-image-in 160ms ease-out both;
+}
+
+/* Fridge cabinet: one unified frame with soft cool interior & glass shelves */
+.fv-fridge-cabinet {
   position: relative;
-  border: 1px solid var(--border);
-  border-radius: 24px 24px 18px 18px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 46%),
-    linear-gradient(180deg, var(--surface) 0%, var(--surface-subtle) 100%);
+  border: 2px solid var(--fridge-frame);
+  border-radius: 28px;
+  background: linear-gradient(
+    180deg,
+    var(--fridge-bg-top) 0%,
+    var(--fridge-bg-mid) 52%,
+    var(--fridge-bg-bottom) 100%
+  );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    inset 0 14px 24px -22px rgba(31, 58, 95, 0.25),
-    0 1px 2px rgba(43, 45, 47, 0.04);
+    inset 0 2px 0 rgba(255, 255, 255, 0.72),
+    inset 0 18px 34px -26px rgba(46, 51, 42, 0.22),
+    inset 0 -12px 24px -22px rgba(46, 51, 42, 0.14),
+    0 6px 24px -10px rgba(46, 51, 42, 0.1);
 }
 
-.dark .fv-fridge-shelf {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 46%),
-    linear-gradient(180deg, var(--surface) 0%, var(--surface-subtle) 100%);
+.dark .fv-fridge-cabinet {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    inset 0 14px 24px -20px rgba(0, 0, 0, 0.5),
-    0 1px 2px rgba(0, 0, 0, 0.18);
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 18px 32px -22px rgba(0, 0, 0, 0.55),
+    0 8px 28px -12px rgba(0, 0, 0, 0.45);
 }
 
-.fv-fridge-shelf::after {
-  content: "";
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 9px;
-  height: 3px;
+.fv-glass-shelf {
+  height: 7px;
   border-radius: 999px;
-  pointer-events: none;
-  background: linear-gradient(180deg, var(--border-strong), var(--border));
-  box-shadow: 0 5px 10px -5px rgba(43, 45, 47, 0.28);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(216, 228, 220, 0.65) 55%,
+    rgba(164, 180, 168, 0.42) 100%
+  );
+  border: 1px solid rgba(137, 145, 125, 0.28);
+  box-shadow:
+    0 6px 12px -5px rgba(46, 51, 42, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
-.dark .fv-fridge-shelf::after {
-  box-shadow: 0 5px 12px -4px rgba(0, 0, 0, 0.65);
+.dark .fv-glass-shelf {
+  background: linear-gradient(
+    180deg,
+    rgba(215, 228, 218, 0.26) 0%,
+    rgba(174, 185, 154, 0.14) 55%,
+    rgba(120, 134, 114, 0.1) 100%
+  );
+  border-color: rgba(174, 185, 154, 0.22);
+  box-shadow:
+    0 6px 14px -4px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
+
+/* Sliding active pill in floating nav */
+.fv-nav-pill {
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1.15, 0.36, 1),
+    width 0.42s cubic-bezier(0.22, 1.15, 0.36, 1),
+    opacity 0.18s ease;
+}
+
+/* One-time first-load entrance. SVG geometry and fills stay in their original positions. */
+@keyframes fv-corner-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fv-stem-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes fv-leaf-unfurl {
+  0% { opacity: 0; scale: 0.08 0.72; rotate: -5deg; }
+  78% { opacity: 1; scale: 1.04 1; rotate: 1deg; }
+  100% { opacity: 1; scale: 1; rotate: 0deg; }
+}
+
+@keyframes fv-fruit-pop {
+  from { opacity: 0; scale: 0.35; }
+  to { opacity: 0.9; scale: 1; }
+}
+
+@keyframes fv-intro-down {
+  from { opacity: 0; transform: translateY(-7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fv-intro-up {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fv-leaf-sway {
+  from { rotate: 0deg; }
+  to { rotate: 1deg; }
+}
+
+.fv-intro .fv-corner {
+  opacity: 0;
+  animation: fv-corner-reveal 0.28s ease-out 0.3s both;
+}
+
+.fv-corner-tl { --corner-offset: 0ms; }
+.fv-corner-tr { --corner-offset: 95ms; }
+.fv-corner-bl { --corner-offset: 180ms; }
+
+.fv-intro .fv-branch-stem {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: fv-stem-draw 0.56s cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+
+.fv-intro .fv-branch-stem:nth-of-type(1) {
+  animation-delay: calc(0.34s + var(--corner-offset));
+}
+
+.fv-intro .fv-branch-stem:nth-of-type(n + 2) {
+  animation-delay: calc(0.58s + var(--corner-offset));
+}
+
+.fv-intro .fv-leaf {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation:
+    fv-leaf-unfurl 0.48s cubic-bezier(0.2, 0.72, 0.24, 1) calc(0.76s + var(--corner-offset) + var(--leaf-delay)) both,
+    fv-leaf-sway 12s ease-in-out calc(3.05s + var(--corner-offset)) infinite alternate;
+}
+
+.fv-intro .fv-fruit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-fruit-pop 0.36s ease-out calc(2.44s + var(--corner-offset)) both;
+}
+
+.fv-intro .fv-intro-nav {
+  opacity: 0;
+  animation: fv-intro-down 0.62s cubic-bezier(0.2, 0.72, 0.24, 1) 1.4s both;
+}
+
+.fv-intro .fv-intro-content > div > * {
+  opacity: 0;
+  animation: fv-intro-up 0.56s cubic-bezier(0.2, 0.72, 0.24, 1) both;
+}
+
+.fv-intro .fv-intro-content > div > *:nth-child(1) { animation-delay: 1.78s; }
+.fv-intro .fv-intro-content > div > *:nth-child(2) { animation-delay: 1.94s; }
+.fv-intro .fv-intro-content > div > *:nth-child(3) { animation-delay: 2.1s; }
+.fv-intro .fv-intro-content > div > *:nth-child(4) { animation-delay: 2.26s; }
+.fv-intro .fv-intro-content > div > *:nth-child(5) { animation-delay: 2.4s; }
+
+.fv-intro .fv-intro-content li {
+  opacity: 0;
+  animation: fv-intro-up 0.44s cubic-bezier(0.2, 0.72, 0.24, 1) both;
+}
+
+.fv-intro .fv-intro-content li:nth-child(1) { animation-delay: 2.34s; }
+.fv-intro .fv-intro-content li:nth-child(2) { animation-delay: 2.37s; }
+.fv-intro .fv-intro-content li:nth-child(3) { animation-delay: 2.4s; }
+.fv-intro .fv-intro-content li:nth-child(4) { animation-delay: 2.43s; }
+.fv-intro .fv-intro-content li:nth-child(5) { animation-delay: 2.46s; }
+.fv-intro .fv-intro-content li:nth-child(6) { animation-delay: 2.49s; }
+.fv-intro .fv-intro-content li:nth-child(7) { animation-delay: 2.52s; }
+.fv-intro .fv-intro-content li:nth-child(8) { animation-delay: 2.55s; }
+.fv-intro .fv-intro-content li:nth-child(9) { animation-delay: 2.58s; }
+.fv-intro .fv-intro-content li:nth-child(10) { animation-delay: 2.61s; }
+.fv-intro .fv-intro-content li:nth-child(11) { animation-delay: 2.64s; }
+.fv-intro .fv-intro-content li:nth-child(12) { animation-delay: 2.67s; }
 
 /* Subtle fade-in for page switches & collapsible content */
 @keyframes calm-fade-in {
@@ -1083,6 +1358,60 @@ dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html,
+  body,
+  button,
+  input,
+  select,
+  textarea,
+  dialog,
+  dialog::backdrop {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+
+  button:not(:disabled):active {
+    transform: none !important;
+  }
+
+  .fv-modal-overlay,
+  .fv-modal-panel,
+  .fv-modal-exit,
+  .fv-modal-exit .fv-modal-panel,
+  .fv-modal-exit .fv-howto-card {
+    animation: none !important;
+  }
+
+  .fv-food-image {
+    animation: none !important;
+  }
+
+  .fv-collapse-panel {
+    transition: none !important;
+  }
+
+  .fv-intro .fv-corner,
+  .fv-intro .fv-branch-stem,
+  .fv-intro .fv-leaf,
+  .fv-intro .fv-intro-nav,
+  .fv-intro .fv-intro-content > div > *,
+  .fv-intro .fv-intro-content li {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    scale: 1 !important;
+    rotate: 0deg !important;
+  }
+
+  .fv-intro .fv-branch-stem {
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .fv-intro .fv-fruit {
+    animation: none !important;
+  }
+
   .animate-fade-in,
   .animate-step-forward,
   .animate-step-back,
@@ -1148,6 +1477,10 @@ dialog::backdrop {
   .fv-sh-knob-off,
   .fv-sh-tap {
     animation: none !important;
+  }
+
+  .fv-nav-pill {
+    transition: none !important;
   }
 
   .fv-ih-row,

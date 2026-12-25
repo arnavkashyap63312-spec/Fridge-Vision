@@ -34,6 +34,7 @@ export default function FoodIcon({
   const categoryUrl = getCategoryIconUrl(category)
   const [failedPrimary, setFailedPrimary] = useState<string | null>(null)
   const [failedCategory, setFailedCategory] = useState<string | null>(null)
+  const [failedGeneric, setFailedGeneric] = useState(false)
 
   const specificUrl = resolvedKey ? getFoodIconUrl(resolvedKey) : null
   const showSpecific = Boolean(specificUrl && failedPrimary !== resolvedKey)
@@ -55,20 +56,31 @@ export default function FoodIcon({
       ].join(' ')}
       aria-hidden="true"
     >
-      <img
-        src={src}
-        alt=""
-        className={[IMG_SIZES[size], 'object-contain select-none'].join(' ')}
-        loading="lazy"
-        draggable={false}
-        onError={() => {
-          if (showSpecific) {
-            setFailedPrimary(resolvedKey)
-          } else if (showCategory) {
-            setFailedCategory(categoryUrl)
-          }
-        }}
-      />
+      {failedGeneric ? (
+        <svg className={IMG_SIZES[size]} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path d="M5 11 16 5l11 6v14l-11 5-11-5V11Z" fill="#FCD53F" />
+          <path d="M5 11 16 5l11 6-11 6-11-6Z" fill="#FFB02E" />
+          <path d="M16 17v13M11 14v3M21 14v3" stroke="#A85B2C" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      ) : (
+        <img
+          key={src}
+          src={src}
+          alt=""
+          className={[IMG_SIZES[size], 'fv-food-image object-contain select-none'].join(' ')}
+          loading="lazy"
+          draggable={false}
+          onError={() => {
+            if (showSpecific && resolvedKey) {
+              setFailedPrimary(resolvedKey)
+            } else if (showCategory && categoryUrl !== getFoodIconUrl('category_other')) {
+              setFailedCategory(categoryUrl)
+            } else {
+              setFailedGeneric(true)
+            }
+          }}
+        />
+      )}
     </div>
   )
 }

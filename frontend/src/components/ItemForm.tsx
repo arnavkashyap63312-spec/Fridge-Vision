@@ -4,6 +4,7 @@ import { normalizeCategory } from '../utils/categories'
 import FoodIcon from './FoodIcon'
 import IconPicker from './IconPicker'
 import { Button, inputClassName, selectClassName } from './ui'
+import { useSoundEffects } from '../context/useSoundEffects'
 
 interface Props {
   initial?: FridgeItemPayload
@@ -36,6 +37,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
   )
   const [busy, setBusy] = useState(false)
   const [validationError, setValidationError] = useState<string | null>(null)
+  const { playSound } = useSoundEffects()
 
   const set = <K extends keyof FridgeItemPayload>(key: K, value: FridgeItemPayload[K]) => {
     setForm((f) => ({ ...f, [key]: value }))
@@ -58,10 +60,12 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
 
     if (!cleanName || cleanName.toLowerCase() === 'string') {
       setValidationError('Please enter a valid food item name.')
+      playSound('error')
       return
     }
     if (!cleanUnit || cleanUnit.toLowerCase() === 'string') {
       setValidationError('Please enter a valid unit (e.g. items, lbs, oz).')
+      playSound('error')
       return
     }
 
@@ -78,9 +82,11 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
         expiration_is_estimated: Boolean(nextDate && form.expiration_is_estimated),
         icon_key: form.icon_key ?? null,
       })
+      playSound(initial ? 'editSave' : 'add')
       if (!initial) setForm(EMPTY)
     } catch {
       // error surfaced by caller
+      playSound('error')
     } finally {
       setBusy(false)
     }
@@ -190,7 +196,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
             Cancel
           </Button>
         )}
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Button type="submit" variant="primary" disabled={busy} data-sound="none">
           {busy ? 'Saving…' : submitLabel}
         </Button>
       </div>

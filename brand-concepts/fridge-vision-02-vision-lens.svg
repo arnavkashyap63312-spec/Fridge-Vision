@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Option 2: Vision lens fridge</title>
+  <rect x="12" y="5" width="40" height="54" rx="11" fill="#AEB99A" stroke="#354332" stroke-width="3"/>
+  <path d="M14 28h36" stroke="#59664B" stroke-width="2.5"/>
+  <path d="M43 15v7" stroke="#354332" stroke-width="3" stroke-linecap="round"/>
+  <path d="M43 39v8" stroke="#354332" stroke-width="3" stroke-linecap="round"/>
+  <path d="M19 42c3.6-5 7.8-7.5 13-7.5S41.4 37 45 42c-3.6 5-7.8 7.5-13 7.5S22.6 47 19 42Z" fill="#F7F4ED" stroke="#354332" stroke-width="1.8" stroke-linejoin="round"/>
+  <circle cx="32" cy="42" r="4.3" fill="#6F8664" stroke="#354332" stroke-width="1.5"/>
+  <circle cx="33.5" cy="40.5" r="1.2" fill="#F7F4ED"/>
+</svg>

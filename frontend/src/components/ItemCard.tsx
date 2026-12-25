@@ -61,7 +61,10 @@ export default function ItemCard({
   )
 
   return (
-    <li className={isStrip ? 'w-[220px] shrink-0' : 'min-w-0'}>
+    <li
+      data-layout-key={`${item.id}:${variant}`}
+      className={isStrip ? 'w-[220px] shrink-0' : 'min-w-0'}
+    >
       <button
         type="button"
         onClick={() => actionsDialog.current?.showModal()}
@@ -170,6 +173,7 @@ export default function ItemCard({
           <div className="mt-5 grid grid-cols-2 gap-2.5">
             <Button
               variant="secondary"
+              data-sound="open"
               onClick={() => {
                 actionsDialog.current?.close()
                 editDialog.current?.showModal()
@@ -180,6 +184,7 @@ export default function ItemCard({
             </Button>
             <Button
               variant="forest"
+              data-sound="open"
               onClick={() => {
                 actionsDialog.current?.close()
                 consumeDialog.current?.showModal()

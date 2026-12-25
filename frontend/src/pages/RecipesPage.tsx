@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { generateRecipes } from '../api/client'
 import { useRecipes } from '../hooks/useRecipes'
+import { useFlipLayout } from '../hooks/useFlipLayout'
 import RecipeCard from '../components/RecipeCard'
 import RecipeDetailView from '../components/RecipeDetailView'
 import RecipeFormModal from '../components/RecipeFormModal'
@@ -22,6 +23,7 @@ import { usePageHowTo } from '../hooks/usePageHowTo'
 import { RECIPES_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import { Button, Card, selectClassName } from '../components/ui'
 import type { GeneratedRecipe, Recipe, RecipePayload } from '../api/types'
+import { useSoundEffects } from '../context/useSoundEffects'
 
 type FilterTab = 'all' | 'ready' | 'missing' | 'saved'
 
@@ -36,6 +38,7 @@ export default function RecipesPage() {
   const { recipes, loading, error, create, update, remove, toggleSave, choosePhoto, uploadPhoto } =
     useRecipes()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(RECIPES_HOWTO_STORAGE_KEY)
+  const { playSound } = useSoundEffects()
 
   const [prompt, setPrompt] = useState('')
   const [generating, setGenerating] = useState(false)
@@ -49,14 +52,20 @@ export default function RecipesPage() {
   const [selectedMealType, setSelectedMealType] = useState<string>('all')
 
   const [viewingId, setViewingId] = useState<string | null>(null)
+  const [viewingDeletedRecipe, setViewingDeletedRecipe] = useState<Recipe | null>(null)
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<Recipe | null>(null)
+  const [deletedRecipeId, setDeletedRecipeId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
 
   const viewingRecipe = useMemo(
-    () => (viewingId ? recipes.find((r) => r.id === viewingId) ?? null : null),
-    [viewingId, recipes]
+    () =>
+      viewingId
+        ? recipes.find((r) => r.id === viewingId) ??
+          (viewingDeletedRecipe?.id === viewingId ? viewingDeletedRecipe : null)
+        : null,
+    [viewingId, viewingDeletedRecipe, recipes]
   )
 
   const mealTypes = useMemo(() => {
@@ -98,8 +107,10 @@ export default function RecipesPage() {
       return true
     })
   }, [recipes, searchQuery, filterTab, selectedMealType])
+  const recipeLayoutRef = useFlipLayout<HTMLDivElement>(filteredRecipes.map((recipe) => recipe.id).join(','))
 
   const runGenerate = async (userRequest: string, mealType: string | null = null) => {
+    playSound('recipe')
     setGenerating(true)
     setGenError(null)
     try {
@@ -110,8 +121,10 @@ export default function RecipesPage() {
       })
       setSuggestions(results)
       setSavedSuggestionKeys([])
+      playSound('recipeDone')
     } catch (err) {
       setGenError((err as Error).message || 'Could not generate recipes right now.')
+      playSound('error')
     } finally {
       setGenerating(false)
     }
@@ -137,8 +150,10 @@ export default function RecipesPage() {
         is_saved: true,
       })
       setSavedSuggestionKeys((prev) => (prev.includes(key) ? prev : [...prev, key]))
+      playSound('editSave')
     } catch (err) {
       setGenError((err as Error).message || 'Could not save recipe.')
+      playSound('error')
     } finally {
       setSavingKey(null)
     }
@@ -153,16 +168,24 @@ export default function RecipesPage() {
     setDeleting(true)
     try {
       await remove(pendingDelete.id)
-      if (viewingId === pendingDelete.id) setViewingId(null)
-      setPendingDelete(null)
+      if (viewingId === pendingDelete.id) setViewingDeletedRecipe(pendingDelete)
+      setDeletedRecipeId(pendingDelete.id)
     } finally {
       setDeleting(false)
     }
   }
 
+  const handleDismissDelete = () => {
+    if (deletedRecipeId && viewingId === deletedRecipeId) {
+      setViewingId(null)
+      setViewingDeletedRecipe(null)
+    }
+    setDeletedRecipeId(null)
+    setPendingDelete(null)
+  }
+
   const handleCreateRecipe = async (payload: RecipePayload) => {
     await create({ ...payload, is_saved: false })
-    setIsCreateOpen(false)
   }
 
   const handleUpdateRecipe = async (payload: RecipePayload) => {
@@ -172,7 +195,6 @@ export default function RecipesPage() {
       is_saved: editingRecipe.is_saved,
       image_url: payload.image_url || editingRecipe.image_url,
     })
-    setEditingRecipe(null)
   }
 
   // Full clean Recipe detail view
@@ -181,7 +203,10 @@ export default function RecipesPage() {
       <>
         <RecipeDetailView
           recipe={viewingRecipe}
-          onBack={() => setViewingId(null)}
+          onBack={() => {
+            setViewingId(null)
+            setViewingDeletedRecipe(null)
+          }}
           onEdit={(r) => setEditingRecipe(r)}
           onRequestDelete={(r) => setPendingDelete(r)}
           onToggleSave={handleToggleSave}
@@ -205,7 +230,7 @@ export default function RecipesPage() {
           }
           busy={deleting}
           onConfirm={handleConfirmDelete}
-          onCancel={() => setPendingDelete(null)}
+          onCancel={handleDismissDelete}
         />
         {showHowTo && <RecipesHowToTour onClose={closeHowTo} />}
       </>
@@ -213,7 +238,7 @@ export default function RecipesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div ref={recipeLayoutRef} className="space-y-6">
       {/* Page header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -249,7 +274,7 @@ export default function RecipesPage() {
             aria-label="What do you feel like eating?"
             className="min-w-0 flex-1 rounded-[12px] border border-line bg-bg/60 px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:border-navy focus:bg-surface focus:outline-none focus:ring-2 focus:ring-navy/15"
           />
-          <Button type="submit" variant="primary" disabled={generating}>
+          <Button type="submit" variant="primary" disabled={generating} data-sound="none">
             {generating ? (
               <>
                 <Loader2 size={15} className="animate-spin" />
@@ -269,6 +294,7 @@ export default function RecipesPage() {
             <button
               key={chip.label}
               type="button"
+              data-sound="none"
               disabled={generating}
               onClick={() => {
                 setPrompt(chip.label)
@@ -337,6 +363,7 @@ export default function RecipesPage() {
                     size="sm"
                     variant={isSaved ? 'forest' : 'primary'}
                     disabled={isSaved || isSaving}
+                    data-sound="none"
                     onClick={() => handleSaveSuggestion(s, key)}
                     className="w-full"
                   >
@@ -518,7 +545,7 @@ export default function RecipesPage() {
         }
         busy={deleting}
         onConfirm={handleConfirmDelete}
-        onCancel={() => setPendingDelete(null)}
+        onCancel={handleDismissDelete}
       />
       {showHowTo && <RecipesHowToTour onClose={closeHowTo} />}
     </div>
