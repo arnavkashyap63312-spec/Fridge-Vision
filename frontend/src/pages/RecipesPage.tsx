@@ -1,6 +1,7 @@
-import { useRef, useState, useMemo, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   AlertCircle,
+  AlertTriangle,
   Bookmark,
   Check,
   Clock,
@@ -11,7 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
-import { aiErrorCopy, generateRecipes } from '../api/client'
+import { aiErrorCopy, checkIngredients, checkRecipeConflicts, generateRecipes } from '../api/client'
 import { useRecipes } from '../hooks/useRecipes'
 import { useFlipLayout } from '../hooks/useFlipLayout'
 import RecipeCard from '../components/RecipeCard'
@@ -23,7 +24,7 @@ import RecipesHowToTour from '../components/RecipesHowTo'
 import { usePageHowTo } from '../hooks/usePageHowTo'
 import { RECIPES_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import { Button, Card, selectClassName } from '../components/ui'
-import type { GeneratedRecipe, Recipe, RecipePayload } from '../api/types'
+import type { DietaryConflict, GeneratedRecipe, Recipe, RecipePayload } from '../api/types'
 import { useSoundEffects } from '../context/useSoundEffects'
 
 type FilterTab = 'all' | 'ready' | 'missing' | 'saved'
@@ -34,6 +35,24 @@ const SUGGESTION_CHIPS = [
   { label: 'High protein', prompt: 'High-protein meal using what I have', meal_type: null },
   { label: 'Breakfast', prompt: 'Easy comforting breakfast idea', meal_type: 'breakfast' },
 ]
+
+const DIETARY_FILTER_OPTIONS: { value: string; label: string }[] = [
+  { value: 'vegetarian', label: 'Vegetarian' },
+  { value: 'vegan', label: 'Vegan' },
+  { value: 'gluten-free', label: 'Gluten-free' },
+  { value: 'dairy-free', label: 'Dairy-free' },
+  { value: 'nut', label: 'Nut' },
+  { value: 'egg', label: 'Egg' },
+  { value: 'shellfish', label: 'Shellfish' },
+  { value: 'soy', label: 'Soy' },
+]
+
+const DIETARY_PREFS_KEY = 'fridge-vision.dietary-filters.v1'
+const CHECK_LABELS_NOTE =
+  'Always check product labels — ingredient lists can change or be incomplete.'
+
+const parseCustomTerms = (raw: string): string[] =>
+  raw.split(',').map((s) => s.trim()).filter(Boolean)
 
 export default function RecipesPage() {
   const { recipes, loading, error, refresh, create, update, remove, toggleSave, choosePhoto, uploadPhoto } =
@@ -66,6 +85,86 @@ export default function RecipesPage() {
   const [pendingDelete, setPendingDelete] = useState<Recipe | null>(null)
   const [deletedRecipeId, setDeletedRecipeId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  const [dietaryPrefs, setDietaryPrefs] = useState<{ filters: string[]; custom: string }>(
+    () => {
+      try {
+        const raw = localStorage.getItem(DIETARY_PREFS_KEY)
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          return { filters: parsed.filters ?? [], custom: parsed.custom ?? '' }
+        }
+      } catch { /* ignore corrupt prefs */ }
+      return { filters: [], custom: '' }
+    },
+  )
+  const [savedConflicts, setSavedConflicts] = useState<Record<string, DietaryConflict[]>>(
+    {},
+  )
+  const [suggestionConflicts, setSuggestionConflicts] = useState<
+    Record<string, DietaryConflict[]>
+  >({})
+
+  const dietaryFilters = dietaryPrefs.filters
+  const customTerms = parseCustomTerms(dietaryPrefs.custom)
+
+  // Persist filter choices so they're remembered on the next visit.
+  useEffect(() => {
+    try {
+      localStorage.setItem(DIETARY_PREFS_KEY, JSON.stringify(dietaryPrefs))
+    } catch { /* ignore */ }
+  }, [dietaryPrefs])
+
+  // Re-check saved recipes against the current filters whenever they change.
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await checkRecipeConflicts(dietaryFilters, customTerms)
+        if (cancelled) return
+        const map: Record<string, DietaryConflict[]> = {}
+        for (const c of res.conflicts) map[c.recipe_id] = c.conflicts
+        setSavedConflicts(map)
+      } catch { /* keep previous flags on error */ }
+    })()
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dietaryFilters, dietaryPrefs.custom])
+
+  const toggleDietaryFilter = (value: string) => {
+    setDietaryPrefs((prev) => ({
+      ...prev,
+      filters: prev.filters.includes(value)
+        ? prev.filters.filter((f) => f !== value)
+        : [...prev.filters, value],
+    }))
+  }
+  const clearDietaryFilters = () => setDietaryPrefs({ filters: [], custom: '' })
+
+  // Re-check the current suggestions live so their badges follow the filters.
+  useEffect(() => {
+    if (!suggestions || suggestions.length === 0) {
+      setSuggestionConflicts({})
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      const entries = await Promise.all(
+        suggestions.map(async (s, idx) => {
+          const key = `${s.title}-${idx}`
+          try {
+            const res = await checkIngredients(s.ingredients, dietaryFilters, parseCustomTerms(dietaryPrefs.custom))
+            return [key, res.conflicts] as const
+          } catch {
+            return [key, s.dietary_conflicts ?? []] as const
+          }
+        }),
+      )
+      if (cancelled) return
+      setSuggestionConflicts(Object.fromEntries(entries))
+    })()
+    return () => { cancelled = true }
+  }, [suggestions, dietaryFilters, dietaryPrefs.custom])
 
   const viewingRecipe = useMemo(
     () =>
@@ -130,7 +229,8 @@ export default function RecipesPage() {
       const results = await generateRecipes({
         user_request: userRequest.trim() || null,
         meal_type: mealType,
-        dietary_filters: [],
+        dietary_filters: dietaryFilters,
+        custom_exclude: customTerms,
       })
       setSuggestions(results.recipes)
       setGenReply(results.reply)
@@ -278,6 +378,60 @@ export default function RecipesPage() {
         </div>
       </div>
 
+      {/* Dietary & allergy filters */}
+      <Card className="space-y-3 border-primary-border/60 bg-primary-soft/40 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-navy">Dietary & allergy filters</h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Recipes are checked in code against your ingredients; saved recipes that
+              conflict are flagged. {CHECK_LABELS_NOTE}
+            </p>
+          </div>
+          {(dietaryFilters.length > 0 || dietaryPrefs.custom) && (
+            <Button variant="ghost" size="sm" onClick={clearDietaryFilters} data-sound="none">
+              Clear filters
+            </Button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {DIETARY_FILTER_OPTIONS.map((opt) => {
+            const active = dietaryFilters.includes(opt.value)
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleDietaryFilter(opt.value)}
+                className={[
+                  'rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors',
+                  active
+                    ? 'border-primary bg-primary text-primary-ink'
+                    : 'border-line bg-surface text-ink hover:bg-surface-hover',
+                ].join(' ')}
+              >
+                {opt.label}
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center">
+          <input
+            type="text"
+            value={dietaryPrefs.custom}
+            onChange={(e) => setDietaryPrefs((p) => ({ ...p, custom: e.target.value }))}
+            placeholder="Custom ingredients to avoid (comma-separated, e.g. celery, olives)"
+            aria-label="Custom ingredients to avoid"
+            className="w-full rounded-[12px] border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15 sm:max-w-md"
+          />
+          <span className="text-[11px] text-muted sm:pl-2">
+            {customTerms.length > 0 ? `Avoiding: ${customTerms.join(', ')}` : 'No custom ingredients'}
+          </span>
+        </div>
+      </Card>
+
       {/* Prompt bar + suggestion chips */}
       <Card className="p-4 sm:p-5 space-y-3">
         <form onSubmit={handlePromptSubmit} className="flex flex-col gap-2.5 sm:flex-row">
@@ -398,6 +552,7 @@ export default function RecipesPage() {
               const key = `${s.title}-${idx}`
               const isSaved = savedSuggestionKeys.includes(key)
               const isSaving = savingKey === key
+              const conflicts = suggestionConflicts[key] ?? s.dietary_conflicts ?? []
               return (
                 <Card key={key} className="flex flex-col justify-between gap-3 p-4">
                   <div className="space-y-2">
@@ -421,6 +576,21 @@ export default function RecipesPage() {
                         {s.missing_ingredients.length > 6
                           ? ` +${s.missing_ingredients.length - 6} more`
                           : ''}
+                      </p>
+                    )}
+                    {conflicts.length > 0 && (
+                      <p className="flex items-start gap-1 text-[11px] font-medium text-urgent-soft-ink">
+                        <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                        <span>
+                          Conflicts with your filters:{' '}
+                          {conflicts
+                            .slice(0, 4)
+                            .map((c) => `${c.ingredient}${c.optional ? ' (optional)' : ''}`)
+                            .join(', ')}
+                          {conflicts.length > 4
+                            ? ` +${conflicts.length - 4} more`
+                            : ''}
+                        </span>
                       </p>
                     )}
                   </div>
@@ -582,6 +752,7 @@ export default function RecipesPage() {
               onEdit={(r) => setEditingRecipe(r)}
               onRequestDelete={(r) => setPendingDelete(r)}
               onToggleSave={handleToggleSave}
+              dietaryConflicts={savedConflicts[recipe.id]}
             />
           ))}
         </ul>

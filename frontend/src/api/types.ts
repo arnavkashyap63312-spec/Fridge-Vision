@@ -185,6 +185,27 @@ export interface RecipeGenerateRequest {
   user_request?: string | null
   meal_type?: string | null
   dietary_filters?: string[]
+  custom_exclude?: string[]
+}
+
+export interface DietaryConflict {
+  filter: string
+  ingredient: string
+  optional?: boolean
+}
+
+export interface RecipeConflict {
+  recipe_id: string
+  title: string
+  conflicts: DietaryConflict[]
+}
+
+export interface RecipeConflictsResponse {
+  conflicts: RecipeConflict[]
+}
+
+export interface IngredientCheckResponse {
+  conflicts: DietaryConflict[]
 }
 
 export interface GeneratedRecipe {
@@ -196,6 +217,7 @@ export interface GeneratedRecipe {
   ingredients: RecipeIngredient[]
   can_make?: boolean
   missing_ingredients?: string[]
+  dietary_conflicts?: DietaryConflict[]
 }
 
 export interface RecipeGenerateResponse {

@@ -17,6 +17,9 @@ import type {
   Recipe,
   RecipeCookResponse,
   RecipeCookUpdate,
+  RecipeIngredient,
+  IngredientCheckResponse,
+  RecipeConflictsResponse,
   RecipeGenerateRequest,
   RecipeGenerateResponse,
   RecipePayload,
@@ -205,6 +208,26 @@ export const deleteRecipe = (id: string) =>
 
 export const generateRecipes = (payload: RecipeGenerateRequest) =>
   request<RecipeGenerateResponse>('/recipes/generate', json('POST', payload))
+
+export const checkRecipeConflicts = (
+  dietaryFilters: string[],
+  customExclude: string[],
+) =>
+  request<RecipeConflictsResponse>('/recipes/conflicts', json('POST', {
+    dietary_filters: dietaryFilters,
+    custom_exclude: customExclude,
+  }))
+
+export const checkIngredients = (
+  ingredients: RecipeIngredient[],
+  dietaryFilters: string[],
+  customExclude: string[],
+) =>
+  request<IngredientCheckResponse>('/recipes/check-ingredients', json('POST', {
+    ingredients,
+    dietary_filters: dietaryFilters,
+    custom_exclude: customExclude,
+  }))
 
 export const cookRecipe = (id: string, updates: RecipeCookUpdate[]) =>
   request<RecipeCookResponse>(`/recipes/${id}/cook`, json('POST', { updates }))

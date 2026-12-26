@@ -1,5 +1,5 @@
-import { Bookmark, Clock, Pencil, Trash2 } from 'lucide-react'
-import type { Recipe } from '../api/types'
+import { AlertTriangle, Bookmark, Clock, Pencil, Trash2 } from 'lucide-react'
+import type { DietaryConflict, Recipe } from '../api/types'
 import RecipeImage from './RecipeImage'
 import { Button } from './ui'
 
@@ -9,6 +9,7 @@ interface Props {
   onEdit: (recipe: Recipe) => void
   onRequestDelete: (recipe: Recipe) => void
   onToggleSave: (recipe: Recipe) => void
+  dietaryConflicts?: DietaryConflict[]
 }
 
 export default function RecipeCard({
@@ -17,6 +18,7 @@ export default function RecipeCard({
   onEdit,
   onRequestDelete,
   onToggleSave,
+  dietaryConflicts,
 }: Props) {
   const inFridgeCount = recipe.ingredients.filter((i) => i.in_fridge).length
   const missingCount = recipe.ingredients.filter((i) => !i.in_fridge && !i.optional).length
@@ -76,6 +78,22 @@ export default function RecipeCard({
               {missingCount === 0 ? '0 missing' : `${missingCount} missing`}
             </span>
           </div>
+
+          {dietaryConflicts && dietaryConflicts.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px]">
+              <AlertTriangle size={12} className="text-urgent-soft-ink shrink-0" />
+              <span className="font-medium text-urgent-soft-ink">
+                Conflicts with your filters:
+              </span>
+              <span className="text-urgent-soft-ink">
+                {dietaryConflicts
+                  .slice(0, 4)
+                  .map((c) => `${c.ingredient}${c.optional ? ' (optional)' : ''}`)
+                  .join(', ')}
+                {dietaryConflicts.length > 4 ? ` +${dietaryConflicts.length - 4} more` : ''}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Footer actions */}
