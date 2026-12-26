@@ -185,17 +185,28 @@ def apply_estimates(
             }
         else:
             # Either a date typed by the user or a deliberate "No date".
+            if spec.expiration_date:
+                storage_note = None
+            else:
+                # No expiration date is being saved (the user removed an
+                # estimate or chose "No date"). Re-derive the local FoodKeeper
+                # match so a stale match-based note from a removed estimate is
+                # cleared, while the "no match" notice is preserved. AI is
+                # never used on save; this only reads the bundled dataset.
+                has_match = (
+                    foodkeeper.match_foodkeeper(
+                        item.item_name, item.category, allow_ai=False
+                    )
+                    is not None
+                )
+                storage_note = None if has_match else _clean_storage_note(spec.storage_note)
             fields = {
                 "expiration_date": spec.expiration_date,
                 "expiration_is_estimated": False,
                 "foodkeeper_id": None,
                 "foodkeeper_name": None,
                 "foodkeeper_match_method": None,
-                "storage_note": (
-                    None
-                    if spec.expiration_date
-                    else _clean_storage_note(spec.storage_note)
-                ),
+                "storage_note": storage_note,
             }
         prepared.append((item, spec, fields))
 
