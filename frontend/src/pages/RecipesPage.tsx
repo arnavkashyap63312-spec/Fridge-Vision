@@ -378,62 +378,8 @@ export default function RecipesPage() {
         </div>
       </div>
 
-      {/* Dietary & allergy filters */}
-      <Card className="space-y-3 border-primary-border/60 bg-primary-soft/40 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-navy">Dietary & allergy filters</h2>
-            <p className="mt-0.5 text-xs text-muted">
-              Recipes are checked in code against your ingredients; saved recipes that
-              conflict are flagged. {CHECK_LABELS_NOTE}
-            </p>
-          </div>
-          {(dietaryFilters.length > 0 || dietaryPrefs.custom) && (
-            <Button variant="ghost" size="sm" onClick={clearDietaryFilters} data-sound="none">
-              Clear filters
-            </Button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {DIETARY_FILTER_OPTIONS.map((opt) => {
-            const active = dietaryFilters.includes(opt.value)
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => toggleDietaryFilter(opt.value)}
-                className={[
-                  'rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors',
-                  active
-                    ? 'border-primary bg-primary text-primary-ink'
-                    : 'border-line bg-surface text-ink hover:bg-surface-hover',
-                ].join(' ')}
-              >
-                {opt.label}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center">
-          <input
-            type="text"
-            value={dietaryPrefs.custom}
-            onChange={(e) => setDietaryPrefs((p) => ({ ...p, custom: e.target.value }))}
-            placeholder="Custom ingredients to avoid (comma-separated, e.g. celery, olives)"
-            aria-label="Custom ingredients to avoid"
-            className="w-full rounded-[12px] border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15 sm:max-w-md"
-          />
-          <span className="text-[11px] text-muted sm:pl-2">
-            {customTerms.length > 0 ? `Avoiding: ${customTerms.join(', ')}` : 'No custom ingredients'}
-          </span>
-        </div>
-      </Card>
-
       {/* Prompt bar + suggestion chips */}
-      <Card className="p-4 sm:p-5 space-y-3">
+      <Card className="space-y-3 p-4 sm:p-5">
         <form onSubmit={handlePromptSubmit} className="flex flex-col gap-2.5 sm:flex-row">
           <input
             type="text"
@@ -513,6 +459,60 @@ export default function RecipesPage() {
             <span>{saveError}</span>
           </div>
         )}
+
+        {/* Dietary & allergy filters */}
+        <div className="space-y-3 border-t border-line pt-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-navy">Dietary & allergy filters</h2>
+              <p className="mt-0.5 text-xs text-muted">
+                Recipes are checked in code against your ingredients; saved recipes that
+                conflict are flagged. {CHECK_LABELS_NOTE}
+              </p>
+            </div>
+            {(dietaryFilters.length > 0 || dietaryPrefs.custom) && (
+              <Button variant="ghost" size="sm" onClick={clearDietaryFilters} data-sound="none">
+                Clear filters
+              </Button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {DIETARY_FILTER_OPTIONS.map((opt) => {
+              const active = dietaryFilters.includes(opt.value)
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleDietaryFilter(opt.value)}
+                  className={[
+                    'rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors',
+                    active
+                      ? 'border-primary bg-primary text-primary-ink'
+                      : 'border-line bg-surface text-ink hover:bg-surface-hover',
+                  ].join(' ')}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center">
+            <input
+              type="text"
+              value={dietaryPrefs.custom}
+              onChange={(e) => setDietaryPrefs((p) => ({ ...p, custom: e.target.value }))}
+              placeholder="Custom ingredients to avoid (comma-separated, e.g. celery, olives)"
+              aria-label="Custom ingredients to avoid"
+              className="w-full rounded-[12px] border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15 sm:max-w-md"
+            />
+            <span className="text-[11px] text-muted sm:pl-2">
+              {customTerms.length > 0 ? `Avoiding: ${customTerms.join(', ')}` : 'No custom ingredients'}
+            </span>
+          </div>
+        </div>
       </Card>
 
       {/* Inline AI suggestions (images are NOT generated until saved to library) */}

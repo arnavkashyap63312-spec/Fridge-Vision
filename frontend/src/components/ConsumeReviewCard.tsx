@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   HelpCircle,
+  Info,
   Loader2,
   Package,
   SearchX,
@@ -65,6 +66,7 @@ export interface ConsumeRow {
   amountError: string | null
   overflowError: string | null
   ready: boolean
+  included: boolean
   remaining: number | null
   displayBefore: string | null
   displayAfter: string | null
@@ -87,6 +89,8 @@ interface Props {
     pkgUnit: string,
   ) => Promise<void>
   onRemove: (localId: string) => void
+  showFridgeCheck: boolean
+  onToggleIncluded: (localId: string) => void
 }
 
 function optionLabel(item: ConsumeEntryItem): string {
@@ -108,10 +112,12 @@ function lowerFirst(text: string): string {
 
 function QuickAmountButton({
   active,
+  disabled,
   onClick,
   children,
 }: {
   active: boolean
+  disabled?: boolean
   onClick: () => void
   children: ReactNode
 }) {
@@ -119,12 +125,15 @@ function QuickAmountButton({
     <button
       type="button"
       aria-pressed={active}
+      disabled={disabled}
       onClick={onClick}
       className={[
         'inline-flex min-h-8 cursor-pointer items-center rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors',
-        active
-          ? 'border-primary bg-primary-soft font-semibold text-primary-soft-ink'
-          : 'border-line bg-surface text-muted hover:border-line-strong hover:bg-surface-hover hover:text-ink',
+        disabled
+          ? 'cursor-not-allowed opacity-40'
+          : active
+            ? 'border-primary bg-primary-soft font-semibold text-primary-soft-ink'
+            : 'border-line bg-surface text-muted hover:border-line-strong hover:bg-surface-hover hover:text-ink',
       ].join(' ')}
     >
       {children}
@@ -143,6 +152,8 @@ export default function ConsumeReviewCard({
   onUnitChange,
   onSavePackageSize,
   onRemove,
+  showFridgeCheck,
+  onToggleIncluded,
 }: Props) {
   const { entry, item } = row
   const selectId = `consume-item-${entry.localId}`
@@ -236,8 +247,9 @@ export default function ConsumeReviewCard({
   const fallbackBeforeLabel = invDisplay.primary
   const beforeLabel = row.displayBefore ?? fallbackBeforeLabel
   const half = Math.round((item.quantity / 2) * 100) / 100
-  const willRemove = row.ready && row.remaining !== null && row.remaining <= 0
-  const afterLabel = row.ready
+  const counted = row.included && row.ready
+  const willRemove = counted && row.remaining !== null && row.remaining <= 0
+  const afterLabel = counted
     ? row.displayAfter ??
       (row.remaining !== null ? formatQuantityUnit(row.remaining, item.unit) : '—')
     : '—'
@@ -289,7 +301,12 @@ export default function ConsumeReviewCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="break-words text-sm font-semibold text-navy">{item.name}</p>
-            {hasError ? (
+            {!row.included ? (
+              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-neutral-border bg-neutral-soft px-2 py-0.5 text-[10.5px] font-medium text-neutral-soft-ink">
+                <Info size={11} />
+                Outside the fridge
+              </span>
+            ) : hasError ? (
               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-urgent-border bg-urgent-soft px-2 py-0.5 text-[10.5px] font-medium text-urgent-soft-ink">
                 <AlertCircle size={11} />
                 Check amount
@@ -314,6 +331,18 @@ export default function ConsumeReviewCard({
                 <HelpCircle size={11} />
                 Needs amount
               </span>
+            )}
+            {showFridgeCheck && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-ink">
+                <input
+                  type="checkbox"
+                  checked={row.included}
+                  onChange={() => onToggleIncluded(entry.localId)}
+                  aria-label={`${item.name} came from my fridge`}
+                  className="h-3.5 w-3.5 cursor-pointer rounded border-line-strong accent-[var(--primary)]"
+                />
+                From my fridge
+              </label>
             )}
           </div>
           <p className="mt-0.5 break-words text-xs text-muted">
@@ -496,8 +525,9 @@ export default function ConsumeReviewCard({
                 placeholder="e.g. 2"
                 value={entry.amountInput}
                 onChange={(event) => onAmount(entry.localId, event.target.value)}
+                disabled={!row.included}
                 aria-invalid={hasError}
-                className={`${inputClassName} min-w-0 flex-1`}
+                className={`${inputClassName} min-w-0 flex-1 disabled:opacity-50`}
               />
               <div className="relative shrink-0">
                 <select
@@ -505,7 +535,8 @@ export default function ConsumeReviewCard({
                   aria-label={`Unit for ${item.name}`}
                   value={activeUnit}
                   onChange={(event) => onUnitChange(entry.localId, event.target.value)}
-                  className={`${selectClassName} appearance-none pr-8 min-h-[42px]`}
+                  disabled={!row.included}
+                  className={`${selectClassName} appearance-none pr-8 min-h-[42px] disabled:opacity-50`}
                 >
                   {unitOptions.map((u) => (
                     <option key={u} value={u}>
@@ -520,6 +551,7 @@ export default function ConsumeReviewCard({
             <div className="mt-2 flex flex-wrap gap-1.5">
               {item.quantity > 1 && (
                 <QuickAmountButton
+                  disabled={!row.included}
                   active={
                     activeUnit.toLowerCase() === item.unit.toLowerCase() &&
                     row.amount !== null &&
@@ -535,6 +567,7 @@ export default function ConsumeReviewCard({
               )}
               {item.quantity > 2 && (
                 <QuickAmountButton
+                  disabled={!row.included}
                   active={
                     activeUnit.toLowerCase() === item.unit.toLowerCase() &&
                     row.amount !== null &&
@@ -549,6 +582,7 @@ export default function ConsumeReviewCard({
                 </QuickAmountButton>
               )}
               <QuickAmountButton
+                disabled={!row.included}
                 active={
                   activeUnit.toLowerCase() === item.unit.toLowerCase() &&
                   row.amount !== null &&
@@ -603,6 +637,18 @@ export default function ConsumeReviewCard({
             <AlertCircle size={15} className="mt-0.5 shrink-0" />
             <span>{row.overflowError ?? row.amountError}</span>
           </p>
+        ) : !row.included ? (
+          <div className="flex items-start gap-2 rounded-[12px] border border-neutral-border bg-neutral-soft px-3.5 py-2.5 text-xs text-neutral-soft-ink">
+            <Info size={15} className="mt-0.5 shrink-0" />
+            <div>
+              <p className="font-medium">
+                Outside the fridge — this ingredient won’t be subtracted.
+              </p>
+              <p className="mt-0.5 opacity-80">
+                Tick “From my fridge” if some of it came from your fridge.
+              </p>
+            </div>
+          </div>
         ) : !entry.needsPackageSize && !row.ready && row.question ? (
           <div className="flex items-start gap-2 rounded-[12px] border border-soon-border bg-soon-soft px-3.5 py-2.5 text-xs text-soon-soft-ink">
             <HelpCircle size={15} className="mt-0.5 shrink-0" />

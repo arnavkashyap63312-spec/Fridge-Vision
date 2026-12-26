@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
+  Info,
   Loader2,
   PencilLine,
   Plus,
@@ -13,12 +14,18 @@ import {
   aiErrorCopy,
   calculateConsume,
   confirmConsume,
+  estimateDish,
   listItems,
   previewConsume,
   undoConsume,
   updatePackageSize,
 } from '../api/client'
-import type { ConsumePreviewEntry, ConsumeUndoSnapshot, FridgeItem } from '../api/types'
+import type {
+  ConsumeDishIngredientRow,
+  ConsumePreviewEntry,
+  ConsumeUndoSnapshot,
+  FridgeItem,
+} from '../api/types'
 import ConsumeReviewCard, {
   type ConsumeEntryItem,
   type ConsumeReviewEntry,
@@ -253,11 +260,43 @@ function mapPreviewEntry(entry: ConsumePreviewEntry, index: number): ConsumeRevi
   }
 }
 
+function mapDishEstimateEntry(
+  row: ConsumeDishIngredientRow,
+  index: number,
+): ConsumeReviewEntry {
+  const amount = row.requested_quantity ?? row.amount_consumed
+  return {
+    localId: `dish-estimate-${Date.now()}-${index}`,
+    spokenText: row.name,
+    itemId: row.matched_item_id ?? null,
+    fallbackItem: null,
+    amountInput: amount !== null ? String(amount) : '',
+    unitInput: row.requested_unit ?? row.matched_item_unit ?? '',
+    convertedAmount: row.amount_consumed,
+    quantityAfter: null,
+    displayUnit: null,
+    displayBefore: null,
+    displayAmount: null,
+    displayAfter: null,
+    needsPackageSize: Boolean(row.needs_package_size),
+    needsConversion: Boolean(row.needs_conversion),
+    suggestedPackageUnit: row.suggested_package_unit ?? null,
+    clarification: row.status_message ?? null,
+    unsure: row.amount_consumed === null,
+    alternativeItemIds: [],
+    suggestedItemId: null,
+    suggestionReason: null,
+  }
+}
+
 export default function ConsumePage({ onNavigateToAdd }: Props) {
   const { playSound } = useSoundEffects()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(CONSUME_HOWTO_STORAGE_KEY)
 
   const [text, setText] = useState('')
+  const [dishMode, setDishMode] = useState(false)
+  const [outsideFridge, setOutsideFridge] = useState(false)
+  const [uncheckIds, setUncheckIds] = useState<Set<string>>(new Set())
   const [matching, setMatching] = useState(false)
   const matchingRef = useRef(false)
   const [matchError, setMatchError] = useState<string | null>(null)
@@ -291,6 +330,31 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
       setInventoryLoaded(true)
     }
   }, [])
+
+  const resetReview = useCallback((keepText = true) => {
+    setEntries(null)
+    setSubmittedText(null)
+    setUncheckIds(new Set())
+    setConfirmError(null)
+    setUndoneNotice(null)
+    if (!keepText) setText('')
+  }, [])
+
+  const toggleIncluded = (localId: string) => {
+    setUncheckIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(localId)) next.delete(localId)
+      else next.add(localId)
+      return next
+    })
+  }
+
+  const updateDishMode = (next: boolean) => {
+    if (next === dishMode) return
+    setDishMode(next)
+    setOutsideFridge(false)
+    resetReview()
+  }
 
   useEffect(() => {
     void refreshInventory()
@@ -329,6 +393,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
         ? byId.get(entry.itemId) ??
           (entry.fallbackItem?.id === entry.itemId ? entry.fallbackItem : null)
         : null
+      const included = !outsideFridge || !uncheckIds.has(entry.localId)
       const amount = parseAmountInput(entry.amountInput)
       const isSameUnit =
         item !== null &&
@@ -362,12 +427,20 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
         }
       }
 
-      return { entry, item, amount, convertedAmount, amountError, individualReady }
+      return {
+        entry,
+        item,
+        amount,
+        convertedAmount,
+        amountError,
+        individualReady,
+        included,
+      }
     })
 
     const totals = new Map<string, number>()
     for (const row of base) {
-      if (row.item && row.individualReady && row.convertedAmount !== null) {
+      if (row.item && row.included && row.individualReady && row.convertedAmount !== null) {
         totals.set(
           row.item.id,
           Math.round(((totals.get(row.item.id) ?? 0) + row.convertedAmount) * 1e6) / 1e6,
@@ -375,7 +448,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
       }
     }
 
-    return base.map(({ entry, item, amount, convertedAmount, amountError, individualReady }) => {
+    return base.map(({ entry, item, amount, convertedAmount, amountError, individualReady, included }) => {
       if (!item) {
         return {
           entry,
@@ -385,6 +458,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
           amountError: null,
           overflowError: null,
           ready: false,
+          included,
           remaining: null,
           displayBefore: null,
           displayAfter: null,
@@ -400,7 +474,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
         individualReady && total > item.quantity + 1e-4
           ? `Together, your ${item.name} amounts add up to ${formatQuantityUnit(total, item.unit)}, more than the ${formatQuantityUnit(item.quantity, item.unit)} you have.`
           : null
-      const ready = individualReady && !overflowError
+      const ready = included && individualReady && !overflowError
       const rawRemaining = ready ? Math.max(0, Math.round((item.quantity - total) * 1e6) / 1e6) : null
       const remaining = rawRemaining !== null && rawRemaining <= 1e-5 ? 0 : rawRemaining
       const invDisp = formatInventoryDisplay(
@@ -445,6 +519,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
         amountError,
         overflowError,
         ready,
+        included,
         remaining,
         displayBefore: entry.displayBefore ?? invDisp.primary,
         displayAfter: entry.displayAfter ?? null,
@@ -454,11 +529,13 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
         alternatives,
       }
     })
-  }, [entries, pickerItems])
+  }, [entries, pickerItems, outsideFridge, uncheckIds])
 
   const activeRows = rows.filter((row) => row.item !== null)
-  const pendingRows = activeRows.filter((row) => !row.ready)
-  const readyRows = activeRows.filter((row) => row.ready)
+  const includedRows = activeRows.filter((row) => row.included)
+  const pendingRows = includedRows.filter((row) => !row.ready)
+  const readyRows = includedRows.filter((row) => row.ready)
+  const excludedRows = activeRows.filter((row) => !row.included)
   const notFoundRows = rows.filter((row) => row.item === null)
   const readyItemIds = new Set(readyRows.map((row) => row.item!.id))
   const removedItemIds = new Set(
@@ -485,12 +562,18 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
     setUndoneNotice(null)
     setEntries(null)
     setSubmittedText(null)
+    setUncheckIds(new Set())
 
     try {
-      const response = await previewConsume(cleaned)
-      const mapped = response.entries.map(mapPreviewEntry)
-      setSubmittedText(cleaned)
-      setEntries(mapped)
+      if (dishMode) {
+        const response = await estimateDish(cleaned, outsideFridge ? 'elsewhere' : 'fridge')
+        setSubmittedText(`${response.dish_name} — ${cleaned}`)
+        setEntries(response.ingredients.map(mapDishEstimateEntry))
+      } else {
+        const response = await previewConsume(cleaned)
+        setSubmittedText(cleaned)
+        setEntries(response.entries.map(mapPreviewEntry))
+      }
       playSound('scanDone')
       void refreshInventory()
     } catch (err) {
@@ -833,6 +916,9 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
     setEntries(null)
     setSubmittedText(null)
     setText('')
+    setDishMode(false)
+    setOutsideFridge(false)
+    setUncheckIds(new Set())
     window.setTimeout(() => textareaRef.current?.focus(), 0)
   }
 
@@ -847,8 +933,9 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
             Consume
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Tell us what you ate. We’ll match it to your fridge — nothing changes until you
-            confirm.
+            {dishMode
+              ? 'Name the dish and we’ll estimate its ingredients from your fridge — nothing changes until you confirm.'
+              : 'Tell us what you ate. We’ll match it to your fridge — nothing changes until you confirm.'}
           </p>
         </div>
         <HowToHelpButton
@@ -1018,6 +1105,44 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                 </p>
               </div>
 
+              <fieldset className="space-y-2 rounded-[12px] border border-line bg-bg/50 p-3">
+                <legend className="sr-only">Dish and origin options</legend>
+                <label className="flex cursor-pointer items-start gap-2.5 text-xs font-medium text-ink">
+                  <input
+                    type="checkbox"
+                    checked={dishMode}
+                    onChange={(event) => updateDishMode(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-line-strong accent-[var(--primary)]"
+                  />
+                  <span>
+                    <span className="font-semibold">I ate a dish</span>
+                    <span className="mt-0.5 block text-[11px] font-normal text-muted">
+                      e.g. “mac and cheese” — estimate its ingredients instead of matching a
+                      single item.
+                    </span>
+                  </span>
+                </label>
+                {dishMode && (
+                  <label className="flex cursor-pointer items-start gap-2.5 border-t border-line pt-2 text-xs font-medium text-ink">
+                    <input
+                      type="checkbox"
+                      checked={outsideFridge}
+                      onChange={(event) => setOutsideFridge(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-line-strong accent-[var(--primary)]"
+                    />
+                    <span>
+                      <span className="font-semibold">
+                        Some ingredients came from outside my fridge
+                      </span>
+                      <span className="mt-0.5 block text-[11px] font-normal text-muted">
+                        Off means everything came from your fridge and will be subtracted.
+                        You can uncheck ingredients after estimating.
+                      </span>
+                    </span>
+                  </label>
+                )}
+              </fieldset>
+
               <textarea
                 ref={textareaRef}
                 id="consume-text"
@@ -1109,7 +1234,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                   ) : (
                     <>
                       <Sparkles size={16} />
-                      <span>Match with AI</span>
+                      <span>{dishMode ? 'Estimate ingredients' : 'Match with AI'}</span>
                     </>
                   )}
                 </Button>
@@ -1205,11 +1330,12 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                   {notFoundRows.length > 0 && (
                     <div>
                       <h3 className="font-display text-base font-semibold tracking-[-0.01em] text-navy">
-                        Matched to your fridge
+                        {dishMode ? 'Ingredients from your dish' : 'Matched to your fridge'}
                       </h3>
                       <p className="text-xs text-muted">
-                        Check the item and amount. You can switch items or change amounts
-                        before confirming.
+                        {dishMode
+                          ? 'These are the fridge items in the estimate. Check the item and amount before confirming.'
+                          : 'Check the item and amount. You can switch items or change amounts before confirming.'}
                       </p>
                     </div>
                   )}
@@ -1223,6 +1349,8 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                       onUnitChange={handleUnitChange}
                       onSavePackageSize={handleSavePackageSize}
                       onRemove={handleRemove}
+                      showFridgeCheck={outsideFridge}
+                      onToggleIncluded={toggleIncluded}
                     />
                   ))}
                 </div>
@@ -1232,11 +1360,12 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                 <div className="space-y-3">
                   <div>
                     <h3 className="font-display text-base font-semibold tracking-[-0.01em] text-navy">
-                      Not found in your fridge
+                      {dishMode ? 'Not in your fridge' : 'Not found in your fridge'}
                     </h3>
                     <p className="text-xs text-muted">
-                      These won’t be changed. Pick an item if one of yours is a match, or
-                      remove them.
+                      {dishMode
+                        ? 'These ingredients aren’t in your fridge and won’t be subtracted. Pick an item if one of yours is a match, or remove them.'
+                        : 'These won’t be changed. Pick an item if one of yours is a match, or remove them.'}
                     </p>
                   </div>
                   {notFoundRows.map((row) => (
@@ -1249,11 +1378,15 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                         onUnitChange={handleUnitChange}
                         onSavePackageSize={handleSavePackageSize}
                         onRemove={handleRemove}
+                        showFridgeCheck={outsideFridge}
+                        onToggleIncluded={toggleIncluded}
                       />
-                      <DishEstimateCard
-                        spokenText={row.entry.spokenText}
-                        onAddRows={handleAddDishRows}
-                      />
+                      {!dishMode && (
+                        <DishEstimateCard
+                          spokenText={row.entry.spokenText}
+                          onAddRows={handleAddDishRows}
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1282,6 +1415,17 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                           Answer or remove the highlighted{' '}
                           {pendingRows.length === 1 ? 'item' : `${pendingRows.length} items`}{' '}
                           above to confirm.
+                        </span>
+                      </p>
+                    )}
+
+                    {excludedRows.length > 0 && (
+                      <p className="flex items-start gap-2 text-xs text-muted">
+                        <Info size={14} className="mt-0.5 shrink-0" />
+                        <span>
+                          {excludedRows.length}{' '}
+                          {excludedRows.length === 1 ? 'ingredient is' : 'ingredients are'}{' '}
+                          marked outside the fridge and won’t be subtracted.
                         </span>
                       </p>
                     )}
