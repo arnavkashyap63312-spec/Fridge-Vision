@@ -4,7 +4,7 @@ from typing import List
 from datetime import date, datetime
 
 from app.core.database import get_db
-from app.schemas.fridge import FridgeItemResponse, FridgeItemPayload
+from app.schemas.fridge import FridgeItemResponse, FridgeItemPayload, PackageSizePayload
 from app.schemas.spoilage import (
     SpoilageActionRequest,
     SpoilageActionResponse,
@@ -24,6 +24,8 @@ def _apply_new_item_payload(item: FridgeItemModel, payload: FridgeItemPayload) -
     item.category = payload.category
     item.quantity = payload.quantity
     item.unit = payload.unit
+    item.package_size_quantity = payload.package_size_quantity
+    item.package_size_unit = payload.package_size_unit
     item.image_url = payload.image_url
     item.expiration_date = payload.expiration_date
     item.expiration_is_estimated = bool(
@@ -159,6 +161,10 @@ def update_item(item_id: str, payload: FridgeItemPayload, db: Session = Depends(
     db_item.category = payload.category
     db_item.quantity = payload.quantity
     db_item.unit = payload.unit
+    if "package_size_quantity" in fields_set:
+        db_item.package_size_quantity = payload.package_size_quantity
+    if "package_size_unit" in fields_set:
+        db_item.package_size_unit = payload.package_size_unit
     db_item.image_url = payload.image_url
     db_item.icon_key = payload.icon_key
     db_item.storage_location = next_storage
@@ -210,6 +216,37 @@ def update_item(item_id: str, payload: FridgeItemPayload, db: Session = Depends(
     else:
         logger.info("updated item %s (quantity=%s)", item_id, db_item.quantity)
 
+    return db_item
+
+
+# ---------------------------------------------------------------------
+# ENDPOINT 3b: PATCH /fridge-items/{item_id}/package-size
+# Save package size (e.g. 1 carton = 12 eggs) without touching other fields.
+# ---------------------------------------------------------------------
+@router.patch("/fridge-items/{item_id}/package-size", response_model=FridgeItemResponse)
+def update_package_size(
+    item_id: str,
+    payload: PackageSizePayload,
+    db: Session = Depends(get_db),
+):
+    db_item = db.query(FridgeItemModel).filter(FridgeItemModel.id == item_id).first()
+    if not db_item:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Item not found in the fridge",
+        )
+    db_item.package_size_quantity = float(payload.package_size_quantity)
+    db_item.package_size_unit = payload.package_size_unit.strip()
+    db_item.updated_at = datetime.now().isoformat()
+    db.commit()
+    db.refresh(db_item)
+    logger.info(
+        "Saved package size for %s: 1 %s = %g %s",
+        db_item.item_name,
+        db_item.unit,
+        db_item.package_size_quantity,
+        db_item.package_size_unit,
+    )
     return db_item
 
 

@@ -49,6 +49,8 @@ export interface FridgeItemPayload {
   category: string
   quantity: number
   unit: string
+  package_size_quantity?: number | null
+  package_size_unit?: string | null
   image_url?: string | null
   expiration_date?: string | null // YYYY-MM-DD
   expiration_is_estimated?: boolean
@@ -87,6 +89,44 @@ export interface RecipeIngredient {
   unit?: string | null
   optional?: boolean
   in_fridge?: boolean
+  enough?: boolean | null
+  availability_status?: string
+  matched_item_id?: string | null
+  matched_item_name?: string | null
+  matched_item_unit?: string | null
+  available_quantity?: number | null
+  package_size_quantity?: number | null
+  package_size_unit?: string | null
+  available_display?: string | null
+  needed_display?: string | null
+  after_display?: string | null
+  amount_to_deduct?: number | null
+  needs_package_size?: boolean
+  needs_conversion?: boolean
+  suggested_package_unit?: string | null
+  status_message?: string | null
+}
+
+export interface RecipeCookUpdate {
+  item_id: string
+  amount_consumed: number
+}
+
+export interface RecipeCookChange {
+  item_id: string
+  item_name: string
+  unit: string
+  quantity_before: number
+  quantity_after: number
+  display_before?: string | null
+  display_after?: string | null
+  removed: boolean
+}
+
+export interface RecipeCookResponse {
+  message: string
+  changes: RecipeCookChange[]
+  undo: ConsumeUndoSnapshot[]
 }
 
 export interface ExtractedFridgeItem {
@@ -94,6 +134,8 @@ export interface ExtractedFridgeItem {
   category: string
   quantity: number
   unit: string
+  package_size_quantity?: number | null
+  package_size_unit?: string | null
   expiration_date?: string | null
   expiration_is_estimated: boolean
   icon_key?: string | null
@@ -155,7 +197,11 @@ export interface GeneratedRecipe {
 
 // Mirrors app/schemas/consume.py. Keep in sync when the backend changes.
 
-export type ConsumeStatus = 'ready' | 'needs_clarification' | 'not_found'
+export type ConsumeStatus =
+  | 'ready'
+  | 'needs_clarification'
+  | 'needs_package_size'
+  | 'not_found'
 
 export interface ConsumePreviewEntry {
   id: string
@@ -166,14 +212,51 @@ export interface ConsumePreviewEntry {
   category: string | null
   icon_key: string | null
   unit: string | null
+  package_size_quantity?: number | null
+  package_size_unit?: string | null
   quantity_before: number | null
+  requested_quantity?: number | null
+  requested_unit?: string | null
   amount_consumed: number | null
   quantity_after: number | null
+  display_unit?: string | null
+  display_before?: string | null
+  display_amount?: string | null
+  display_after?: string | null
+  needs_package_size?: boolean
+  needs_conversion?: boolean
+  suggested_package_unit?: string | null
   unsure: boolean
   clarification: string | null
   alternative_item_ids: string[]
   suggested_item_id: string | null
   suggestion_reason: string | null
+}
+
+export interface ConsumeCalculateRequest {
+  item_id: string
+  requested_quantity: number
+  requested_unit: string
+}
+
+export interface ConsumeCalculateResponse {
+  status: ConsumeStatus
+  item_id: string
+  item_name: string
+  item_unit: string
+  package_size_quantity: number | null
+  package_size_unit: string | null
+  quantity_before: number
+  amount_consumed: number | null
+  quantity_after: number | null
+  display_unit: string | null
+  display_before: string | null
+  display_amount: string | null
+  display_after: string | null
+  needs_package_size: boolean
+  needs_conversion: boolean
+  suggested_package_unit: string | null
+  message: string | null
 }
 
 export interface ConsumePreviewResponse {

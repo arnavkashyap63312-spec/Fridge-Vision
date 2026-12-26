@@ -9,7 +9,14 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react'
-import { confirmConsume, listItems, previewConsume, undoConsume } from '../api/client'
+import {
+  calculateConsume,
+  confirmConsume,
+  listItems,
+  previewConsume,
+  undoConsume,
+  updatePackageSize,
+} from '../api/client'
 import type { ConsumePreviewEntry, ConsumeUndoSnapshot, FridgeItem } from '../api/types'
 import ConsumeReviewCard, {
   type ConsumeEntryItem,
@@ -23,7 +30,7 @@ import { Button, Card, inputClassName } from '../components/ui'
 import { useSoundEffects } from '../context/useSoundEffects'
 import { usePageHowTo } from '../hooks/usePageHowTo'
 import { normalizeCategory } from '../utils/categories'
-import { formatQuantityUnit } from '../utils/format'
+import { formatInventoryDisplay, formatQuantityUnit } from '../utils/format'
 import { CONSUME_HOWTO_STORAGE_KEY } from '../utils/howTo'
 
 interface Props {
@@ -36,8 +43,13 @@ interface ConsumeChange {
   category: string
   iconKey: string | null
   unit: string
+  packageSizeQuantity?: number | null
+  packageSizeUnit?: string | null
   quantityBefore: number
   quantityAfter: number
+  displayBefore?: string | null
+  displayAfter?: string | null
+  displayEaten?: string | null
   removed: boolean
 }
 
@@ -77,7 +89,13 @@ function isValidEntryItem(value: unknown): value is ConsumeEntryItem {
     typeof value.unit === 'string' &&
     typeof value.quantity === 'number' &&
     Number.isFinite(value.quantity) &&
-    (value.expirationDate === null || typeof value.expirationDate === 'string')
+    (value.expirationDate === null || typeof value.expirationDate === 'string') &&
+    (value.packageSizeQuantity === undefined ||
+      value.packageSizeQuantity === null ||
+      typeof value.packageSizeQuantity === 'number') &&
+    (value.packageSizeUnit === undefined ||
+      value.packageSizeUnit === null ||
+      typeof value.packageSizeUnit === 'string')
   )
 }
 
@@ -89,6 +107,7 @@ function isValidReviewEntry(value: unknown): value is ConsumeReviewEntry {
     (value.itemId === null || typeof value.itemId === 'string') &&
     (value.fallbackItem === null || isValidEntryItem(value.fallbackItem)) &&
     typeof value.amountInput === 'string' &&
+    typeof value.unitInput === 'string' &&
     (value.clarification === null || typeof value.clarification === 'string') &&
     typeof value.unsure === 'boolean' &&
     Array.isArray(value.alternativeItemIds) &&
@@ -186,19 +205,44 @@ function mapPreviewEntry(entry: ConsumePreviewEntry, index: number): ConsumeRevi
         unit: entry.unit as string,
         quantity: entry.quantity_before as number,
         expirationDate: null,
+        packageSizeQuantity: entry.package_size_quantity ?? null,
+        packageSizeUnit: entry.package_size_unit ?? null,
       }
     : null
-  const readyAmount =
-    entry.status === 'ready' && entry.amount_consumed !== null
-      ? String(entry.amount_consumed)
-      : ''
+  const requestedAmount =
+    entry.requested_quantity !== undefined && entry.requested_quantity !== null
+      ? String(entry.requested_quantity)
+      : entry.status === 'ready' && entry.amount_consumed !== null
+        ? String(entry.amount_consumed)
+        : ''
+  const requestedUnit =
+    entry.requested_unit?.trim() ||
+    entry.display_unit?.trim() ||
+    fallbackItem?.unit ||
+    ''
 
   return {
     localId: `consume-${Date.now()}-${index}`,
     spokenText: entry.spoken_text || 'that food',
     itemId: fallbackItem ? fallbackItem.id : null,
     fallbackItem,
-    amountInput: readyAmount,
+    amountInput: requestedAmount,
+    unitInput: requestedUnit,
+    convertedAmount:
+      entry.status === 'ready' && entry.amount_consumed !== null
+        ? entry.amount_consumed
+        : null,
+    quantityAfter:
+      entry.status === 'ready' && entry.quantity_after !== null
+        ? entry.quantity_after
+        : null,
+    displayUnit: entry.display_unit ?? null,
+    displayBefore: entry.display_before ?? null,
+    displayAmount: entry.display_amount ?? null,
+    displayAfter: entry.display_after ?? null,
+    needsPackageSize: Boolean(entry.needs_package_size),
+    needsConversion: Boolean(entry.needs_conversion),
+    suggestedPackageUnit: entry.suggested_package_unit ?? null,
     clarification: entry.clarification,
     unsure: entry.unsure,
     alternativeItemIds: fallbackItem ? entry.alternative_item_ids ?? [] : [],
@@ -262,6 +306,8 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
           unit: item.unit,
           quantity: item.quantity,
           expirationDate: item.expiration_date ?? null,
+          packageSizeQuantity: item.package_size_quantity ?? null,
+          packageSizeUnit: item.package_size_unit ?? null,
         }))
         .sort(
           (a, b) =>
@@ -282,39 +328,64 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
           (entry.fallbackItem?.id === entry.itemId ? entry.fallbackItem : null)
         : null
       const amount = parseAmountInput(entry.amountInput)
+      const isSameUnit =
+        item !== null &&
+        (entry.unitInput.trim().toLowerCase() === item.unit.trim().toLowerCase() ||
+          entry.unitInput.trim() === '')
+      // Converted amount in the item's stored unit (from backend Python unit converter)
+      const convertedAmount =
+        entry.convertedAmount !== null
+          ? entry.convertedAmount
+          : isSameUnit
+            ? amount
+            : null
+
       let amountError: string | null = null
       let individualReady = false
 
       if (item && entry.amountInput.trim() !== '') {
         if (amount === null || amount <= 0) {
           amountError = 'Enter an amount greater than 0.'
-        } else if (amount > item.quantity + 1e-6) {
-          amountError = `You only have ${formatQuantityUnit(item.quantity, item.unit)} of ${item.name} left.`
-        } else {
-          individualReady = true
+        } else if (entry.needsPackageSize) {
+          individualReady = false
+        } else if (convertedAmount !== null) {
+          if (convertedAmount > item.quantity + 1e-4) {
+            const avail = entry.displayBefore ?? formatQuantityUnit(item.quantity, item.unit)
+            amountError = `You only have ${avail} of ${item.name} left.`
+          } else {
+            individualReady = true
+          }
+        } else if (entry.needsConversion || entry.unsure) {
+          individualReady = false
         }
       }
 
-      return { entry, item, amount, amountError, individualReady }
+      return { entry, item, amount, convertedAmount, amountError, individualReady }
     })
 
     const totals = new Map<string, number>()
     for (const row of base) {
-      if (row.item && row.individualReady && row.amount !== null) {
-        totals.set(row.item.id, roundAmount((totals.get(row.item.id) ?? 0) + row.amount))
+      if (row.item && row.individualReady && row.convertedAmount !== null) {
+        totals.set(
+          row.item.id,
+          Math.round(((totals.get(row.item.id) ?? 0) + row.convertedAmount) * 1e6) / 1e6,
+        )
       }
     }
 
-    return base.map(({ entry, item, amount, amountError, individualReady }) => {
+    return base.map(({ entry, item, amount, convertedAmount, amountError, individualReady }) => {
       if (!item) {
         return {
           entry,
           item: null,
           amount: null,
+          convertedAmount: null,
           amountError: null,
           overflowError: null,
           ready: false,
           remaining: null,
+          displayBefore: null,
+          displayAfter: null,
           question: null,
           suggested: null,
           suggestionReason: null,
@@ -324,15 +395,22 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
 
       const total = totals.get(item.id) ?? 0
       const overflowError =
-        individualReady && total > item.quantity + 1e-6
+        individualReady && total > item.quantity + 1e-4
           ? `Together, your ${item.name} amounts add up to ${formatQuantityUnit(total, item.unit)}, more than the ${formatQuantityUnit(item.quantity, item.unit)} you have.`
           : null
       const ready = individualReady && !overflowError
-      const remaining = ready ? Math.max(0, roundAmount(item.quantity - total)) : null
+      const rawRemaining = ready ? Math.max(0, Math.round((item.quantity - total) * 1e6) / 1e6) : null
+      const remaining = rawRemaining !== null && rawRemaining <= 1e-5 ? 0 : rawRemaining
+      const invDisp = formatInventoryDisplay(
+        item.quantity,
+        item.unit,
+        item.packageSizeQuantity,
+        item.packageSizeUnit,
+      )
       const question =
-        !ready && !amountError && !overflowError && entry.amountInput.trim() === ''
+        !ready && !amountError && !overflowError
           ? entry.clarification?.trim() ||
-            `How much ${item.name} did you eat? You have ${formatQuantityUnit(item.quantity, item.unit)}.`
+            `How much ${item.name} did you eat? You have ${invDisp.primary}.`
           : null
 
       const lookup = (id: string | null): ConsumeEntryItem | null => {
@@ -361,10 +439,13 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
         entry,
         item,
         amount,
+        convertedAmount,
         amountError,
         overflowError,
         ready,
         remaining,
+        displayBefore: entry.displayBefore ?? invDisp.primary,
+        displayAfter: entry.displayAfter ?? null,
         question,
         suggested,
         suggestionReason: entry.suggestionReason,
@@ -431,7 +512,47 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
     setUndoneNotice(null)
   }
 
+  const recalcEntry = useCallback(
+    async (localId: string, itemId: string, amountStr: string, unit: string) => {
+      const parsed = parseAmountInput(amountStr)
+      if (parsed === null || parsed <= 0 || !unit.trim()) return
+      try {
+        const res = await calculateConsume({
+          item_id: itemId,
+          requested_quantity: parsed,
+          requested_unit: unit.trim(),
+        })
+        setEntries((prev) =>
+          prev
+            ? prev.map((entry) => {
+                if (entry.localId !== localId || entry.itemId !== itemId) return entry
+                if (entry.amountInput !== amountStr || entry.unitInput !== unit) return entry
+                return {
+                  ...entry,
+                  convertedAmount: res.status === 'ready' ? res.amount_consumed : null,
+                  quantityAfter: res.status === 'ready' ? res.quantity_after : null,
+                  displayUnit: res.display_unit,
+                  displayBefore: res.display_before,
+                  displayAmount: res.display_amount,
+                  displayAfter: res.display_after,
+                  needsPackageSize: res.needs_package_size,
+                  needsConversion: res.needs_conversion,
+                  suggestedPackageUnit: res.suggested_package_unit,
+                  unsure: res.status !== 'ready',
+                  clarification: res.message,
+                }
+              })
+            : prev,
+        )
+      } catch {
+        // Keep current state if backend calculation temporarily fails
+      }
+    },
+    [],
+  )
+
   const handlePick = (localId: string, itemId: string | null) => {
+    const picked = itemId ? pickerItems.find((candidate) => candidate.id === itemId) : null
     setEntries((prev) =>
       prev
         ? prev.map((entry) => {
@@ -442,6 +563,16 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                 itemId: null,
                 fallbackItem: null,
                 amountInput: '',
+                unitInput: '',
+                convertedAmount: null,
+                quantityAfter: null,
+                displayUnit: null,
+                displayBefore: null,
+                displayAmount: null,
+                displayAfter: null,
+                needsPackageSize: false,
+                needsConversion: false,
+                suggestedPackageUnit: null,
                 clarification: null,
                 unsure: false,
                 alternativeItemIds: [],
@@ -459,6 +590,16 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
               itemId,
               fallbackItem: null,
               amountInput: '',
+              unitInput: picked?.unit ?? '',
+              convertedAmount: null,
+              quantityAfter: null,
+              displayUnit: null,
+              displayBefore: null,
+              displayAmount: null,
+              displayAfter: null,
+              needsPackageSize: false,
+              needsConversion: false,
+              suggestedPackageUnit: null,
               clarification: null,
               unsure: false,
               suggestedItemId: keepSuggestion ? entry.suggestedItemId : null,
@@ -472,14 +613,75 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
   }
 
   const handleAmount = (localId: string, value: string) => {
+    let targetItemId: string | null = null
+    let targetUnit = ''
     setEntries((prev) =>
       prev
-        ? prev.map((entry) =>
-            entry.localId === localId ? { ...entry, amountInput: value } : entry,
-          )
+        ? prev.map((entry) => {
+            if (entry.localId !== localId) return entry
+            targetItemId = entry.itemId
+            targetUnit = entry.unitInput
+            return {
+              ...entry,
+              amountInput: value,
+              convertedAmount: null,
+              quantityAfter: null,
+              displayAfter: null,
+              needsPackageSize: false,
+              needsConversion: false,
+              unsure: false,
+              clarification: null,
+            }
+          })
         : prev,
     )
     setConfirmError(null)
+    if (targetItemId && value.trim() !== '') {
+      void recalcEntry(localId, targetItemId, value, targetUnit)
+    }
+  }
+
+  const handleUnitChange = (localId: string, nextUnit: string) => {
+    let targetItemId: string | null = null
+    let targetAmount = ''
+    setEntries((prev) =>
+      prev
+        ? prev.map((entry) => {
+            if (entry.localId !== localId) return entry
+            targetItemId = entry.itemId
+            targetAmount = entry.amountInput
+            return {
+              ...entry,
+              unitInput: nextUnit,
+              convertedAmount: null,
+              quantityAfter: null,
+              displayAfter: null,
+              needsPackageSize: false,
+              needsConversion: false,
+              unsure: false,
+              clarification: null,
+            }
+          })
+        : prev,
+    )
+    setConfirmError(null)
+    if (targetItemId && targetAmount.trim() !== '') {
+      void recalcEntry(localId, targetItemId, targetAmount, nextUnit)
+    }
+  }
+
+  const handleSavePackageSize = async (
+    localId: string,
+    itemId: string,
+    pkgQty: number,
+    pkgUnit: string,
+  ) => {
+    await updatePackageSize(itemId, pkgQty, pkgUnit)
+    await refreshInventory()
+    const current = entries?.find((entry) => entry.localId === localId)
+    if (current && current.amountInput.trim() !== '') {
+      await recalcEntry(localId, itemId, current.amountInput, current.unitInput)
+    }
   }
 
   const handleRemove = (localId: string) => {
@@ -491,7 +693,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
     if (!entries || confirming || !canConfirm) return
     const updates = readyRows.map((row) => ({
       item_id: row.item!.id,
-      amount_consumed: roundAmount(row.amount!),
+      amount_consumed: Math.round((row.convertedAmount ?? row.amount!) * 1e6) / 1e6,
     }))
     setConfirming(true)
     setConfirmError(null)
@@ -499,16 +701,43 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
     try {
       const response = await confirmConsume(updates)
       const updatedById = new Map(response.updated_items.map((item) => [item.id, item]))
+      const rowByItemId = new Map(readyRows.map((row) => [row.item!.id, row]))
       const changes: ConsumeChange[] = response.undo.map((snapshot) => {
         const item = updatedById.get(snapshot.item_id)
+        const row = rowByItemId.get(snapshot.item_id)
+        const beforeDisp = row?.displayBefore ?? (
+          item
+            ? formatInventoryDisplay(
+                snapshot.quantity_before,
+                item.unit,
+                item.package_size_quantity,
+                item.package_size_unit,
+              ).primary
+            : null
+        )
+        const afterDisp = row?.displayAfter ?? (
+          item
+            ? formatInventoryDisplay(
+                snapshot.quantity_after,
+                item.unit,
+                item.package_size_quantity,
+                item.package_size_unit,
+              ).primary
+            : null
+        )
         return {
           itemId: snapshot.item_id,
           name: item?.item_name ?? 'Item',
           category: normalizeCategory(item?.category ?? 'Other'),
           iconKey: item?.icon_key ?? null,
           unit: item?.unit ?? '',
+          packageSizeQuantity: item?.package_size_quantity ?? null,
+          packageSizeUnit: item?.package_size_unit ?? null,
           quantityBefore: snapshot.quantity_before,
           quantityAfter: snapshot.quantity_after,
+          displayBefore: beforeDisp,
+          displayAfter: afterDisp,
+          displayEaten: row?.entry.displayAmount ?? null,
           removed: snapshot.quantity_after <= 0,
         }
       })
@@ -652,12 +881,12 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                         )}
                       </p>
                       <p className="mt-0.5 text-[11px] text-muted">
-                        Eaten: {formatQuantityUnit(eaten, change.unit)}
+                        Eaten: {change.displayEaten ?? formatQuantityUnit(eaten, change.unit)}
                       </p>
                     </div>
                     <div className="shrink-0 text-right text-xs tabular-nums">
                       <span className="text-muted">
-                        {formatQuantityUnit(change.quantityBefore, change.unit)}
+                        {change.displayBefore ?? formatQuantityUnit(change.quantityBefore, change.unit)}
                       </span>
                       <span className="mx-1.5 text-muted" aria-hidden="true">
                         →
@@ -669,7 +898,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                             : 'font-semibold text-navy'
                         }
                       >
-                        {formatQuantityUnit(change.quantityAfter, change.unit)}
+                        {change.displayAfter ?? formatQuantityUnit(change.quantityAfter, change.unit)}
                       </span>
                     </div>
                   </li>
@@ -957,6 +1186,8 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                       pickerItems={pickerItems}
                       onPick={handlePick}
                       onAmount={handleAmount}
+                      onUnitChange={handleUnitChange}
+                      onSavePackageSize={handleSavePackageSize}
                       onRemove={handleRemove}
                     />
                   ))}
@@ -981,6 +1212,8 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                       pickerItems={pickerItems}
                       onPick={handlePick}
                       onAmount={handleAmount}
+                      onUnitChange={handleUnitChange}
+                      onSavePackageSize={handleSavePackageSize}
                       onRemove={handleRemove}
                     />
                   ))}

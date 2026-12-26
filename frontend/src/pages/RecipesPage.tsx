@@ -36,7 +36,7 @@ const SUGGESTION_CHIPS = [
 ]
 
 export default function RecipesPage() {
-  const { recipes, loading, error, create, update, remove, toggleSave, choosePhoto, uploadPhoto } =
+  const { recipes, loading, error, refresh, create, update, remove, toggleSave, choosePhoto, uploadPhoto } =
     useRecipes()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(RECIPES_HOWTO_STORAGE_KEY)
   const { playSound } = useSoundEffects()
@@ -224,6 +224,7 @@ export default function RecipesPage() {
           onToggleSave={handleToggleSave}
           onChoosePhoto={choosePhoto}
           onUploadPhoto={uploadPhoto}
+          onInventoryChanged={refresh}
         />
         <RecipeFormModal
           key={editingRecipe?.id}

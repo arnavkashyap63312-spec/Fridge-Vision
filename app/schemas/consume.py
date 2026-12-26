@@ -10,11 +10,16 @@ MAX_CONSUME_UPDATES = 40
 class ConsumeStatus(str, Enum):
     READY = "ready"
     NEEDS_CLARIFICATION = "needs_clarification"
+    NEEDS_PACKAGE_SIZE = "needs_package_size"
     NOT_FOUND = "not_found"
 
 
 class ConsumeAIEntry(BaseModel):
-    """One food/drink mention returned by Gemini for the Consume review flow."""
+    """One food/drink mention returned by Gemini for the Consume review flow.
+
+    Gemini ONLY reads what the user ate and the unit they mentioned.
+    All arithmetic and unit conversion happens deterministically in Python.
+    """
 
     spoken_text: str = Field(
         description="Short phrase from the user's message for this food or drink, e.g. '2 eggs'."
@@ -26,36 +31,41 @@ class ConsumeAIEntry(BaseModel):
             "nothing in the inventory matches. Never invent an id."
         ),
     )
-    amount_consumed: Optional[float] = Field(
+    consumed_quantity: Optional[float] = Field(
         default=None,
         description=(
-            "Amount eaten expressed in the matched inventory item's unit. Null when "
-            "the amount is vague, units cannot be converted confidently, or the "
-            "amount exceeds what is available."
+            "Numeric amount the user ate in the unit they actually spoke (do NOT convert units "
+            "and do NOT subtract from inventory). Null when vague or fractional (like 'half' or 'all')."
         ),
     )
-    amount_remaining: Optional[float] = Field(
+    consumed_unit: Optional[str] = Field(
         default=None,
         description=(
-            "Amount that will be left in the inventory after eating, equal to the "
-            "inventory quantity minus amount_consumed. Null when unsure."
+            "The unit the user actually spoke (e.g. 'eggs', 'cups', 'tbsp', 'tsp', 'fl oz', "
+            "'pints', 'quarts', 'gallons', 'ml', 'L', 'g', 'kg', 'oz', 'lb', 'slices', 'sticks', "
+            "'cans', 'dozen', 'carton', 'bottle', 'loaf'). Null when not stated."
+        ),
+    )
+    is_fraction: Optional[float] = Field(
+        default=None,
+        description=(
+            "Fraction of the CURRENT inventory item consumed for relative phrases only: "
+            "0.5 for 'half', 1.0 for 'all'/'the rest'/'whole', 0.25 for 'a quarter'. "
+            "Otherwise null."
         ),
     )
     unsure: bool = Field(
         default=False,
         description=(
-            "True when the amount is vague, units do not confidently match, stock "
-            "would be exceeded, or the match/amount is otherwise uncertain. False "
-            "when the amount and match are clear. Do not set true solely because "
-            "several inventory items are plausible; pick the soonest-expiring one "
-            "and list the others in alternative_item_ids."
+            "True ONLY when the amount is vague (e.g. 'some', 'a little', 'a splash', 'a few') "
+            "or the mention is genuinely ambiguous. Do NOT set true just because units differ "
+            "from the inventory unit — the app converts units in code."
         ),
     )
     clarification: Optional[str] = Field(
         default=None,
         description=(
-            "One short, direct question for the user when unsure is true, including "
-            "the available quantity/unit when useful. Null when unsure is false."
+            "One short, direct question for the user when unsure is true. Null when unsure is false."
         ),
     )
     alternative_item_ids: List[str] = Field(
@@ -94,9 +104,20 @@ class ConsumePreviewEntry(BaseModel):
     category: Optional[str] = None
     icon_key: Optional[str] = None
     unit: Optional[str] = None
+    package_size_quantity: Optional[float] = None
+    package_size_unit: Optional[str] = None
     quantity_before: Optional[float] = None
+    requested_quantity: Optional[float] = None
+    requested_unit: Optional[str] = None
     amount_consumed: Optional[float] = None
     quantity_after: Optional[float] = None
+    display_unit: Optional[str] = None
+    display_before: Optional[str] = None
+    display_amount: Optional[str] = None
+    display_after: Optional[str] = None
+    needs_package_size: bool = False
+    needs_conversion: bool = False
+    suggested_package_unit: Optional[str] = None
     unsure: bool = False
     clarification: Optional[str] = None
     alternative_item_ids: List[str] = Field(default_factory=list)
@@ -106,6 +127,34 @@ class ConsumePreviewEntry(BaseModel):
 
 class ConsumePreviewResponse(BaseModel):
     entries: List[ConsumePreviewEntry]
+
+
+class ConsumeCalculateRequest(BaseModel):
+    """Deterministic recalculation request (no AI call)."""
+
+    item_id: str
+    requested_quantity: float
+    requested_unit: str
+
+
+class ConsumeCalculateResponse(BaseModel):
+    status: ConsumeStatus
+    item_id: str
+    item_name: str
+    item_unit: str
+    package_size_quantity: Optional[float] = None
+    package_size_unit: Optional[str] = None
+    quantity_before: float
+    amount_consumed: Optional[float] = None
+    quantity_after: Optional[float] = None
+    display_unit: Optional[str] = None
+    display_before: Optional[str] = None
+    display_amount: Optional[str] = None
+    display_after: Optional[str] = None
+    needs_package_size: bool = False
+    needs_conversion: bool = False
+    suggested_package_unit: Optional[str] = None
+    message: Optional[str] = None
 
 
 class ConsumeConfirmUpdate(BaseModel):

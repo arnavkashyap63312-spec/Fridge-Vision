@@ -109,6 +109,11 @@ export default function ScanPage({ onViewInventory }: Props) {
         category: normalizeCategory(item.category),
         quantity: Number.isFinite(item.quantity) && item.quantity >= 0 ? item.quantity : 1,
         unit: cleanUnit.toLowerCase() === 'string' ? 'items' : cleanUnit,
+        package_size_quantity:
+          item.package_size_quantity && item.package_size_quantity > 0
+            ? item.package_size_quantity
+            : null,
+        package_size_unit: item.package_size_unit?.trim() || null,
         expiration_date: nextDate,
         expiration_is_estimated: Boolean(nextDate && item.expiration_is_estimated),
         icon_key: item.icon_key ?? null,
@@ -280,6 +285,43 @@ export default function ScanPage({ onViewInventory }: Props) {
                               className={inputClassName}
                               value={item.unit}
                               onChange={(e) => updateItem(item._localId, { unit: e.target.value })}
+                            />
+                          </label>
+                        </div>
+
+                        <div className="sm:col-span-2 grid grid-cols-2 gap-2">
+                          <label className="block">
+                            <span className="mb-1 block text-[11px] font-medium text-muted">
+                              Per {item.unit || 'unit'} (optional)
+                            </span>
+                            <input
+                              type="number"
+                              min="0.001"
+                              step="any"
+                              placeholder="e.g. 12"
+                              className={inputClassName}
+                              value={item.package_size_quantity ?? ''}
+                              onChange={(e) =>
+                                updateItem(item._localId, {
+                                  package_size_quantity:
+                                    e.target.value.trim() === '' ? null : Number(e.target.value),
+                                })
+                              }
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="mb-1 block text-[11px] font-medium text-muted">
+                              Size unit (optional)
+                            </span>
+                            <input
+                              placeholder="e.g. eggs, gallon"
+                              className={inputClassName}
+                              value={item.package_size_unit ?? ''}
+                              onChange={(e) =>
+                                updateItem(item._localId, {
+                                  package_size_unit: e.target.value || null,
+                                })
+                              }
                             />
                           </label>
                         </div>

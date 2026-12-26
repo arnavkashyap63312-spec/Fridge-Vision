@@ -16,26 +16,30 @@ from app.models.fridge import FridgeItemModel
 from app.schemas.consume import (
     MAX_CONSUME_TEXT_LENGTH,
     MAX_CONSUME_UPDATES,
+    ConsumeCalculateRequest,
+    ConsumeCalculateResponse,
     ConsumeConfirmRequest,
     ConsumeConfirmResponse,
     ConsumePreviewRequest,
     ConsumePreviewResponse,
+    ConsumeStatus,
     ConsumeUndoRequest,
     ConsumeUndoResponse,
     ConsumeUndoSnapshot,
 )
 from app.schemas.fridge import FridgeItemResponse
+from app.services import units
 from app.services.ai_consume import AIConsumeService, build_consume_preview
 
 router = APIRouter()
 logger = get_logger(__name__)
 ai_service = AIConsumeService()
 
-_EPSILON = 1e-6
+_EPSILON = 1e-5
 
 
-def _round4(value: float) -> float:
-    return round(float(value) + 0.0, 4)
+def _round6(value: float) -> float:
+    return units.clean_number(float(value), digits=6)
 
 
 def _active_items(db: Session) -> List[FridgeItemModel]:
@@ -91,6 +95,61 @@ def preview_consume(payload: ConsumePreviewRequest, db: Session = Depends(get_db
     return ConsumePreviewResponse(entries=entries)
 
 
+@router.post("/consume/calculate", response_model=ConsumeCalculateResponse)
+def calculate_consume(payload: ConsumeCalculateRequest, db: Session = Depends(get_db)):
+    """Pure deterministic unit conversion for a single item (no AI call)."""
+    item = (
+        db.query(FridgeItemModel)
+        .filter(
+            FridgeItemModel.id == payload.item_id.strip(),
+            FridgeItemModel.is_consumed == False,
+        )
+        .first()
+    )
+    if not item:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Item not found in your fridge.",
+        )
+
+    result = units.convert_for_item(
+        requested_qty=payload.requested_quantity,
+        requested_unit=payload.requested_unit,
+        item_qty=item.quantity,
+        item_unit=item.unit,
+        item_name=item.item_name,
+        package_size_qty=item.package_size_quantity,
+        package_size_unit=item.package_size_unit,
+        check_stock=True,
+    )
+    if result.status == units.ConversionStatus.OK:
+        out_status = ConsumeStatus.READY
+    elif result.status == units.ConversionStatus.NEEDS_PACKAGE_SIZE:
+        out_status = ConsumeStatus.NEEDS_PACKAGE_SIZE
+    else:
+        out_status = ConsumeStatus.NEEDS_CLARIFICATION
+
+    return ConsumeCalculateResponse(
+        status=out_status,
+        item_id=item.id,
+        item_name=item.item_name,
+        item_unit=item.unit,
+        package_size_quantity=item.package_size_quantity,
+        package_size_unit=item.package_size_unit,
+        quantity_before=_round6(item.quantity),
+        amount_consumed=result.amount_in_item_unit,
+        quantity_after=result.quantity_after_item,
+        display_unit=result.display_unit,
+        display_before=result.display_before,
+        display_amount=result.display_amount,
+        display_after=result.display_after,
+        needs_package_size=(result.status == units.ConversionStatus.NEEDS_PACKAGE_SIZE),
+        needs_conversion=(result.status == units.ConversionStatus.NEEDS_CONVERSION),
+        suggested_package_unit=result.suggested_package_unit,
+        message=result.message,
+    )
+
+
 @router.post("/consume/confirm", response_model=ConsumeConfirmResponse)
 def confirm_consume(payload: ConsumeConfirmRequest, db: Session = Depends(get_db)):
     """Apply all reviewed amounts atomically only after the user presses Confirm."""
@@ -115,7 +174,7 @@ def confirm_consume(payload: ConsumeConfirmRequest, db: Session = Depends(get_db
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Every confirmed update needs an item.",
             )
-        if not math.isfinite(amount) or _round4(amount) <= 0:
+        if not math.isfinite(amount) or _round6(amount) <= 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Each amount eaten must be greater than 0.",
@@ -145,14 +204,14 @@ def confirm_consume(payload: ConsumeConfirmRequest, db: Session = Depends(get_db
     snapshots: List[ConsumeUndoSnapshot] = []
     for item_id in order:
         item = by_id[item_id]
-        before = _round4(item.quantity)
-        amount = _round4(totals[item_id])
+        before = _round6(item.quantity)
+        amount = _round6(totals[item_id])
         if before <= 0:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"{item.item_name} has no stock left. Refresh and try again.",
             )
-        if amount > before + _EPSILON:
+        if amount > before + 1e-4:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
@@ -161,7 +220,7 @@ def confirm_consume(payload: ConsumeConfirmRequest, db: Session = Depends(get_db
                 ),
             )
         amount = min(amount, before)
-        after = _round4(before - amount)
+        after = _round6(before - amount)
         if after <= _EPSILON:
             after = 0.0
 
@@ -249,7 +308,7 @@ def undo_consume(payload: ConsumeUndoRequest, db: Session = Depends(get_db)):
     restored_items: List[FridgeItemModel] = []
     for snapshot in payload.snapshots:
         item = by_id[snapshot.item_id.strip()]
-        before = max(0.0, _round4(snapshot.quantity_before))
+        before = max(0.0, _round6(snapshot.quantity_before))
         item.quantity = 0.0 if before <= _EPSILON else before
         item.is_consumed = bool(snapshot.is_consumed_before) or item.quantity <= 0
         item.updated_at = datetime.now().isoformat()

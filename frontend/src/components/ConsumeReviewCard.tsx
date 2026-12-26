@@ -1,17 +1,25 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   AlertCircle,
   ArrowRight,
   Check,
   ChevronDown,
   HelpCircle,
+  Loader2,
+  Package,
   SearchX,
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { formatQuantity, formatQuantityUnit, formatUnit } from '../utils/format'
+import {
+  SUPPORTED_UNITS,
+  formatInventoryDisplay,
+  formatQuantity,
+  formatQuantityUnit,
+  formatUnit,
+} from '../utils/format'
 import FoodIcon from './FoodIcon'
-import { Card, inputClassName, selectClassName } from './ui'
+import { Button, Card, inputClassName, selectClassName } from './ui'
 
 export interface ConsumeEntryItem {
   id: string
@@ -21,6 +29,8 @@ export interface ConsumeEntryItem {
   unit: string
   quantity: number
   expirationDate: string | null
+  packageSizeQuantity: number | null
+  packageSizeUnit: string | null
 }
 
 export interface ConsumeReviewEntry {
@@ -29,6 +39,17 @@ export interface ConsumeReviewEntry {
   itemId: string | null
   fallbackItem: ConsumeEntryItem | null
   amountInput: string
+  unitInput: string
+  // Computed deterministically by the backend unit converter (in item's stored unit)
+  convertedAmount: number | null
+  quantityAfter: number | null
+  displayUnit: string | null
+  displayBefore: string | null
+  displayAmount: string | null
+  displayAfter: string | null
+  needsPackageSize: boolean
+  needsConversion: boolean
+  suggestedPackageUnit: string | null
   clarification: string | null
   unsure: boolean
   alternativeItemIds: string[]
@@ -40,10 +61,13 @@ export interface ConsumeRow {
   entry: ConsumeReviewEntry
   item: ConsumeEntryItem | null
   amount: number | null
+  convertedAmount: number | null
   amountError: string | null
   overflowError: string | null
   ready: boolean
   remaining: number | null
+  displayBefore: string | null
+  displayAfter: string | null
   question: string | null
   suggested: ConsumeEntryItem | null
   suggestionReason: string | null
@@ -55,11 +79,24 @@ interface Props {
   pickerItems: ConsumeEntryItem[]
   onPick: (localId: string, itemId: string | null) => void
   onAmount: (localId: string, value: string) => void
+  onUnitChange: (localId: string, unit: string) => void
+  onSavePackageSize: (
+    localId: string,
+    itemId: string,
+    pkgQty: number,
+    pkgUnit: string,
+  ) => Promise<void>
   onRemove: (localId: string) => void
 }
 
 function optionLabel(item: ConsumeEntryItem): string {
-  const quantity = formatQuantityUnit(item.quantity, item.unit)
+  const display = formatInventoryDisplay(
+    item.quantity,
+    item.unit,
+    item.packageSizeQuantity,
+    item.packageSizeUnit,
+  )
+  const quantity = display.secondary ? `${display.primary} (${display.secondary})` : display.primary
   return item.expirationDate
     ? `${item.name} — ${quantity} · expires ${item.expirationDate}`
     : `${item.name} — ${quantity}`
@@ -103,11 +140,22 @@ export default function ConsumeReviewCard({
   pickerItems,
   onPick,
   onAmount,
+  onUnitChange,
+  onSavePackageSize,
   onRemove,
 }: Props) {
   const { entry, item } = row
   const selectId = `consume-item-${entry.localId}`
   const amountId = `consume-amount-${entry.localId}`
+  const unitId = `consume-unit-${entry.localId}`
+
+  const [pkgQtyInput, setPkgQtyInput] = useState('')
+  const [pkgUnitInput, setPkgUnitInput] = useState(
+    entry.suggestedPackageUnit || entry.unitInput || '',
+  )
+  const [savingPkg, setSavingPkg] = useState(false)
+  const [pkgError, setPkgError] = useState<string | null>(null)
+
   const chevron = (
     <ChevronDown
       size={15}
@@ -116,7 +164,6 @@ export default function ConsumeReviewCard({
     />
   )
 
-  // Not matched to anything still in the inventory: the user can pick an item or remove the row.
   if (!item) {
     return (
       <Card className="animate-fade-in border-dashed p-4">
@@ -180,13 +227,59 @@ export default function ConsumeReviewCard({
     )
   }
 
-  const beforeLabel = formatQuantityUnit(item.quantity, item.unit)
+  const invDisplay = formatInventoryDisplay(
+    item.quantity,
+    item.unit,
+    item.packageSizeQuantity,
+    item.packageSizeUnit,
+  )
+  const fallbackBeforeLabel = invDisplay.primary
+  const beforeLabel = row.displayBefore ?? fallbackBeforeLabel
   const half = Math.round((item.quantity / 2) * 100) / 100
   const willRemove = row.ready && row.remaining !== null && row.remaining <= 0
-  const afterLabel =
-    row.ready && row.remaining !== null ? formatQuantityUnit(row.remaining, item.unit) : '—'
+  const afterLabel = row.ready
+    ? row.displayAfter ??
+      (row.remaining !== null ? formatQuantityUnit(row.remaining, item.unit) : '—')
+    : '—'
   const hasError = Boolean(row.amountError || row.overflowError)
   const suggestedIsSelected = row.suggested !== null && row.suggested.id === item.id
+  const activeUnit = entry.unitInput || item.unit
+
+  // Build unit options without duplicates
+  const unitOptions: string[] = []
+  for (const candidate of [
+    item.unit,
+    item.packageSizeUnit ?? '',
+    entry.unitInput,
+    ...SUPPORTED_UNITS,
+  ]) {
+    const clean = candidate.trim()
+    if (clean && !unitOptions.some((existing) => existing.toLowerCase() === clean.toLowerCase())) {
+      unitOptions.push(clean)
+    }
+  }
+
+  const handleSavePkg = async () => {
+    const parsedQty = Number(pkgQtyInput)
+    const cleanUnit = (pkgUnitInput || entry.suggestedPackageUnit || '').trim()
+    if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+      setPkgError('Enter a number greater than 0.')
+      return
+    }
+    if (!cleanUnit) {
+      setPkgError('Enter a unit (e.g. eggs, slices, gallon).')
+      return
+    }
+    setSavingPkg(true)
+    setPkgError(null)
+    try {
+      await onSavePackageSize(entry.localId, item.id, parsedQty, cleanUnit)
+    } catch (err) {
+      setPkgError((err as Error).message || 'Could not save package size.')
+    } finally {
+      setSavingPkg(false)
+    }
+  }
 
   return (
     <Card className="animate-fade-in p-4 sm:p-5">
@@ -200,6 +293,11 @@ export default function ConsumeReviewCard({
               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-urgent-border bg-urgent-soft px-2 py-0.5 text-[10.5px] font-medium text-urgent-soft-ink">
                 <AlertCircle size={11} />
                 Check amount
+              </span>
+            ) : entry.needsPackageSize ? (
+              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-soon-border bg-soon-soft px-2 py-0.5 text-[10.5px] font-medium text-soon-soft-ink">
+                <Package size={11} />
+                Needs package size
               </span>
             ) : row.ready && willRemove ? (
               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10.5px] font-medium text-primary-soft-ink">
@@ -218,7 +316,15 @@ export default function ConsumeReviewCard({
               </span>
             )}
           </div>
-          <p className="mt-0.5 break-words text-xs text-muted">You said: “{entry.spokenText}”</p>
+          <p className="mt-0.5 break-words text-xs text-muted">
+            You said: “{entry.spokenText}”
+            {item.packageSizeQuantity && item.packageSizeUnit && (
+              <span className="ml-1.5 text-[11px] opacity-80">
+                · 1 {formatUnit(1, item.unit)} ={' '}
+                {formatQuantityUnit(item.packageSizeQuantity, item.packageSizeUnit)}
+              </span>
+            )}
+          </p>
         </div>
 
         <button
@@ -313,6 +419,65 @@ export default function ConsumeReviewCard({
           </div>
         )}
 
+        {/* Inline package size prompt when package size is unknown */}
+        {entry.needsPackageSize && (
+          <div className="rounded-[12px] border border-soon-border bg-soon-soft px-3.5 py-3 text-xs text-soon-soft-ink">
+            <div className="flex items-start gap-2">
+              <Package size={15} className="mt-0.5 shrink-0" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <p className="font-medium">
+                  {entry.clarification ||
+                    `How many ${entry.suggestedPackageUnit || activeUnit} are in 1 ${formatUnit(1, item.unit)} of ${item.name}?`}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-medium">1 {formatUnit(1, item.unit)} =</span>
+                  <input
+                    type="number"
+                    min="0.001"
+                    step="any"
+                    placeholder="e.g. 12"
+                    aria-label="Package size count"
+                    value={pkgQtyInput}
+                    onChange={(e) => {
+                      setPkgQtyInput(e.target.value)
+                      if (pkgError) setPkgError(null)
+                    }}
+                    className="w-20 rounded-[10px] border border-soon-border bg-surface px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-navy/25"
+                  />
+                  <input
+                    type="text"
+                    placeholder="eggs"
+                    aria-label="Package size unit"
+                    value={pkgUnitInput}
+                    onChange={(e) => {
+                      setPkgUnitInput(e.target.value)
+                      if (pkgError) setPkgError(null)
+                    }}
+                    className="w-24 rounded-[10px] border border-soon-border bg-surface px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-navy/25"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    disabled={savingPkg}
+                    onClick={() => void handleSavePkg()}
+                  >
+                    {savingPkg ? (
+                      <>
+                        <Loader2 size={12} className="animate-spin" />
+                        <span>Saving…</span>
+                      </>
+                    ) : (
+                      <span>Save & apply</span>
+                    )}
+                  </Button>
+                </div>
+                {pkgError && <p className="text-[11px] font-medium text-urgent-soft-ink">{pkgError}</p>}
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <div>
             <label
@@ -327,43 +492,74 @@ export default function ConsumeReviewCard({
                 type="number"
                 inputMode="decimal"
                 min="0"
-                max={item.quantity}
                 step="any"
-                placeholder="e.g. 1"
+                placeholder="e.g. 2"
                 value={entry.amountInput}
                 onChange={(event) => onAmount(entry.localId, event.target.value)}
                 aria-invalid={hasError}
                 className={`${inputClassName} min-w-0 flex-1`}
               />
-              <span className="inline-flex min-h-[42px] shrink-0 items-center rounded-[12px] border border-line bg-surface-subtle px-3 text-sm font-medium text-muted">
-                {item.unit}
-              </span>
+              <div className="relative shrink-0">
+                <select
+                  id={unitId}
+                  aria-label={`Unit for ${item.name}`}
+                  value={activeUnit}
+                  onChange={(event) => onUnitChange(entry.localId, event.target.value)}
+                  className={`${selectClassName} appearance-none pr-8 min-h-[42px]`}
+                >
+                  {unitOptions.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+                {chevron}
+              </div>
             </div>
 
             <div className="mt-2 flex flex-wrap gap-1.5">
               {item.quantity > 1 && (
                 <QuickAmountButton
-                  active={row.amount !== null && Math.abs(row.amount - 1) < 1e-6}
-                  onClick={() => onAmount(entry.localId, '1')}
+                  active={
+                    activeUnit.toLowerCase() === item.unit.toLowerCase() &&
+                    row.amount !== null &&
+                    Math.abs(row.amount - 1) < 1e-6
+                  }
+                  onClick={() => {
+                    onUnitChange(entry.localId, item.unit)
+                    onAmount(entry.localId, '1')
+                  }}
                 >
                   1 {formatUnit(1, item.unit)}
                 </QuickAmountButton>
               )}
               {item.quantity > 2 && (
                 <QuickAmountButton
-                  active={row.amount !== null && Math.abs(row.amount - half) < 1e-6}
-                  onClick={() => onAmount(entry.localId, formatQuantity(half))}
+                  active={
+                    activeUnit.toLowerCase() === item.unit.toLowerCase() &&
+                    row.amount !== null &&
+                    Math.abs(row.amount - half) < 1e-6
+                  }
+                  onClick={() => {
+                    onUnitChange(entry.localId, item.unit)
+                    onAmount(entry.localId, formatQuantity(half))
+                  }}
                 >
                   Half ({formatQuantityUnit(half, item.unit)})
                 </QuickAmountButton>
               )}
               <QuickAmountButton
                 active={
-                  row.amount !== null && Math.abs(row.amount - item.quantity) < 1e-6
+                  activeUnit.toLowerCase() === item.unit.toLowerCase() &&
+                  row.amount !== null &&
+                  Math.abs(row.amount - item.quantity) < 1e-6
                 }
-                onClick={() => onAmount(entry.localId, formatQuantity(item.quantity))}
+                onClick={() => {
+                  onUnitChange(entry.localId, item.unit)
+                  onAmount(entry.localId, formatQuantity(item.quantity))
+                }}
               >
-                All ({beforeLabel})
+                All ({fallbackBeforeLabel})
               </QuickAmountButton>
             </div>
           </div>
@@ -393,7 +589,7 @@ export default function ConsumeReviewCard({
                     : 'text-muted',
                 ].join(' ')}
               >
-                {afterLabel}
+                {row.ready && !willRemove ? `${afterLabel} left` : afterLabel}
               </span>
             </div>
           </div>
@@ -407,7 +603,7 @@ export default function ConsumeReviewCard({
             <AlertCircle size={15} className="mt-0.5 shrink-0" />
             <span>{row.overflowError ?? row.amountError}</span>
           </p>
-        ) : !row.ready && row.question ? (
+        ) : !entry.needsPackageSize && !row.ready && row.question ? (
           <div className="flex items-start gap-2 rounded-[12px] border border-soon-border bg-soon-soft px-3.5 py-2.5 text-xs text-soon-soft-ink">
             <HelpCircle size={15} className="mt-0.5 shrink-0" />
             <div>

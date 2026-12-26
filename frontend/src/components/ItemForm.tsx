@@ -26,6 +26,8 @@ function emptyForm(): FridgeItemPayload {
     category: CATEGORIES[0],
     quantity: 1,
     unit: 'items',
+    package_size_quantity: null,
+    package_size_unit: null,
     expiration_date: '',
     expiration_is_estimated: false,
     icon_key: null,
@@ -49,6 +51,8 @@ function formFromInitial(initial: FridgeItemPayload): FridgeItemPayload {
     storage_location: initial.storage_location ?? 'fridge',
     // Never assume today for an old item that has no saved date.
     added_date: initial.added_date ?? '',
+    package_size_quantity: initial.package_size_quantity ?? null,
+    package_size_unit: initial.package_size_unit ?? null,
     is_opened: Boolean(initial.is_opened),
     recalculate_estimate: false,
   }
@@ -105,6 +109,11 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
         item_name: cleanName,
         category: normalizeCategory(form.category),
         unit: cleanUnit,
+        package_size_quantity:
+          form.package_size_quantity && form.package_size_quantity > 0
+            ? form.package_size_quantity
+            : null,
+        package_size_unit: form.package_size_unit?.trim() || null,
         expiration_date: nextDate,
         expiration_is_estimated: Boolean(nextDate && form.expiration_is_estimated),
         icon_key: form.icon_key ?? null,
@@ -218,6 +227,40 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
             placeholder="items, lbs, oz, carton"
           />
         </label>
+
+        <div className="rounded-[12px] border border-line bg-bg/50 px-3.5 py-2.5 sm:col-span-2">
+          <p className="text-xs font-medium text-ink">
+            Package size <span className="font-normal text-muted">(optional)</span>
+          </p>
+          <p className="mt-0.5 text-[11px] leading-snug text-muted">
+            Tell us what&apos;s inside 1 {form.unit.trim() || 'unit'} (e.g. 1 carton = 12 eggs, 1 bottle = 1 gallon) for smart unit math.
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-2.5">
+            <input
+              className={inputClassName}
+              type="number"
+              min="0.001"
+              step="any"
+              placeholder="e.g. 12"
+              aria-label="Package size quantity"
+              value={form.package_size_quantity ?? ''}
+              onChange={(e) =>
+                set(
+                  'package_size_quantity',
+                  e.target.value.trim() === '' ? null : Number(e.target.value),
+                )
+              }
+            />
+            <input
+              className={inputClassName}
+              type="text"
+              placeholder="e.g. eggs, gallon, slices"
+              aria-label="Package size unit"
+              value={form.package_size_unit ?? ''}
+              onChange={(e) => set('package_size_unit', e.target.value || null)}
+            />
+          </div>
+        </div>
 
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-muted">Storage</span>

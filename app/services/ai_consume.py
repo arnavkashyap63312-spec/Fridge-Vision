@@ -14,22 +14,27 @@ from app.schemas.consume import (
     ConsumeStatus,
 )
 from app.schemas.fridge import FridgeItemResponse
+from app.services import units
 
 logger = get_logger(__name__)
 
 
 CONSUME_PROMPT = """
-You are the Consume assistant for Fridge Vision, a smart kitchen inventory app.
-The user will describe what they ate or drank. Match it ONLY against the inventory
-provided in the user message, using the exact inventory item ids given.
+You are the Consume parser for Fridge Vision, a smart kitchen inventory app.
+The user will describe what they ate or drank.
+Your ONLY job is to:
+  1. Match each mentioned food/drink to an exact inventory item id (or null if not found).
+  2. Read the numeric amount and unit the user actually spoke (e.g. "2 eggs" -> consumed_quantity=2, consumed_unit="eggs"; "2 cups of milk" -> consumed_quantity=2, consumed_unit="cups").
+  3. Set `is_fraction` for relative phrases ("half" -> 0.5, "all"/"the rest"/"whole" -> 1.0, "a quarter" -> 0.25).
+
+DO NOT do any unit conversion. DO NOT subtract from inventory. The app does all math in code.
 Today's date is {today}.
 
 Return one JSON object matching the provided schema with these rules:
 
 1. Split the user's message into distinct foods and drinks.
-   - Return one entry per distinct inventory item.
-   - If the same inventory item is mentioned more than once, combine those mentions into one entry with a summed amount.
-   - `spoken_text` must be the short phrase from the user's message, e.g. "2 eggs" or "half the milk".
+   - Return one entry per distinct mention.
+   - `spoken_text` must be the short phrase from the user's message, e.g. "2 eggs" or "2 cups of milk".
    - NEVER invent an item id or a food that is not in the inventory.
 
 2. Matching:
@@ -40,83 +45,33 @@ Return one JSON object matching the provided schema with these rules:
      earliest `expiration_date` as `matched_item_id` (items with no expiration date rank last),
      put the other plausible items in `alternative_item_ids` ordered by earliest expiration first,
      and do NOT set `unsure` solely because multiple items matched.
-   - Only include genuinely plausible alternatives, never unrelated items.
 
-3. Amounts & units:
-   - Express `amount_consumed` and `amount_remaining` in the matched item's inventory unit.
-   - Convert units only when the conversion is exact and unambiguous in this context.
-     Example: "2 cups of milk" with a 1-gallon milk jug = 0.125 gallons consumed and 0.875 left.
-   - "half the milk" (or "half the cheese") means half of the matched item's current quantity.
-   - "all the bread" / "the rest of the bread" means the full current quantity.
-   - Countable amounts such as "2 eggs" work when the item's unit is countable (items, eggs,
-     slices, cans, bottles, loaves, cartons, etc.). If the item is measured by weight/volume and
-     the user gives a count without an exact conversion (e.g. "2 slices of cheese" when cheese
-     is 200 g), mark unsure and ask.
-   - If units are incompatible or uncertain (e.g. grams of milk measured in gallons, a bowl of
-     rice with no weight, a splash of juice), mark unsure and ask instead of guessing.
+3. Amounts & units (READ ONLY — DO NOT CONVERT):
+   - Always copy the amount and unit AS SPOKEN:
+     - "2 eggs" -> consumed_quantity: 2, consumed_unit: "eggs", is_fraction: null
+     - "2 cups of milk" -> consumed_quantity: 2, consumed_unit: "cups", is_fraction: null
+     - "1 tbsp butter" -> consumed_quantity: 1, consumed_unit: "tbsp", is_fraction: null
+     - "2 slices of bread" -> consumed_quantity: 2, consumed_unit: "slices", is_fraction: null
+     - "50 g cheese" -> consumed_quantity: 50, consumed_unit: "g", is_fraction: null
+     - "half a dozen eggs" -> consumed_quantity: 0.5, consumed_unit: "dozen", is_fraction: null
+   - Do NOT set `unsure: true` just because the spoken unit differs from the inventory unit!
+     For example, "2 cups of milk" against a "1 gallon" milk jug is NOT unsure — return
+     consumed_quantity: 2, consumed_unit: "cups", unsure: false.
+   - For relative phrases like "half the milk" or "all the bread":
+     consumed_quantity: null, consumed_unit: null, is_fraction: 0.5 (or 1.0), unsure: false.
 
 4. Vague amounts:
    - Words like "some", "a little", "a bit", "a few", "a handful", "a splash", "some of",
      "part of", or an unspecified portion are vague.
-   - For vague amounts set `unsure: true`, `amount_consumed: null`, `amount_remaining: null`, and
-     write a short clarification asking how much, including the available quantity and unit.
-     Use grammatically correct quantity wording ("1 item", "2 items", "0.5 cartons").
+   - For vague amounts set `unsure: true`, `consumed_quantity: null`, `consumed_unit: null`,
+     `is_fraction: null`, and write a short clarification asking how much.
    - Never guess a number for a vague amount.
 
-5. Stock bounds:
-   - `amount_consumed` must be greater than 0 and no more than the item's current quantity.
-   - `amount_remaining` must equal current quantity minus `amount_consumed` and be >= 0.
-   - If the user says they ate more than what is available, set `unsure: true`, both amount fields
-     null, and ask a short clarification saying how much is available.
-
-6. When `unsure` is true, set `amount_consumed: null`, `amount_remaining: null`, and
-   `clarification` to one short direct question naming the item and available amount.
+5. When `unsure` is true, set `clarification` to one short direct question.
    When `unsure` is false, set `clarification: null`.
 
-7. Keep `summary` to one short sentence.
+6. Keep `summary` to one short sentence.
 """
-
-
-def _fmt_number(value: float) -> str:
-    rounded = round(float(value), 4)
-    if rounded == int(rounded):
-        return str(int(rounded))
-    return f"{rounded:g}"
-
-
-_UNIT_SINGULARS = {
-    "items": "item",
-    "cartons": "carton",
-    "bottles": "bottle",
-    "cans": "can",
-    "jars": "jar",
-    "bags": "bag",
-    "boxes": "box",
-    "bunches": "bunch",
-    "cloves": "clove",
-    "loaves": "loaf",
-    "slices": "slice",
-    "packs": "pack",
-    "packages": "package",
-    "tubs": "tub",
-    "cups": "cup",
-    "gallons": "gallon",
-    "quarts": "quart",
-    "pints": "pint",
-    "heads": "head",
-    "stalks": "stalk",
-    "pieces": "piece",
-    "pcs": "pc",
-}
-
-
-def _fmt_quantity_unit(quantity: float, unit: str) -> str:
-    cleaned = (unit or "").strip()
-    if not cleaned:
-        return _fmt_number(quantity)
-    if abs(float(quantity) - 1) <= 1e-6:
-        cleaned = _UNIT_SINGULARS.get(cleaned.lower(), cleaned)
-    return f"{_fmt_number(quantity)} {cleaned}"
 
 
 def _clean_optional_text(value: Optional[str]) -> Optional[str]:
@@ -154,31 +109,171 @@ def _item_snapshot(item: FridgeItemResponse) -> dict:
         "category": item.category,
         "icon_key": item.icon_key,
         "unit": item.unit,
-        "quantity_before": round(float(item.quantity), 4),
+        "package_size_quantity": item.package_size_quantity,
+        "package_size_unit": item.package_size_unit,
+        "quantity_before": units.clean_number(float(item.quantity), digits=6),
     }
 
 
-def _clarification_for(
-    raw: ConsumeAIEntry,
-    item: FridgeItemResponse,
-    before: float,
-    amount: Optional[float],
+def _build_entry_with_conversion(
     *,
-    exceeds: bool,
-    inconsistent: bool,
-) -> str:
-    existing = _clean_optional_text(raw.clarification)
-    if existing:
-        return existing
-    name = item.item_name
-    available = _fmt_quantity_unit(before, item.unit)
-    if before <= 0:
-        return f"You have no {name} left in your fridge. How much did you eat?"
-    if exceeds:
-        return f"You only have {available} of {name}. How much did you eat?"
-    if amount is not None and (inconsistent or raw.unsure):
-        return f"Just to check the {name}: how much did you eat? You have {available}."
-    return f"How much {name} did you eat? You have {available}."
+    entry_id: str,
+    spoken: str,
+    chosen: FridgeItemResponse,
+    raw: ConsumeAIEntry,
+    alternatives: List[str],
+    suggested_item_id: Optional[str],
+    suggestion_reason: Optional[str],
+) -> ConsumePreviewEntry:
+    before = units.clean_number(float(chosen.quantity), digits=6)
+    base = {
+        "id": entry_id,
+        "spoken_text": spoken,
+        **_item_snapshot(chosen),
+        "alternative_item_ids": alternatives,
+        "suggested_item_id": suggested_item_id,
+        "suggestion_reason": suggestion_reason,
+    }
+
+    # Explicit vague/unsure from parser (e.g. "some cheese", "a splash of milk")
+    if raw.unsure:
+        available = units.fmt_quantity_unit(before, chosen.unit)
+        question = (
+            _clean_optional_text(raw.clarification)
+            or f"How much {chosen.item_name} did you eat? You have {available}."
+        )
+        return ConsumePreviewEntry(
+            **base,
+            status=ConsumeStatus.NEEDS_CLARIFICATION,
+            unsure=True,
+            clarification=question,
+        )
+
+    # Relative phrase (e.g. "half the milk", "all the bread") — calculated in code
+    fraction = _finite_number(raw.is_fraction)
+    if fraction is not None and 0 < fraction <= 1.0 + 1e-6:
+        fraction = min(fraction, 1.0)
+        consumed_item = units.clean_number(before * fraction, digits=6)
+        if before <= 0 or consumed_item <= 0:
+            return ConsumePreviewEntry(
+                **base,
+                status=ConsumeStatus.NEEDS_CLARIFICATION,
+                unsure=True,
+                clarification=f"You have no {chosen.item_name} left in your fridge.",
+            )
+        after_item = units.clean_number(max(0.0, before - consumed_item), digits=6)
+        if after_item <= 1e-5:
+            after_item = 0.0
+        has_pkg = bool(chosen.package_size_quantity and chosen.package_size_unit)
+        if has_pkg and chosen.package_size_quantity and chosen.package_size_unit:
+            disp_unit = chosen.package_size_unit
+            disp_before = units.fmt_quantity_unit(before * chosen.package_size_quantity, disp_unit)
+            disp_amount = units.fmt_quantity_unit(consumed_item * chosen.package_size_quantity, disp_unit)
+            disp_after = units.fmt_quantity_unit(after_item * chosen.package_size_quantity, disp_unit)
+            req_qty = units.clean_number(consumed_item * chosen.package_size_quantity, digits=4)
+            req_unit = disp_unit
+        else:
+            disp_unit = chosen.unit
+            disp_before = units.fmt_quantity_unit(before, disp_unit)
+            disp_amount = units.fmt_quantity_unit(consumed_item, disp_unit)
+            disp_after = units.fmt_quantity_unit(after_item, disp_unit)
+            req_qty = units.clean_number(consumed_item, digits=4)
+            req_unit = chosen.unit
+        return ConsumePreviewEntry(
+            **base,
+            status=ConsumeStatus.READY,
+            requested_quantity=req_qty,
+            requested_unit=req_unit,
+            amount_consumed=consumed_item,
+            quantity_after=after_item,
+            display_unit=disp_unit,
+            display_before=disp_before,
+            display_amount=disp_amount,
+            display_after=disp_after,
+            unsure=False,
+            clarification=None,
+        )
+
+    req_qty = _finite_number(raw.consumed_quantity)
+    req_unit = _clean_optional_text(raw.consumed_unit) or chosen.unit
+
+    if req_qty is None:
+        available = units.fmt_quantity_unit(before, chosen.unit)
+        question = (
+            _clean_optional_text(raw.clarification)
+            or f"How much {chosen.item_name} did you eat? You have {available}."
+        )
+        return ConsumePreviewEntry(
+            **base,
+            status=ConsumeStatus.NEEDS_CLARIFICATION,
+            unsure=True,
+            clarification=question,
+        )
+
+    result = units.convert_for_item(
+        requested_qty=req_qty,
+        requested_unit=req_unit,
+        item_qty=before,
+        item_unit=chosen.unit,
+        item_name=chosen.item_name,
+        package_size_qty=chosen.package_size_quantity,
+        package_size_unit=chosen.package_size_unit,
+        check_stock=True,
+    )
+
+    if result.status == units.ConversionStatus.OK:
+        return ConsumePreviewEntry(
+            **base,
+            status=ConsumeStatus.READY,
+            requested_quantity=units.clean_number(req_qty, digits=4),
+            requested_unit=req_unit,
+            amount_consumed=result.amount_in_item_unit,
+            quantity_after=result.quantity_after_item,
+            display_unit=result.display_unit,
+            display_before=result.display_before,
+            display_amount=result.display_amount,
+            display_after=result.display_after,
+            unsure=False,
+            clarification=None,
+        )
+
+    if result.status == units.ConversionStatus.NEEDS_PACKAGE_SIZE:
+        return ConsumePreviewEntry(
+            **base,
+            status=ConsumeStatus.NEEDS_PACKAGE_SIZE,
+            requested_quantity=units.clean_number(req_qty, digits=4),
+            requested_unit=req_unit,
+            display_unit=result.display_unit,
+            needs_package_size=True,
+            suggested_package_unit=result.suggested_package_unit,
+            unsure=True,
+            clarification=result.message,
+        )
+
+    if result.status == units.ConversionStatus.NEEDS_CONVERSION:
+        return ConsumePreviewEntry(
+            **base,
+            status=ConsumeStatus.NEEDS_CLARIFICATION,
+            requested_quantity=units.clean_number(req_qty, digits=4),
+            requested_unit=req_unit,
+            display_unit=result.display_unit,
+            needs_conversion=True,
+            unsure=True,
+            clarification=result.message,
+        )
+
+    # EXCEEDS_STOCK or INVALID_AMOUNT
+    return ConsumePreviewEntry(
+        **base,
+        status=ConsumeStatus.NEEDS_CLARIFICATION,
+        requested_quantity=units.clean_number(req_qty, digits=4),
+        requested_unit=req_unit,
+        display_unit=result.display_unit,
+        display_before=result.display_before,
+        display_amount=result.display_amount,
+        unsure=True,
+        clarification=result.message,
+    )
 
 
 def _prepare_entry(
@@ -220,74 +315,12 @@ def _prepare_entry(
     else:
         suggestion_reason = None
 
-    before = round(float(chosen.quantity), 4)
-    amount = _finite_number(raw.amount_consumed)
-    remaining = _finite_number(raw.amount_remaining, allow_zero=True)
-    tolerance = max(0.001, before * 0.005)
-
-    exceeds = before <= 0 or (amount is not None and amount > before + 0.0001)
-    inconsistent = (
-        remaining is not None
-        and amount is not None
-        and abs(remaining - max(0.0, before - amount)) > tolerance
-    )
-    needs_clarification = (
-        raw.unsure or amount is None or amount <= 0 or exceeds or inconsistent or remaining is None
-    )
-
-    if needs_clarification:
-        clarification = _clarification_for(
-            raw,
-            chosen,
-            before,
-            amount,
-            exceeds=exceeds,
-            inconsistent=inconsistent,
-        )
-        return ConsumePreviewEntry(
-            id=f"entry-{index}",
-            spoken_text=spoken,
-            status=ConsumeStatus.NEEDS_CLARIFICATION,
-            **_item_snapshot(chosen),
-            amount_consumed=None,
-            quantity_after=None,
-            unsure=True,
-            clarification=clarification,
-            alternative_item_ids=alternatives,
-            suggested_item_id=suggested_item_id,
-            suggestion_reason=suggestion_reason,
-        )
-
-    consumed = min(round(amount, 4), before)
-    if consumed <= 0:
-        return ConsumePreviewEntry(
-            id=f"entry-{index}",
-            spoken_text=spoken,
-            status=ConsumeStatus.NEEDS_CLARIFICATION,
-            **_item_snapshot(chosen),
-            unsure=True,
-            clarification=_clarification_for(
-                raw, chosen, before, None, exceeds=False, inconsistent=False
-            ),
-            alternative_item_ids=alternatives,
-            suggested_item_id=suggested_item_id,
-            suggestion_reason=suggestion_reason,
-        )
-
-    after = round(max(0.0, before - consumed), 4)
-    if after <= 1e-9:
-        after = 0.0
-
-    return ConsumePreviewEntry(
-        id=f"entry-{index}",
-        spoken_text=spoken,
-        status=ConsumeStatus.READY,
-        **_item_snapshot(chosen),
-        amount_consumed=consumed,
-        quantity_after=after,
-        unsure=False,
-        clarification=None,
-        alternative_item_ids=alternatives,
+    return _build_entry_with_conversion(
+        entry_id=f"entry-{index}",
+        spoken=spoken,
+        chosen=chosen,
+        raw=raw,
+        alternatives=alternatives,
         suggested_item_id=suggested_item_id,
         suggestion_reason=suggestion_reason,
     )
@@ -304,7 +337,7 @@ def _merge_item_entries(entries: List[ConsumePreviewEntry]) -> List[ConsumePrevi
             continue
         if entry.item_id not in grouped:
             grouped[entry.item_id] = [entry]
-            merged.append(entry)  # placeholder; replaced during the grouping pass below
+            merged.append(entry)
         else:
             grouped[entry.item_id].append(entry)
 
@@ -352,24 +385,25 @@ def _merge_item_entries(entries: List[ConsumePreviewEntry]) -> List[ConsumePrevi
         )
 
         if all(member.status == ConsumeStatus.READY for member in group):
-            before = round(float(first.quantity_before or 0), 4)
-            total = round(sum(float(member.amount_consumed or 0) for member in group), 4)
-            if total > before + 0.0001:
+            before = units.clean_number(float(first.quantity_before or 0), digits=6)
+            total = units.clean_number(sum(float(member.amount_consumed or 0) for member in group), digits=6)
+            if total > before + 1e-4:
                 base.update(
                     {
                         "status": ConsumeStatus.NEEDS_CLARIFICATION,
                         "amount_consumed": None,
                         "quantity_after": None,
+                        "display_after": None,
                         "unsure": True,
                         "clarification": (
                             f"That adds up to more {first.item_name} than you have "
-                            f"({_fmt_quantity_unit(before, first.unit)}). How much did you eat?"
+                            f"({units.fmt_quantity_unit(before, first.unit)}). How much did you eat?"
                         ),
                     }
                 )
             else:
-                after = round(max(0.0, before - total), 4)
-                if after <= 1e-9:
+                after = units.clean_number(max(0.0, before - total), digits=6)
+                if after <= 1e-5:
                     after = 0.0
                 base.update(
                     {
@@ -380,26 +414,57 @@ def _merge_item_entries(entries: List[ConsumePreviewEntry]) -> List[ConsumePrevi
                         "clarification": None,
                     }
                 )
+                # Update display strings if all share the same display_unit
+                display_units = {m.display_unit for m in group if m.display_unit}
+                if len(display_units) == 1:
+                    d_unit = next(iter(display_units))
+                    total_req = sum(float(m.requested_quantity or 0) for m in group)
+                    conv = units.convert_for_item(
+                        requested_qty=total_req,
+                        requested_unit=d_unit,
+                        item_qty=before,
+                        item_unit=first.unit or "",
+                        item_name=first.item_name or "",
+                        package_size_qty=first.package_size_quantity,
+                        package_size_unit=first.package_size_unit,
+                        check_stock=True,
+                    )
+                    if conv.status == units.ConversionStatus.OK:
+                        base.update(
+                            {
+                                "display_unit": conv.display_unit,
+                                "display_before": conv.display_before,
+                                "display_amount": conv.display_amount,
+                                "display_after": conv.display_after,
+                                "requested_quantity": units.clean_number(total_req, digits=4),
+                                "requested_unit": d_unit,
+                            }
+                        )
         else:
-            questions: List[str] = []
-            for member in group:
-                question = _clean_optional_text(member.clarification)
-                if question and question not in questions:
-                    questions.append(question)
-            base.update(
-                {
-                    "status": ConsumeStatus.NEEDS_CLARIFICATION,
-                    "amount_consumed": None,
-                    "quantity_after": None,
-                    "unsure": True,
-                    "clarification": (
-                        " ".join(questions[:2])
-                        if questions
-                        else f"How much {first.item_name} did you eat? "
-                        f"You have {_fmt_quantity_unit(float(first.quantity_before or 0), first.unit)}."
-                    ),
-                }
-            )
+            needs_pkg = next((m for m in group if m.needs_package_size), None)
+            if needs_pkg is not None:
+                base.update(needs_pkg.model_dump())
+                base["spoken_text"] = " + ".join(spoken_parts) or first.spoken_text
+            else:
+                questions: List[str] = []
+                for member in group:
+                    question = _clean_optional_text(member.clarification)
+                    if question and question not in questions:
+                        questions.append(question)
+                base.update(
+                    {
+                        "status": ConsumeStatus.NEEDS_CLARIFICATION,
+                        "amount_consumed": None,
+                        "quantity_after": None,
+                        "unsure": True,
+                        "clarification": (
+                            " ".join(questions[:2])
+                            if questions
+                            else f"How much {first.item_name} did you eat? "
+                            f"You have {units.fmt_quantity_unit(float(first.quantity_before or 0), first.unit)}."
+                        ),
+                    }
+                )
         result.append(ConsumePreviewEntry(**base))
 
     return result
@@ -409,7 +474,7 @@ def build_consume_preview(
     raw: ConsumeAIResult,
     inventory: Sequence[FridgeItemResponse],
 ) -> List[ConsumePreviewEntry]:
-    """Validate Gemini's structured response against the actual active inventory."""
+    """Run deterministic unit conversions on Gemini's parsed food/amount mentions."""
     by_id = {item.id: item for item in inventory}
     prepared = [
         _prepare_entry(entry, index, by_id)
@@ -426,9 +491,14 @@ def _format_inventory(inventory: Sequence[FridgeItemResponse]) -> str:
     for item in sorted(inventory, key=lambda candidate: candidate.item_name.lower()):
         expiry = item.expiration_date or "none"
         estimated = " (estimated)" if item.expiration_date and item.expiration_is_estimated else ""
+        pkg = (
+            f" | package_size: 1 {item.unit} = {units.fmt_quantity_unit(item.package_size_quantity, item.package_size_unit)}"
+            if item.package_size_quantity and item.package_size_unit
+            else ""
+        )
         lines.append(
             f"- id: {item.id} | name: {item.item_name} | category: {item.category} | "
-            f"quantity: {_fmt_number(item.quantity)} {item.unit} | expires: {expiry}{estimated}"
+            f"quantity: {units.fmt_number(item.quantity, 4)} {item.unit}{pkg} | expires: {expiry}{estimated}"
         )
     return "\n".join(lines)
 

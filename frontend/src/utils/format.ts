@@ -45,3 +45,51 @@ export function formatQuantityUnit(quantity: number, unit: string): string {
   const u = formatUnit(quantity, unit)
   return u ? `${q} ${u}` : q
 }
+
+export function formatInventoryDisplay(
+  quantity: number,
+  unit: string,
+  packageSizeQuantity?: number | null,
+  packageSizeUnit?: string | null,
+): { primary: string; secondary: string | null } {
+  const hasPkg =
+    typeof packageSizeQuantity === 'number' &&
+    Number.isFinite(packageSizeQuantity) &&
+    packageSizeQuantity > 0 &&
+    typeof packageSizeUnit === 'string' &&
+    packageSizeUnit.trim() !== ''
+
+  if (hasPkg) {
+    const rawInner = quantity * packageSizeQuantity
+    const inner = Math.abs(rawInner - Math.round(rawInner)) <= 1e-3 ? Math.round(rawInner) : rawInner
+    const innerLabel = formatQuantityUnit(inner, packageSizeUnit)
+    const containerLabel = formatQuantityUnit(quantity, unit)
+    if (Math.abs(quantity - Math.round(quantity)) > 1e-3) {
+      return { primary: `${innerLabel} left`, secondary: containerLabel }
+    }
+    return { primary: containerLabel, secondary: innerLabel }
+  }
+
+  return { primary: formatQuantityUnit(quantity, unit), secondary: null }
+}
+
+export const SUPPORTED_UNITS = [
+  'tsp',
+  'tbsp',
+  'fl oz',
+  'cups',
+  'pints',
+  'quarts',
+  'gallons',
+  'ml',
+  'L',
+  'g',
+  'kg',
+  'oz',
+  'lb',
+  'eggs',
+  'slices',
+  'sticks',
+  'cans',
+  'dozens',
+] as const

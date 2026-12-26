@@ -20,6 +20,10 @@ class FridgeItemModel(Base):
     category = Column(String, nullable=False)
     quantity = Column(Float, nullable=False)
     unit = Column(String, nullable=False)
+    # Optional package size definition: "1 <unit> = <package_size_quantity> <package_size_unit>"
+    # e.g. 1 carton = 12 eggs, 1 bottle = 1 gallon, 1 loaf = 20 slices
+    package_size_quantity = Column(Float, nullable=True)
+    package_size_unit = Column(String, nullable=True)
     image_url = Column(String, nullable=True)
     expiration_date = Column(String, nullable=True)
     expiration_is_estimated = Column(Boolean, default=False, nullable=False)

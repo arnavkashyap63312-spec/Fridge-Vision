@@ -138,6 +138,8 @@ async def upload_and_process_scan(
             category=item.category,
             quantity=item.quantity,
             unit=item.unit,
+            package_size_quantity=item.package_size_quantity,
+            package_size_unit=item.package_size_unit,
             expiration_date=item.expiration_date,
             expiration_is_estimated=bool(
                 item.expiration_date and item.expiration_is_estimated

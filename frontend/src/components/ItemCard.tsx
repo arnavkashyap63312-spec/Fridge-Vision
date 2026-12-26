@@ -10,7 +10,7 @@ import {
   formatExpirationBadge,
   getDaysRemaining,
 } from '../utils/expiration'
-import { formatQuantityUnit } from '../utils/format'
+import { formatInventoryDisplay } from '../utils/format'
 import { Badge, Button } from './ui'
 
 interface Props {
@@ -42,7 +42,15 @@ export default function ItemCard({
   const badge = formatExpirationBadge(item.expiration_date)
   const bucketMeta = EXPIRATION_BUCKETS[badge.bucket]
   const compactLabel = compactFreshnessLabel(item.expiration_date)
-  const qtyText = formatQuantityUnit(item.quantity, item.unit)
+  const displayQty = formatInventoryDisplay(
+    item.quantity,
+    item.unit,
+    item.package_size_quantity,
+    item.package_size_unit,
+  )
+  const qtyText = displayQty.secondary
+    ? `${displayQty.primary} · ${displayQty.secondary}`
+    : displayQty.primary
   const isStrip = variant === 'strip'
 
   const freshnessTag = (

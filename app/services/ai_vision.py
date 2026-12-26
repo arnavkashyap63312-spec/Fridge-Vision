@@ -29,6 +29,9 @@ For each item:
 - Normalize the name (e.g., 'Whole Milk' instead of 'milk carton').
 - Categorize into one of: {_CATEGORIES_STR}. Use 'Other' if it does not fit the others.
 - Estimate numeric quantity and appropriate unit.
+- Package size (package_size_quantity and package_size_unit):
+  - ONLY if the package contents are clearly printed and legible on the packaging (e.g. '12 LARGE EGGS' on a carton -> unit='carton', package_size_quantity=12, package_size_unit='eggs'; '1 GALLON' on a milk jug -> unit='bottle', package_size_quantity=1, package_size_unit='gallon'; '20 slices' on bread -> unit='loaf', package_size_quantity=20, package_size_unit='slices'; '4 sticks' on butter -> unit='box', package_size_quantity=4, package_size_unit='sticks').
+  - Leave BOTH null if the package size is not clearly shown. NEVER guess or assume a default size.
 - Expiration date:
   - ONLY if a best-by, sell-by, use-by, or expiration date is clearly printed and legible on the packaging, return that exact date in YYYY-MM-DD format and set expiration_is_estimated to false.
   - If no date is clearly visible, or it is blurry/partial, leave expiration_date null and expiration_is_estimated false. NEVER estimate, guess, or invent a shelf-life or expiration date. The app estimates dates separately from the USDA FoodKeeper dataset using the added date and storage settings.
@@ -48,6 +51,9 @@ For each item:
 - Ignore non-food store items (e.g., paper towels, cleaners).
 - Expand shortened receipt abbreviations (e.g., 'HNY CRSP APPL' -> 'Honeycrisp Apples').
 - Infer quantity and unit (default unit to 'items' if unspecified).
+- Package size (package_size_quantity and package_size_unit):
+  - ONLY if the receipt clearly shows the size/count per package (e.g. 'EGGS 12CT' -> unit='carton', package_size_quantity=12, package_size_unit='eggs'; 'MILK 1 GAL' -> unit='bottle', package_size_quantity=1, package_size_unit='gallon'; 'CHEDDAR 8OZ' -> unit='pack', package_size_quantity=8, package_size_unit='oz').
+  - Leave BOTH null if not clearly shown. NEVER guess.
 - Assign a category from: {_CATEGORIES_STR}. Use 'Other' if it does not fit the others.
 - Expiration date: receipts do not give reliable expiration dates. Leave expiration_date null and expiration_is_estimated false unless a clear printed date is visible on the receipt for that specific item. NEVER estimate or invent a shelf-life date; the app estimates dates separately from USDA FoodKeeper using the added date and storage settings.
 - Choose icon_key from this exact list: {_ICON_KEYS_STR}.

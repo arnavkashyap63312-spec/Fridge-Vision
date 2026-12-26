@@ -63,6 +63,12 @@ def _run_schema_migrations() -> None:
         if "check_snoozed_date" not in cols:
             conn.execute(text("ALTER TABLE fridge_items ADD COLUMN check_snoozed_date VARCHAR"))
             logger.info("Migrated fridge_items: added check_snoozed_date column")
+        if "package_size_quantity" not in cols:
+            conn.execute(text("ALTER TABLE fridge_items ADD COLUMN package_size_quantity FLOAT"))
+            logger.info("Migrated fridge_items: added package_size_quantity column")
+        if "package_size_unit" not in cols:
+            conn.execute(text("ALTER TABLE fridge_items ADD COLUMN package_size_unit VARCHAR"))
+            logger.info("Migrated fridge_items: added package_size_unit column")
 
         recipe_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(recipe_table)")).fetchall()}
         if "is_saved" not in recipe_cols:

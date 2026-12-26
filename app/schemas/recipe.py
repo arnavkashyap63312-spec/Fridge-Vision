@@ -11,6 +11,48 @@ class RecipeIngredient(BaseModel):
 
 class RecipeIngredientStatus(RecipeIngredient):
     in_fridge: bool
+    enough: Optional[bool] = None
+    availability_status: str = "missing"  # "enough" | "short" | "missing" | "needs_package_size" | "needs_conversion" | "unknown_amount"
+    matched_item_id: Optional[str] = None
+    matched_item_name: Optional[str] = None
+    matched_item_unit: Optional[str] = None
+    available_quantity: Optional[float] = None
+    package_size_quantity: Optional[float] = None
+    package_size_unit: Optional[str] = None
+    available_display: Optional[str] = None
+    needed_display: Optional[str] = None
+    after_display: Optional[str] = None
+    amount_to_deduct: Optional[float] = None
+    needs_package_size: bool = False
+    needs_conversion: bool = False
+    suggested_package_unit: Optional[str] = None
+    status_message: Optional[str] = None
+
+
+class RecipeCookUpdate(BaseModel):
+    item_id: str
+    amount_consumed: float
+
+
+class RecipeCookRequest(BaseModel):
+    updates: List[RecipeCookUpdate] = []
+
+
+class RecipeCookChange(BaseModel):
+    item_id: str
+    item_name: str
+    unit: str
+    quantity_before: float
+    quantity_after: float
+    display_before: Optional[str] = None
+    display_after: Optional[str] = None
+    removed: bool = False
+
+
+class RecipeCookResponse(BaseModel):
+    message: str
+    changes: List[RecipeCookChange]
+    undo: List["ConsumeUndoSnapshot"]
 
 
 # frontend POST /recipes/generate
@@ -85,3 +127,8 @@ class RecipePhotoSearchResponse(BaseModel):
 
 class RecipePhotoSelectPayload(BaseModel):
     photo_id: int
+
+
+from app.schemas.consume import ConsumeUndoSnapshot  # noqa: E402
+
+RecipeCookResponse.model_rebuild()

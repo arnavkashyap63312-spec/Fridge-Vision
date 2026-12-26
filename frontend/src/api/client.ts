@@ -1,4 +1,6 @@
 import type {
+  ConsumeCalculateRequest,
+  ConsumeCalculateResponse,
   ConsumeConfirmResponse,
   ConsumeConfirmUpdate,
   ConsumePreviewResponse,
@@ -8,6 +10,8 @@ import type {
   FridgeItemPayload,
   GeneratedRecipe,
   Recipe,
+  RecipeCookResponse,
+  RecipeCookUpdate,
   RecipeGenerateRequest,
   RecipePayload,
   RecipePhotoSearchResponse,
@@ -70,6 +74,16 @@ export const addItemsBulk = (payloads: FridgeItemPayload[]) =>
 export const updateItem = (id: string, payload: FridgeItemPayload) =>
   request<FridgeItem>(`/fridge-items/${id}`, json('PUT', payload))
 
+export const updatePackageSize = (
+  id: string,
+  package_size_quantity: number,
+  package_size_unit: string,
+) =>
+  request<FridgeItem>(
+    `/fridge-items/${id}/package-size`,
+    json('PATCH', { package_size_quantity, package_size_unit }),
+  )
+
 export const consumeItem = (id: string) =>
   request<{ message: string }>(`/fridge-items/${id}`, { method: 'DELETE' })
 
@@ -130,8 +144,14 @@ export const deleteRecipe = (id: string) =>
 export const generateRecipes = (payload: RecipeGenerateRequest) =>
   request<GeneratedRecipe[]>('/recipes/generate', json('POST', payload))
 
+export const cookRecipe = (id: string, updates: RecipeCookUpdate[]) =>
+  request<RecipeCookResponse>(`/recipes/${id}/cook`, json('POST', { updates }))
+
 export const previewConsume = (text: string) =>
   request<ConsumePreviewResponse>('/consume/preview', json('POST', { text }))
+
+export const calculateConsume = (payload: ConsumeCalculateRequest) =>
+  request<ConsumeCalculateResponse>('/consume/calculate', json('POST', payload))
 
 export const confirmConsume = (updates: ConsumeConfirmUpdate[]) =>
   request<ConsumeConfirmResponse>('/consume/confirm', json('POST', { updates }))

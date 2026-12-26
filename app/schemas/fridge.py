@@ -224,6 +224,40 @@ class ScanType(str, Enum):
     RECEIPT = "receipt"
 
 
+def _normalize_package_size_unit(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    cleaned = str(value).strip()
+    if not cleaned or cleaned.lower() == "string":
+        return None
+    return cleaned
+
+
+def _normalize_package_size_quantity(value: Optional[float]) -> Optional[float]:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number <= 0:
+        return None
+    return number
+
+
+class PackageSizePayload(BaseModel):
+    package_size_quantity: float = Field(..., gt=0)
+    package_size_unit: str = Field(..., min_length=1)
+
+    @field_validator("package_size_unit", mode="before")
+    @classmethod
+    def _clean_pkg_unit(cls, v: str) -> str:
+        cleaned = str(v).strip() if v is not None else ""
+        if not cleaned or cleaned.lower() == "string":
+            raise ValueError("Package size unit cannot be blank.")
+        return cleaned
+
+
 # The FridgeItem extracted by AI vision must have name, category, quantity, unit,
 # expiration date, whether that date was estimated, and an optional icon_key.
 class ExtractedFridgeItem(BaseModel):
@@ -236,6 +270,21 @@ class ExtractedFridgeItem(BaseModel):
     )
     quantity: float = Field(description="Numeric quantity detected or estimated")
     unit: str = Field(description="Unit of measurement, e.g., gallons, lbs, items, cartons, oz")
+    package_size_quantity: Optional[float] = Field(
+        None,
+        description=(
+            "Contents per single unit when clearly printed on the packaging or receipt "
+            "(e.g. 12 for a 12-count egg carton, 1 for a 1-gallon milk bottle, 20 for a 20-slice loaf). "
+            "Leave null if not clearly shown; NEVER guess."
+        ),
+    )
+    package_size_unit: Optional[str] = Field(
+        None,
+        description=(
+            "Unit of package_size_quantity when clearly printed (e.g. 'eggs', 'gallon', 'oz', 'ml', 'slices', 'sticks'). "
+            "Leave null if not clearly shown; NEVER guess."
+        ),
+    )
     expiration_date: Optional[str] = Field(
         None,
         description=(
@@ -275,6 +324,16 @@ class ExtractedFridgeItem(BaseModel):
     def _clean_icon_key(cls, v: Optional[str]) -> Optional[str]:
         return _normalize_icon_key(v)
 
+    @field_validator("package_size_quantity", mode="before")
+    @classmethod
+    def _clean_pkg_qty(cls, v: Optional[float]) -> Optional[float]:
+        return _normalize_package_size_quantity(v)
+
+    @field_validator("package_size_unit", mode="before")
+    @classmethod
+    def _clean_pkg_unit(cls, v: Optional[str]) -> Optional[str]:
+        return _normalize_package_size_unit(v)
+
 
 # The ScanResult must be composed of the detected items and a short summary.
 class VisionScanResult(BaseModel):
@@ -292,6 +351,8 @@ class FridgeItemPayload(BaseModel):
     category: str
     quantity: float
     unit: str
+    package_size_quantity: Optional[float] = None
+    package_size_unit: Optional[str] = None
     image_url: Optional[str] = None
     expiration_date: Optional[str] = None
     expiration_is_estimated: bool = False
@@ -342,6 +403,16 @@ class FridgeItemPayload(BaseModel):
     def _clean_icon_key(cls, v: Optional[str]) -> Optional[str]:
         return _normalize_icon_key(v)
 
+    @field_validator("package_size_quantity", mode="before")
+    @classmethod
+    def _clean_pkg_qty(cls, v: Optional[float]) -> Optional[float]:
+        return _normalize_package_size_quantity(v)
+
+    @field_validator("package_size_unit", mode="before")
+    @classmethod
+    def _clean_pkg_unit(cls, v: Optional[str]) -> Optional[str]:
+        return _normalize_package_size_unit(v)
+
     @field_validator("storage_location", mode="before")
     @classmethod
     def _clean_storage_location(cls, v: Optional[str]) -> str:
@@ -352,6 +423,16 @@ class FridgeItemPayload(BaseModel):
     def _clean_added_date(cls, v: Optional[str]) -> Optional[str]:
         return _normalize_added_date(v)
 
+    @field_validator("package_size_quantity", mode="before")
+    @classmethod
+    def _clean_payload_pkg_qty(cls, v: Optional[float]) -> Optional[float]:
+        return _normalize_package_size_quantity(v)
+
+    @field_validator("package_size_unit", mode="before")
+    @classmethod
+    def _clean_payload_pkg_unit(cls, v: Optional[str]) -> Optional[str]:
+        return _normalize_package_size_unit(v)
+
 
 # Pydantic schema for outgoing API responses
 class FridgeItemResponse(BaseModel):
@@ -361,6 +442,8 @@ class FridgeItemResponse(BaseModel):
     category: str
     quantity: float
     unit: str
+    package_size_quantity: Optional[float] = None
+    package_size_unit: Optional[str] = None
     image_url: Optional[str] = None
     expiration_date: Optional[str] = None
     expiration_is_estimated: bool = False
