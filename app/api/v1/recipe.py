@@ -253,7 +253,11 @@ def _annotate_generated(recipe: GeneratedRecipe, fridge_items: List[FridgeItemMo
     missing = [
         ingredient["name"]
         for ingredient in annotated["ingredients"]
-        if not ingredient.get("in_fridge") and not ingredient.get("optional")
+        if not ingredient.get("optional")
+        and (
+            not ingredient.get("in_fridge")
+            or ingredient.get("enough") is False
+        )
     ]
     annotated["missing_ingredients"] = missing
     return annotated

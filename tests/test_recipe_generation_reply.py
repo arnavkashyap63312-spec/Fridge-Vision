@@ -1,5 +1,6 @@
 """Generation reply tests: reply text, missing ingredients, single AI request."""
 import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -111,6 +112,52 @@ class RecipeGenerationReplyTests(unittest.TestCase):
         reply = response.json()["reply"]
         self.assertIn("no missing ingredients", reply, reply)
         self.assertIn("1 recipe", reply, reply)
+
+    def test_reply_names_short_in_fridge_ingredient(self):
+        # Eggs: recipe needs 8, fridge has 6 -> short, not fully missing.
+        generated = [
+            _recipe(
+                "Big Omelette",
+                [
+                    {"name": "Eggs", "quantity": 8, "unit": "items"},
+                    {"name": "Butter", "quantity": 1, "unit": "tbsp"},
+                ],
+            )
+        ]
+        from app.api.v1 import recipe as recipe_api
+
+        with patch.object(
+            recipe_api.ai_service, "generate_recipes", return_value=generated
+        ):
+            response = self.http.post("/api/v1/recipes/generate", json={})
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        recipe = body["recipes"][0]
+        self.assertFalse(recipe["can_make"])
+        self.assertIn("Eggs", recipe["missing_ingredients"], body["reply"])
+        self.assertIn("Butter", recipe["missing_ingredients"], body["reply"])
+        self.assertIn("Eggs", body["reply"], body["reply"])
+
+    def test_reply_is_one_or_two_sentences(self):
+        generated = [
+            _recipe(
+                "Toast",
+                [
+                    {"name": "Eggs", "quantity": 1, "unit": "items"},
+                    {"name": "Butter", "quantity": 1, "unit": "tbsp"},
+                ],
+            )
+        ]
+        from app.api.v1 import recipe as recipe_api
+
+        with patch.object(
+            recipe_api.ai_service, "generate_recipes", return_value=generated
+        ):
+            response = self.http.post("/api/v1/recipes/generate", json={})
+        reply = response.json()["reply"]
+        sentences = [s for s in re.split(r"(?<=[.!?])\s+", reply.strip()) if s]
+        self.assertGreaterEqual(len(sentences), 1, reply)
+        self.assertLessEqual(len(sentences), 2, reply)
 
 
 if __name__ == "__main__":
