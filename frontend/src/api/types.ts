@@ -284,3 +284,43 @@ export interface ConsumeConfirmResponse {
 export interface ConsumeUndoResponse {
   updated_items: FridgeItem[]
 }
+
+// Mirrors app/schemas/estimation.py. Keep in sync when the backend changes.
+
+export interface EstimatePreviewItem {
+  item_id: string
+  added_date?: string | null
+}
+
+export interface EstimatePreviewResult {
+  item_id: string
+  expiration_date: string | null
+  expiration_is_estimated: boolean
+  foodkeeper_id: number | null
+  foodkeeper_name: string | null
+  foodkeeper_match_method: string | null
+  storage_note: string | null
+  has_match: boolean
+  no_match: boolean
+}
+
+export interface EstimatePreviewResponse {
+  items: EstimatePreviewResult[]
+}
+
+export interface EstimateApplyItem {
+  item_id: string
+  added_date: string
+  expiration_date?: string | null
+  expiration_is_estimated: boolean
+  foodkeeper_id?: number | null
+  foodkeeper_name?: string | null
+  foodkeeper_match_method?: string | null
+  storage_note?: string | null
+}
+
+export interface EstimateApplyResponse {
+  items: FridgeItem[]
+  saved_count: number
+  message: string
+}

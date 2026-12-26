@@ -6,6 +6,10 @@ import type {
   ConsumePreviewResponse,
   ConsumeUndoResponse,
   ConsumeUndoSnapshot,
+  EstimateApplyItem,
+  EstimateApplyResponse,
+  EstimatePreviewItem,
+  EstimatePreviewResponse,
   FridgeItem,
   FridgeItemPayload,
   GeneratedRecipe,
@@ -158,3 +162,9 @@ export const confirmConsume = (updates: ConsumeConfirmUpdate[]) =>
 
 export const undoConsume = (snapshots: ConsumeUndoSnapshot[]) =>
   request<ConsumeUndoResponse>('/consume/undo', json('POST', { snapshots }))
+
+export const previewEstimates = (items: EstimatePreviewItem[]) =>
+  request<EstimatePreviewResponse>('/fridge-items/estimate/preview', json('POST', { items }))
+
+export const applyEstimates = (items: EstimateApplyItem[]) =>
+  request<EstimateApplyResponse>('/fridge-items/estimate', json('POST', { items }))

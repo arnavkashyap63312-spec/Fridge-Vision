@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   AlertCircle,
   ArrowUpDown,
+  CalendarClock,
   CalendarPlus,
   ChevronDown,
   Plus,
@@ -10,11 +11,10 @@ import {
   X,
 } from 'lucide-react'
 import CheckThisCard from '../components/CheckThisCard'
-import FoodIcon from '../components/FoodIcon'
 import ItemCard from '../components/ItemCard'
 import HowToHelpButton from '../components/HowToHelpButton'
 import InventoryHowToTour from '../components/InventoryHowTo'
-import { Button, Card, inputClassName, selectClassName } from '../components/ui'
+import { Button, selectClassName } from '../components/ui'
 import { useSoundEffects } from '../context/useSoundEffects'
 import { useInventory } from '../hooks/useInventory'
 import { useFlipLayout } from '../hooks/useFlipLayout'
@@ -40,6 +40,7 @@ import {
 
 interface Props {
   onNavigateToAdd?: () => void
+  onNavigateToEstimate?: () => void
 }
 
 const SORT_LABELS: Record<SortOption, string> = {
@@ -49,123 +50,12 @@ const SORT_LABELS: Record<SortOption, string> = {
   date_added: 'Date added',
 }
 
-function itemToPayload(
-  item: FridgeItem,
-  patch: Partial<FridgeItemPayload> = {}
-): FridgeItemPayload {
-  return {
-    item_name: item.item_name,
-    category: item.category,
-    quantity: item.quantity,
-    unit: item.unit,
-    image_url: item.image_url,
-    expiration_date: item.expiration_date,
-    expiration_is_estimated: item.expiration_is_estimated,
-    icon_key: item.icon_key,
-    storage_location: item.storage_location,
-    added_date: item.added_date,
-    is_opened: item.is_opened,
-    recalculate_estimate: false,
-    ...patch,
-  }
-}
-
 interface ActionNotice {
   message: string
   undo?: { itemId: string; snapshot: SpoilageUndoSnapshot }
 }
 
-function AddedDatePrompt({
-  items,
-  onSave,
-}: {
-  items: FridgeItem[]
-  onSave: (item: FridgeItem, addedDate: string) => Promise<void>
-}) {
-  const [dates, setDates] = useState<Record<string, string>>({})
-  const [savingId, setSavingId] = useState<string | null>(null)
-
-  const handleSave = async (item: FridgeItem) => {
-    const value = dates[item.id]?.trim()
-    if (!value || savingId) return
-    setSavingId(item.id)
-    try {
-      await onSave(item, value)
-    } catch {
-      // The inventory error banner surfaces the failure.
-    } finally {
-      setSavingId(null)
-    }
-  }
-
-  return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-soft-ink">
-          <CalendarPlus size={19} strokeWidth={1.9} />
-        </span>
-        <div>
-          <h2 className="font-display text-xl font-semibold tracking-[-0.01em] text-navy">
-            Add bought or stored dates
-          </h2>
-          <p className="mt-1 text-sm leading-relaxed text-muted">
-            Some older items don’t have a bought/stored date yet. Adding it lets USDA
-            FoodKeeper estimate a missing expiration date without overwriting any date you
-            already entered.
-          </p>
-        </div>
-      </div>
-
-      <ul className="mt-4 grid max-h-80 grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
-        {items.map((item) => (
-          <li
-            key={item.id}
-            className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-line bg-bg/40 p-2.5 sm:flex-nowrap"
-          >
-            <FoodIcon
-              itemName={item.item_name}
-              category={item.category}
-              iconKey={item.icon_key}
-              size="sm"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-ink">{item.item_name}</p>
-              <p className="text-[11px] text-muted">
-                {item.expiration_date
-                  ? `Current date ${item.expiration_date}`
-                  : 'No expiration date yet'}
-              </p>
-            </div>
-            <div className="flex w-full items-center gap-2 sm:w-auto">
-              <div className="w-[145px] shrink-0">
-                <input
-                  type="date"
-                  aria-label={`Bought or stored date for ${item.item_name}`}
-                  className={`${inputClassName} px-2.5 py-1.5 text-xs`}
-                  value={dates[item.id] ?? ''}
-                  onChange={(e) =>
-                    setDates((prev) => ({ ...prev, [item.id]: e.target.value }))
-                  }
-                />
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                data-sound="editSave"
-                disabled={!dates[item.id]?.trim() || savingId === item.id}
-                onClick={() => handleSave(item)}
-              >
-                {savingId === item.id ? 'Saving…' : 'Save date'}
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  )
-}
-
-export default function InventoryPage({ onNavigateToAdd }: Props) {
+export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }: Props) {
   const {
     items,
     loading,
@@ -235,8 +125,8 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
     [normalizedItems]
   )
 
-  const undatedItems = useMemo(
-    () => normalizedItems.filter((item) => !item.added_date),
+  const undatedCount = useMemo(
+    () => normalizedItems.filter((item) => !item.expiration_date).length,
     [normalizedItems]
   )
 
@@ -273,10 +163,6 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
 
   const handleUpdate = async (id: string, payload: FridgeItemPayload) => {
     await update(id, payload)
-  }
-
-  const handleAddedDateSave = async (item: FridgeItem, addedDate: string) => {
-    await update(item.id, itemToPayload(item, { added_date: addedDate }))
   }
 
   const handleSpoilageAction = async (item: FridgeItem, action: SpoilageAction) => {
@@ -339,7 +225,18 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {onNavigateToEstimate && (
+            <Button variant="secondary" onClick={onNavigateToEstimate}>
+              <CalendarClock size={16} strokeWidth={1.9} />
+              <span>Estimate dates</span>
+              {!loading && undatedCount > 0 && (
+                <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary-soft px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-soft-ink tabular-nums">
+                  {undatedCount}
+                </span>
+              )}
+            </Button>
+          )}
           {onNavigateToAdd && (
             <Button variant="primary" onClick={onNavigateToAdd}>
               <Plus size={16} strokeWidth={2} />
@@ -420,10 +317,6 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
             ))}
           </div>
         </section>
-      )}
-
-      {!loading && undatedItems.length > 0 && (
-        <AddedDatePrompt items={undatedItems} onSave={handleAddedDateSave} />
       )}
 
       {/* Use these first (never includes expired food) */}

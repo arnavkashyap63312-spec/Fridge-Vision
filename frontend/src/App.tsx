@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   BookOpen,
+  CalendarClock,
   Camera,
   Plus,
   Refrigerator,
@@ -9,6 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import InventoryPage from './pages/InventoryPage'
+import EstimatePage from './pages/EstimatePage'
 import AddItemPage from './pages/AddItemPage'
 import ConsumePage from './pages/ConsumePage'
 import ScanPage from './pages/ScanPage'
@@ -23,10 +25,11 @@ import { SoundProvider } from './context/SoundProvider'
 import { useSoundEffects } from './context/useSoundEffects'
 import { hasCompletedOnboarding, markOnboardingCompleted } from './utils/onboarding'
 
-type Tab = 'inventory' | 'add' | 'consume' | 'scan' | 'recipes' | 'settings'
+type Tab = 'inventory' | 'estimate' | 'add' | 'consume' | 'scan' | 'recipes' | 'settings'
 
 const NAV_ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'inventory', label: 'Inventory', icon: Refrigerator },
+  { id: 'estimate', label: 'Estimate', icon: CalendarClock },
   { id: 'add', label: 'Add', icon: Plus },
   { id: 'consume', label: 'Consume', icon: Utensils },
   { id: 'scan', label: 'Scan', icon: Camera },
@@ -195,7 +198,7 @@ function MainContent() {
                   onClick={() => setTab(id)}
                   aria-current={active ? 'page' : undefined}
                   className={[
-                    'relative z-10 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm transition-colors duration-200',
+                    'relative z-10 inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors duration-200 lg:gap-2 lg:px-3.5',
                     active
                       ? 'font-semibold text-[#59664B] dark:text-[#1E2319]'
                       : 'font-medium text-muted hover:bg-peach/65 hover:text-navy dark:hover:bg-surface-hover dark:hover:text-ink',
@@ -226,7 +229,12 @@ function MainContent() {
         className="fv-intro-content animate-fade-in relative z-10 mx-auto w-full max-w-5xl px-4 pb-32 pt-5 sm:px-6 md:px-8 md:pb-16 md:pt-28"
       >
         {tab === 'inventory' ? (
-          <InventoryPage onNavigateToAdd={() => setTab('add')} />
+          <InventoryPage
+            onNavigateToAdd={() => setTab('add')}
+            onNavigateToEstimate={() => setTab('estimate')}
+          />
+        ) : tab === 'estimate' ? (
+          <EstimatePage onViewInventory={() => setTab('inventory')} />
         ) : tab === 'add' ? (
           <AddItemPage onViewInventory={() => setTab('inventory')} />
         ) : tab === 'consume' ? (
@@ -242,18 +250,18 @@ function MainContent() {
 
       {/* Floating bottom navigation for phones */}
       <nav
-        className="fv-intro-nav fixed left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 md:hidden"
+        className="fv-intro-nav fixed left-1/2 z-40 w-[calc(100%-0.75rem)] max-w-lg -translate-x-1/2 md:hidden"
         style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
         aria-label="Primary navigation"
       >
         <div
           ref={mobileContainerRef}
-          className="relative flex items-center justify-between gap-0.5 rounded-[26px] border border-line bg-surface/92 p-1.5 shadow-[var(--shadow-float)] backdrop-blur-md"
+          className="relative flex items-center justify-between gap-0 rounded-[24px] border border-line bg-surface/92 p-1 shadow-[var(--shadow-float)] backdrop-blur-md"
         >
           {/* Shared sliding active pill */}
           <span
             aria-hidden="true"
-            className="fv-nav-pill pointer-events-none absolute inset-y-1.5 left-0 rounded-[20px] bg-primary shadow-[0_2px_8px_rgba(89,102,75,0.2)]"
+            className="fv-nav-pill pointer-events-none absolute inset-y-1 left-0 rounded-[18px] bg-primary shadow-[0_2px_8px_rgba(89,102,75,0.2)]"
             style={{
               width: `${mobilePill.width}px`,
               transform: `translate3d(${mobilePill.left}px, 0, 0)`,
@@ -274,13 +282,13 @@ function MainContent() {
                 onClick={() => setTab(id)}
                 aria-current={active ? 'page' : undefined}
                 className={[
-                  'relative z-10 flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[20px] px-0.5 text-[9.5px] leading-none tracking-[-0.01em] whitespace-nowrap transition-colors duration-200 min-[360px]:text-[10px] min-[420px]:text-[10.5px]',
+                  'relative z-10 flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[18px] px-0.5 text-[9px] leading-none tracking-[-0.02em] whitespace-nowrap transition-colors duration-200 min-[390px]:text-[9.5px] min-[440px]:text-[10px]',
                   active
                     ? 'font-semibold text-[#59664B] dark:text-[#1E2319]'
                     : 'font-medium text-muted hover:bg-peach/65 hover:text-navy dark:hover:bg-surface-hover dark:hover:text-ink',
                 ].join(' ')}
               >
-                <Icon size={18} strokeWidth={active ? 2.15 : 1.8} />
+                <Icon size={17} strokeWidth={active ? 2.15 : 1.8} />
                 <span>{label}</span>
               </button>
             )
