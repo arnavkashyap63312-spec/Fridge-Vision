@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import {
   BookOpen,
   CalendarClock,
-  Camera,
   Plus,
   Refrigerator,
   Settings,
@@ -10,10 +9,9 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import InventoryPage from './pages/InventoryPage'
-import EstimatePage from './pages/EstimatePage'
-import AddItemPage from './pages/AddItemPage'
+import ExpirationPage, { type ExpirationMode } from './pages/ExpirationPage'
+import AddPage, { type AddMode } from './pages/AddPage'
 import ConsumePage from './pages/ConsumePage'
-import ScanPage from './pages/ScanPage'
 import RecipesPage from './pages/RecipesPage'
 import SettingsPage from './pages/SettingsPage'
 import Onboarding, { type OnboardingDestination } from './components/Onboarding'
@@ -25,14 +23,13 @@ import { SoundProvider } from './context/SoundProvider'
 import { useSoundEffects } from './context/useSoundEffects'
 import { hasCompletedOnboarding, markOnboardingCompleted } from './utils/onboarding'
 
-type Tab = 'inventory' | 'estimate' | 'add' | 'consume' | 'scan' | 'recipes' | 'settings'
+type Tab = 'inventory' | 'expiration' | 'add' | 'consume' | 'recipes' | 'settings'
 
 const NAV_ITEMS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'inventory', label: 'Inventory', icon: Refrigerator },
-  { id: 'estimate', label: 'Estimate', icon: CalendarClock },
+  { id: 'expiration', label: 'Expiration', icon: CalendarClock },
   { id: 'add', label: 'Add', icon: Plus },
   { id: 'consume', label: 'Consume', icon: Utensils },
-  { id: 'scan', label: 'Scan', icon: Camera },
   { id: 'recipes', label: 'Recipes', icon: BookOpen },
   { id: 'settings', label: 'Settings', icon: Settings },
 ]
@@ -41,6 +38,8 @@ function MainContent() {
   const { setAppMuted, playSound } = useSoundEffects()
   const tourPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).has('tourDemo')
   const [tab, setTab] = useState<Tab>('inventory')
+  const [expirationMode, setExpirationMode] = useState<ExpirationMode>('all')
+  const [addMode, setAddMode] = useState<AddMode>('fridge_photo')
   const [showOnboarding, setShowOnboarding] = useState(() => !tourPreview && !hasCompletedOnboarding())
   const [introActive, setIntroActive] = useState(() =>
     !tourPreview &&
@@ -131,7 +130,12 @@ function MainContent() {
 
   const completeOnboarding = (destination: OnboardingDestination) => {
     markOnboardingCompleted()
-    setTab(destination)
+    if (destination === 'scan') {
+      setAddMode('fridge_photo')
+      setTab('add')
+    } else {
+      setTab('inventory')
+    }
     setShowOnboarding(false)
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setIntroActive(true)
@@ -195,7 +199,11 @@ function MainContent() {
                     desktopTabRefs.current[id] = el
                   }}
                   type="button"
-                  onClick={() => setTab(id)}
+                  onClick={() => {
+                    if (id === 'expiration') setExpirationMode('all')
+                    if (id === 'add') setAddMode('fridge_photo')
+                    setTab(id)
+                  }}
                   aria-current={active ? 'page' : undefined}
                   className={[
                     'relative z-10 inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors duration-200 lg:gap-2 lg:px-3.5',
@@ -230,17 +238,32 @@ function MainContent() {
       >
         {tab === 'inventory' ? (
           <InventoryPage
-            onNavigateToAdd={() => setTab('add')}
-            onNavigateToEstimate={() => setTab('estimate')}
+            onNavigateToAdd={() => {
+              setAddMode('manual')
+              setTab('add')
+            }}
+            onNavigateToEstimate={() => {
+              setExpirationMode('estimate')
+              setTab('expiration')
+            }}
           />
-        ) : tab === 'estimate' ? (
-          <EstimatePage onViewInventory={() => setTab('inventory')} />
+        ) : tab === 'expiration' ? (
+          <ExpirationPage
+            initialMode={expirationMode}
+            onViewInventory={() => setTab('inventory')}
+          />
         ) : tab === 'add' ? (
-          <AddItemPage onViewInventory={() => setTab('inventory')} />
+          <AddPage
+            initialMode={addMode}
+            onViewInventory={() => setTab('inventory')}
+          />
         ) : tab === 'consume' ? (
-          <ConsumePage onNavigateToAdd={() => setTab('add')} />
-        ) : tab === 'scan' ? (
-          <ScanPage onViewInventory={() => setTab('inventory')} />
+          <ConsumePage
+            onNavigateToAdd={() => {
+              setAddMode('manual')
+              setTab('add')
+            }}
+          />
         ) : tab === 'recipes' ? (
           <RecipesPage />
         ) : (
@@ -282,7 +305,7 @@ function MainContent() {
                 onClick={() => setTab(id)}
                 aria-current={active ? 'page' : undefined}
                 className={[
-                  'relative z-10 flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[18px] px-0.5 text-[9px] leading-none tracking-[-0.02em] whitespace-nowrap transition-colors duration-200 min-[390px]:text-[9.5px] min-[440px]:text-[10px]',
+                  'relative z-10 flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[18px] px-0.5 text-[9.5px] leading-none tracking-[-0.01em] whitespace-nowrap transition-colors duration-200 min-[360px]:text-[10px] min-[420px]:text-[10.5px]',
                   active
                     ? 'font-semibold text-[#59664B] dark:text-[#1E2319]'
                     : 'font-medium text-muted hover:bg-peach/65 hover:text-navy dark:hover:bg-surface-hover dark:hover:text-ink',

@@ -7,12 +7,16 @@ import { useSoundEffects } from '../context/useSoundEffects'
 
 interface Props {
   onPreview: (preview: ScanPreviewResponse) => void
+  scanType?: ScanType
+  hideToggle?: boolean
 }
 
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
-export default function ScanUpload({ onPreview }: Props) {
-  const [scanType, setScanType] = useState<ScanType>('fridge_photo')
+export default function ScanUpload({ onPreview, scanType: controlledScanType, hideToggle = false }: Props) {
+  const [internalScanType, setInternalScanType] = useState<ScanType>('fridge_photo')
+  const scanType = controlledScanType ?? internalScanType
+  const setScanType = setInternalScanType
   const [file, setFile] = useState<File | null>(null)
   const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -80,6 +84,7 @@ export default function ScanUpload({ onPreview }: Props) {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* Fridge / Cart or Receipt toggle */}
+      {!hideToggle && (
       <fieldset className="grid grid-cols-2 gap-2 rounded-[12px] border border-line bg-bg/70 p-1">
         <legend className="sr-only">Scan type</legend>
         {(
@@ -109,6 +114,7 @@ export default function ScanUpload({ onPreview }: Props) {
           )
         })}
       </fieldset>
+      )}
 
       {/* Drag & drop zone or image preview */}
       <input

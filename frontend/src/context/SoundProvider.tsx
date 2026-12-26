@@ -38,7 +38,8 @@ function buttonSound(target: Element): SoundName | null {
   if (role === 'checkbox') return control.getAttribute('aria-checked') === 'true' ? 'toggleOn' : 'toggleOff'
   if (control.hasAttribute('aria-expanded')) return control.getAttribute('aria-expanded') === 'true' ? 'open' : 'close'
   if (control.hasAttribute('aria-pressed')) {
-    if (control.closest('fieldset')?.querySelector('legend')?.textContent?.includes('Scan type')) return 'page'
+    const legend = control.closest('fieldset')?.querySelector('legend')?.textContent ?? ''
+    if (/Scan type|Expiration view|Add method/.test(legend)) return 'page'
     return control.getAttribute('aria-pressed') === 'true' ? 'toggleOn' : 'toggleOff'
   }
   if (control instanceof HTMLElement && control.tagName === 'SUMMARY') {
@@ -46,7 +47,7 @@ function buttonSound(target: Element): SoundName | null {
   }
 
   const label = `${control.getAttribute('aria-label') ?? ''} ${control.innerText ?? ''}`.toLowerCase().replace(/\s+/g, ' ').trim()
-  if (/^(inventory|add|consume|scan|recipes|settings)$/.test(label) && control.closest('nav')) return 'page'
+  if (/^(inventory|expiration|add|consume|recipes|settings)$/.test(label) && control.closest('nav')) return 'page'
   if (/open .*options/.test(label)) return 'open'
   if (/generate|make recipes/.test(label)) return 'recipe'
   if (/analyze with ai|start scan/.test(label)) return 'scan'

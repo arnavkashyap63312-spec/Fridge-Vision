@@ -27,6 +27,7 @@ import { ESTIMATE_HOWTO_STORAGE_KEY } from '../utils/howTo'
 
 interface Props {
   onViewInventory?: () => void
+  embedded?: boolean
 }
 
 interface DraftEstimate {
@@ -51,7 +52,7 @@ function draftFromPreview(result: EstimatePreviewResult): DraftEstimate {
   }
 }
 
-export default function EstimatePage({ onViewInventory }: Props) {
+export default function EstimatePage({ onViewInventory, embedded = false }: Props) {
   const { playSound } = useSoundEffects()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(ESTIMATE_HOWTO_STORAGE_KEY)
 
@@ -292,24 +293,25 @@ export default function EstimatePage({ onViewInventory }: Props) {
   }, [items, selectedIds, addedDates])
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
-            Estimate
-          </h1>
-          <p className="mt-1.5 text-sm text-muted">
-            Add bought or stored dates for items with no expiration date. Nothing is calculated
-            until you press Estimate, and nothing changes until you press Save.
-          </p>
+    <div className={embedded ? 'space-y-6' : 'mx-auto max-w-3xl space-y-6'}>
+      {!embedded && (
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
+              Estimate
+            </h1>
+            <p className="mt-1.5 text-sm text-muted">
+              Add bought or stored dates for items with no expiration date. Nothing is calculated
+              until you press Estimate, and nothing changes until you press Save.
+            </p>
+          </div>
+          <HowToHelpButton
+            onClick={openHowTo}
+            label="Replay estimate how-to guide"
+            className="mt-0.5"
+          />
         </div>
-        <HowToHelpButton
-          onClick={openHowTo}
-          label="Replay estimate how-to guide"
-          className="mt-0.5"
-        />
-      </div>
+      )}
 
       {loadError && (
         <div className="animate-fade-in flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-urgent-border bg-urgent-soft px-4 py-3 text-sm text-urgent-soft-ink">
@@ -644,7 +646,7 @@ export default function EstimatePage({ onViewInventory }: Props) {
         </>
       )}
 
-      {showHowTo && <EstimateHowToTour onClose={closeHowTo} />}
+      {!embedded && showHowTo && <EstimateHowToTour onClose={closeHowTo} />}
     </div>
   )
 }
