@@ -174,7 +174,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
               </label>
               <input
                 type="number"
-                min="0"
+                min="0.001"
                 value={prepMinutes}
                 onChange={(e) => setPrepMinutes(e.target.value)}
                 placeholder="25"
@@ -263,7 +263,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                   />
                   <input
                     type="number"
-                    min="0"
+                    min="0.001"
                     step="any"
                     placeholder="Qty"
                     value={ing.quantity ?? ''}

@@ -370,6 +370,29 @@ class ScanPreviewResponse(BaseModel):
     detected_items: List[ExtractedFridgeItem]
 
 
+def is_valid_quantity(value: object) -> bool:
+    """True only for a finite, strictly positive quantity."""
+    if value is None or isinstance(value, bool):
+        return False
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return False
+    return number > 0
+
+
+def _validate_quantity(value: object) -> float:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        raise ValueError("Quantity is required and must be greater than 0.")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Quantity must be a number greater than 0.") from exc
+    if not number > 0 or number == float("inf") or number != number:
+        raise ValueError("Quantity must be greater than 0.")
+    return number
+
+
 class FridgeItemPayload(BaseModel):
     item_name: str
     category: str
@@ -393,6 +416,11 @@ class FridgeItemPayload(BaseModel):
         if not cleaned or cleaned.lower() == "string":
             raise ValueError("Item name must be a valid non-empty food name.")
         return cleaned
+
+    @field_validator("quantity", mode="before")
+    @classmethod
+    def _clean_quantity(cls, v: object) -> float:
+        return _validate_quantity(v)
 
     @field_validator("category", mode="before")
     @classmethod
@@ -490,3 +518,14 @@ class FridgeItemResponse(BaseModel):
 
     class Config:
         from_attributes = True  # Allows Pydantic to read ORM model objects directly
+
+
+class ItemDeleteResponse(BaseModel):
+    item: FridgeItemResponse
+    undo: "ConsumeUndoSnapshot"
+    message: str
+
+
+from app.schemas.consume import ConsumeUndoSnapshot  # noqa: E402
+
+ItemDeleteResponse.model_rebuild()

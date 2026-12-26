@@ -3,10 +3,12 @@ import * as api from '../api/client'
 import type {
   FridgeItem,
   FridgeItemPayload,
+  ItemDeleteResponse,
   SpoilageAction,
   SpoilageActionResponse,
   SpoilageUndoSnapshot,
   SpoilageUndoResponse,
+  ConsumeUndoSnapshot,
 } from '../api/types'
 
 export function useInventory() {
@@ -79,5 +81,8 @@ export function useInventory() {
       run<SpoilageActionResponse>(() => api.applySpoilageAction(id, action)),
     undoSpoilageAction: (id: string, snapshot: SpoilageUndoSnapshot) =>
       run<SpoilageUndoResponse>(() => api.undoSpoilageAction(id, snapshot)),
+    removeItem: (id: string) => run<ItemDeleteResponse>(() => api.consumeItem(id)),
+    undoRemoveItem: (id: string, snapshot: SpoilageUndoSnapshot | ConsumeUndoSnapshot) =>
+      run<ItemDeleteResponse>(() => api.undoDeleteItem(id, snapshot as ConsumeUndoSnapshot)),
   }
 }

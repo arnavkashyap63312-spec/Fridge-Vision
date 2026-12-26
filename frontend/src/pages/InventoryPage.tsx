@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import CheckThisCard from '../components/CheckThisCard'
+import ConfirmDialog from '../components/ConfirmDialog'
 import ItemCard from '../components/ItemCard'
 import HowToHelpButton from '../components/HowToHelpButton'
 import InventoryHowToTour from '../components/InventoryHowTo'
@@ -23,6 +24,7 @@ import { useSettings } from '../context/useSettings'
 import { INVENTORY_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import {
   CATEGORIES,
+  type ConsumeUndoSnapshot,
   type FridgeItem,
   type FridgeItemPayload,
   type SpoilageAction,
@@ -52,7 +54,7 @@ const SORT_LABELS: Record<SortOption, string> = {
 
 interface ActionNotice {
   message: string
-  undo?: { itemId: string; snapshot: SpoilageUndoSnapshot }
+  undo?: { itemId: string; snapshot: SpoilageUndoSnapshot | ConsumeUndoSnapshot }[]
 }
 
 export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }: Props) {
@@ -64,6 +66,8 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
     consume,
     applySpoilageAction,
     undoSpoilageAction,
+    removeItem,
+    undoRemoveItem,
   } = useInventory()
   const { sortByCategory, isCategoryActive, setAllCategoriesEnabled } = useSettings()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(INVENTORY_HOWTO_STORAGE_KEY)
@@ -77,6 +81,8 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
   const [busyCheckAction, setBusyCheckAction] = useState<SpoilageAction | null>(null)
   const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null)
   const [undoBusy, setUndoBusy] = useState(false)
+  const [zeroPromptDismissed, setZeroPromptDismissed] = useState<string | null>(null)
+  const [removingZero, setRemovingZero] = useState(false)
 
   // Always normalize to allowed categories so invalid strings never leak into UI.
   const normalizedItems = useMemo(
@@ -130,6 +136,50 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
     [normalizedItems]
   )
 
+  // Used-up items: zero/negative quantities can only be legacy rows now —
+  // the backend blocks saving empty items. Always ask before removing them.
+  const zeroQuantityItems = useMemo(
+    () => normalizedItems.filter((item) => !(item.quantity > 0)),
+    [normalizedItems]
+  )
+  const zeroPromptKey = zeroQuantityItems.map((item) => item.id).join(',')
+  const showZeroPrompt =
+    !loading &&
+    zeroQuantityItems.length > 0 &&
+    zeroPromptDismissed !== zeroPromptKey &&
+    !(actionNotice?.undo ?? []).some((entry) =>
+      zeroQuantityItems.some((item) => item.id === entry.itemId),
+    )
+
+  const handleConfirmZeroRemoval = async () => {
+    if (removingZero) return
+    setRemovingZero(true)
+    const undoEntries: { itemId: string; snapshot: ConsumeUndoSnapshot }[] = []
+    let removed = 0
+    try {
+      for (const item of zeroQuantityItems) {
+        try {
+          const result = await removeItem(item.id)
+          undoEntries.push({ itemId: item.id, snapshot: result.undo })
+          removed += 1
+        } catch {
+          // Keep going; a failed removal stays in the list for the next prompt.
+        }
+      }
+      setActionNotice({
+        message:
+          removed > 0
+            ? `Removed ${removed} used-up item${removed === 1 ? '' : 's'} with nothing left.`
+            : 'Could not remove the used-up items. Please try again.',
+        undo: undoEntries.length ? undoEntries : undefined,
+      })
+      playSound(removed > 0 ? 'delete' : 'error')
+    } finally {
+      setRemovingZero(false)
+      setZeroPromptDismissed(zeroPromptKey)
+    }
+  }
+
   const useFirstItems = useMemo(() => {
     // Never suggest expired food: those items belong in "Check this" only.
     const dated = activeItems.filter((item) => {
@@ -173,7 +223,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
       const result = await applySpoilageAction(item.id, action)
       setActionNotice({
         message: result.message,
-        undo: { itemId: item.id, snapshot: result.undo },
+        undo: [{ itemId: item.id, snapshot: result.undo }],
       })
       playSound(action === 'throw_out' ? 'delete' : 'editSave')
     } catch {
@@ -188,11 +238,27 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
     if (!actionNotice?.undo || undoBusy) return
     setUndoBusy(true)
     try {
-      const result = await undoSpoilageAction(
-        actionNotice.undo.itemId,
-        actionNotice.undo.snapshot
-      )
-      setActionNotice({ message: result.message })
+      const remaining: { itemId: string; snapshot: SpoilageUndoSnapshot | ConsumeUndoSnapshot }[] = []
+      for (const entry of actionNotice.undo) {
+        try {
+          if ('check_snoozed_date_before' in entry.snapshot) {
+            await undoSpoilageAction(
+              entry.itemId,
+              entry.snapshot as SpoilageUndoSnapshot,
+            )
+          } else {
+            await undoRemoveItem(entry.itemId, entry.snapshot as ConsumeUndoSnapshot)
+          }
+        } catch {
+          remaining.push(entry)
+        }
+      }
+      setActionNotice({
+        message: remaining.length
+          ? 'Restored what we could — some items changed in the meantime.'
+          : 'Restored the removed item(s).',
+        undo: remaining.length ? remaining : undefined,
+      })
       playSound('editSave')
     } catch {
       playSound('error')
@@ -595,6 +661,23 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
             </section>
           )}
         </div>
+      )}
+      {showZeroPrompt && (
+        <ConfirmDialog
+          isOpen
+          title="Remove used-up items?"
+          description={`${zeroQuantityItems.length} item${
+            zeroQuantityItems.length === 1 ? ' has' : 's have'
+          } nothing left (${zeroQuantityItems
+            .map((item) => item.item_name)
+            .join(', ')}). Empty items are no longer kept — remove ${
+            zeroQuantityItems.length === 1 ? 'it' : 'them'
+          } from your inventory? You can undo afterwards.`}
+          busy={removingZero}
+          confirmLabel="Remove"
+          onConfirm={handleConfirmZeroRemoval}
+          onCancel={() => setZeroPromptDismissed(zeroPromptKey)}
+        />
       )}
       {showHowTo && <InventoryHowToTour onClose={closeHowTo} />}
     </div>

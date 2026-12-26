@@ -16,6 +16,7 @@ from app.schemas.fridge import (
     FridgeItemResponse,
     ScanPreviewResponse,
     STORAGE_LOCATIONS,
+    is_valid_quantity,
 )
 from app.services import estimation
 from app.services.ai_vision import AIVisionService
@@ -55,11 +56,23 @@ async def preview_scan(
         raise HTTPException(status_code=error_status, detail=detail) from exc
 
     # Scans only provide printed dates. Never trust AI to estimate shelf lives.
+    # Empty items are blocked: keep only rows with a real name, unit, and positive quantity.
     normalized_items = []
+    dropped_items = 0
     for item in scan_result.detected_items:
         item.expiration_is_estimated = False
+        has_name = bool(str(item.item_name or "").strip())
+        has_unit = bool(str(item.unit or "").strip())
+        if not (has_name and has_unit and is_valid_quantity(item.quantity)):
+            dropped_items += 1
+            continue
         normalized_items.append(item)
 
+    if dropped_items:
+        logger.warning(
+            "Scan preview dropped %d item(s) with a blank name/unit or a zero/invalid quantity",
+            dropped_items,
+        )
     logger.info("Scan preview found %d items: %s", len(normalized_items), scan_result.scan_summary)
     return ScanPreviewResponse(
         scan_summary=scan_result.scan_summary,
@@ -132,7 +145,14 @@ async def upload_and_process_scan(
         clean_added_date = date.today().isoformat()
 
     saved_db_items = []
+    dropped_items = 0
     for item in scan_result.detected_items:
+        has_name = bool(str(item.item_name or "").strip())
+        has_unit = bool(str(item.unit or "").strip())
+        if not (has_name and has_unit and is_valid_quantity(item.quantity)):
+            # Never save empty items ("trick cake, 0 items").
+            dropped_items += 1
+            continue
         db_item = FridgeItemModel(
             item_name=item.item_name,
             category=item.category,
@@ -161,6 +181,11 @@ async def upload_and_process_scan(
 
     # LOG TODO 8: Log at INFO how many items were saved, plus the AI's one-line summary.
     # Hint: logger.info("Scan saved %d items: %s", len(saved_db_items), scan_result.scan_summary)
+    if dropped_items:
+        logger.warning(
+            "Scan upload dropped %d item(s) with a blank name/unit or a zero/invalid quantity",
+            dropped_items,
+        )
     logger.info("Scan saved %d items: %s", len(saved_db_items), scan_result.scan_summary)
     # Loops through all the items in the scan result and makes sure it is all in the right format and then adds to database and then commits to finalize change.
     return saved_db_items

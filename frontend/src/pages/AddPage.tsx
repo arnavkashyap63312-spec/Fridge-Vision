@@ -142,11 +142,19 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
         setSavingAll(false)
         return
       }
+      if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
+        setSaveError(
+          `Enter a quantity greater than 0 for ${cleanName || 'every item'} — empty items are not saved.`,
+        )
+        playSound('error')
+        setSavingAll(false)
+        return
+      }
       const nextDate = item.expiration_date?.trim() || null
       payloads.push({
         item_name: cleanName,
         category: normalizeCategory(item.category),
-        quantity: Number.isFinite(item.quantity) && item.quantity >= 0 ? item.quantity : 1,
+        quantity: Number.isFinite(item.quantity) && item.quantity > 0 ? item.quantity : 1,
         unit: cleanUnit.toLowerCase() === 'string' ? 'items' : cleanUnit,
         package_size_quantity:
           item.package_size_quantity && item.package_size_quantity > 0
@@ -453,7 +461,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                     </span>
                                     <input
                                       type="number"
-                                      min={0}
+                                      min={0.001}
                                       step="any"
                                       className={inputClassName}
                                       value={item.quantity}

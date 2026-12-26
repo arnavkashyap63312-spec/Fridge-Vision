@@ -13,6 +13,7 @@ import type {
   FridgeItem,
   FridgeItemPayload,
   GeneratedRecipe,
+  ItemDeleteResponse,
   Recipe,
   RecipeCookResponse,
   RecipeCookUpdate,
@@ -89,7 +90,13 @@ export const updatePackageSize = (
   )
 
 export const consumeItem = (id: string) =>
-  request<{ message: string }>(`/fridge-items/${id}`, { method: 'DELETE' })
+  request<ItemDeleteResponse>(`/fridge-items/${id}`, { method: 'DELETE' })
+
+export const undoDeleteItem = (id: string, snapshot: ConsumeUndoSnapshot) =>
+  request<ItemDeleteResponse>(
+    `/fridge-items/${id}/delete/undo`,
+    json('POST', snapshot)
+  )
 
 export const applySpoilageAction = (id: string, action: SpoilageAction) =>
   request<SpoilageActionResponse>(

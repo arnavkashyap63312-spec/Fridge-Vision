@@ -286,6 +286,12 @@ export interface ConsumeUndoResponse {
   updated_items: FridgeItem[]
 }
 
+export interface ItemDeleteResponse {
+  item: FridgeItem
+  undo: ConsumeUndoSnapshot
+  message: string
+}
+
 // Mirrors app/schemas/estimation.py. Keep in sync when the backend changes.
 
 export interface EstimatePreviewItem {

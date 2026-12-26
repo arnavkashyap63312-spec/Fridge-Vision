@@ -98,6 +98,16 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
       playSound('error')
       return
     }
+    if (
+      form.quantity === null ||
+      form.quantity === undefined ||
+      !Number.isFinite(form.quantity) ||
+      form.quantity <= 0
+    ) {
+      setValidationError('Please enter a quantity greater than 0 — empty items are not saved.')
+      playSound('error')
+      return
+    }
 
     busyRef.current = true
     setBusy(true)
@@ -209,7 +219,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
           <input
             className={inputClassName}
             type="number"
-            min={0}
+            min={0.001}
             step="any"
             required
             value={form.quantity}

@@ -4,7 +4,13 @@ from typing import List
 from datetime import date, datetime
 
 from app.core.database import get_db
-from app.schemas.fridge import FridgeItemResponse, FridgeItemPayload, PackageSizePayload
+from app.schemas.consume import ConsumeUndoSnapshot
+from app.schemas.fridge import (
+    FridgeItemResponse,
+    FridgeItemPayload,
+    ItemDeleteResponse,
+    PackageSizePayload,
+)
 from app.schemas.spoilage import (
     SpoilageActionRequest,
     SpoilageActionResponse,
@@ -12,7 +18,7 @@ from app.schemas.spoilage import (
     SpoilageUndoSnapshot,
 )
 from app.models.fridge import FridgeItemModel
-from app.services import estimation, spoilage
+from app.services import estimation, spoilage, units
 from app.core.logger import get_logger
 
 router = APIRouter()
@@ -377,10 +383,11 @@ def undo_spoilage_action(
 
 
 # ---------------------------------------------------------------------
-# ENDPOINT 4: DELETE /fridge-items/{item_id} (ARNAV'S TASK)
-# Goal: Soft delete by setting is_consumed = True.
+# ENDPOINT 4: DELETE /fridge-items/{item_id}
+# Soft delete by setting is_consumed = True. Returns an undo snapshot so
+# the app can offer "Undo" for every removal, including used-up items.
 # ---------------------------------------------------------------------
-@router.delete("/fridge-items/{item_id}")
+@router.delete("/fridge-items/{item_id}", response_model=ItemDeleteResponse)
 def consume_item(item_id: str, db: Session = Depends(get_db)):
     db_item = db.query(FridgeItemModel).filter(
         FridgeItemModel.id == item_id
@@ -392,12 +399,63 @@ def consume_item(item_id: str, db: Session = Depends(get_db)):
             detail="Item not found in the fridge"
         )
 
+    snapshot = ConsumeUndoSnapshot(
+        item_id=db_item.id,
+        quantity_before=units.clean_number(float(db_item.quantity), digits=6),
+        is_consumed_before=bool(db_item.is_consumed),
+        quantity_after=units.clean_number(float(db_item.quantity), digits=6),
+        is_consumed_after=True,
+    )
+
     # Perform soft delete
     db_item.is_consumed = True
     db_item.updated_at = datetime.now().isoformat()
 
     db.commit()
+    db.refresh(db_item)
 
     logger.info("consumed item %s (%s)", item_id, db_item.item_name)
 
-    return {"message": f"Successfully consumed {db_item.item_name}!"}
+    return ItemDeleteResponse(
+        item=FridgeItemResponse.model_validate(db_item),
+        undo=snapshot,
+        message=f"Removed {db_item.item_name} from your fridge.",
+    )
+
+
+@router.post(
+    "/fridge-items/{item_id}/delete/undo",
+    response_model=ItemDeleteResponse,
+)
+def undo_delete_item(item_id: str, payload: ConsumeUndoSnapshot, db: Session = Depends(get_db)):
+    """Restore an item removed by DELETE /fridge-items/{item_id}."""
+    if payload.item_id != item_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Undo snapshot does not match this item.",
+        )
+    db_item = db.query(FridgeItemModel).filter(FridgeItemModel.id == item_id).first()
+    if not db_item:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Item not found in the fridge",
+        )
+    if not bool(db_item.is_consumed) or abs(float(db_item.quantity) - float(payload.quantity_after)) > 0.0002:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"{db_item.item_name} changed after that removal, so undo is no longer available.",
+        )
+
+    restored_quantity = max(0.0, float(payload.quantity_before))
+    db_item.quantity = 0.0 if restored_quantity <= 1e-6 else restored_quantity
+    db_item.is_consumed = db_item.quantity <= 0
+    db_item.updated_at = datetime.now().isoformat()
+    db.commit()
+    db.refresh(db_item)
+
+    logger.info("Undid removal of item %s (%s)", item_id, db_item.item_name)
+    return ItemDeleteResponse(
+        item=FridgeItemResponse.model_validate(db_item),
+        undo=payload,
+        message=f"Restored {db_item.item_name}.",
+    )
