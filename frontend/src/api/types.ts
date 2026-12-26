@@ -14,6 +14,36 @@ export type AllowedCategory = (typeof CATEGORIES)[number]
 
 export type ScanType = 'fridge_photo' | 'receipt'
 
+export const STORAGE_LOCATIONS = ['fridge', 'freezer', 'pantry'] as const
+export type StorageLocation = (typeof STORAGE_LOCATIONS)[number]
+
+export const STORAGE_LOCATION_LABELS: Record<StorageLocation, string> = {
+  fridge: 'Fridge',
+  freezer: 'Freezer',
+  pantry: 'Pantry',
+}
+
+export type SpoilageAction = 'throw_out' | 'already_used' | 'keep_for_now'
+
+export interface SpoilageUndoSnapshot {
+  item_id: string
+  is_consumed_before: boolean
+  is_consumed_after: boolean
+  check_snoozed_date_before: string | null
+  check_snoozed_date_after: string | null
+}
+
+export interface SpoilageActionResponse {
+  item: FridgeItem
+  undo: SpoilageUndoSnapshot
+  message: string
+}
+
+export interface SpoilageUndoResponse {
+  item: FridgeItem
+  message: string
+}
+
 export interface FridgeItemPayload {
   item_name: string
   category: string
@@ -23,6 +53,10 @@ export interface FridgeItemPayload {
   expiration_date?: string | null // YYYY-MM-DD
   expiration_is_estimated?: boolean
   icon_key?: string | null
+  storage_location?: StorageLocation
+  added_date?: string | null // YYYY-MM-DD
+  is_opened?: boolean
+  recalculate_estimate?: boolean
 }
 
 export interface FridgeItem extends FridgeItemPayload {
@@ -30,6 +64,18 @@ export interface FridgeItem extends FridgeItemPayload {
   user_id: string
   expiration_is_estimated: boolean
   icon_key: string | null
+  storage_location: StorageLocation
+  added_date: string | null
+  is_opened: boolean
+  foodkeeper_id: number | null
+  foodkeeper_name: string | null
+  foodkeeper_match_method: string | null
+  storage_note: string | null
+  check_snoozed_date: string | null
+  needs_check: boolean
+  check_reason: string | null
+  is_high_risk: boolean
+  risk_label: string | null
   is_consumed: boolean
   created_at: string
   updated_at: string

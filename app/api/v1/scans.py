@@ -1,6 +1,7 @@
 from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
+from datetime import date
 
 from app.core.database import get_db
 from app.core.gemini import (
@@ -9,7 +10,14 @@ from app.core.gemini import (
     log_gemini_failure,
 )
 from app.models.fridge import FridgeItemModel
-from app.schemas.fridge import ScanType, VisionScanResult, FridgeItemResponse, ScanPreviewResponse
+from app.schemas.fridge import (
+    ScanType,
+    VisionScanResult,
+    FridgeItemResponse,
+    ScanPreviewResponse,
+    STORAGE_LOCATIONS,
+)
+from app.services import estimation
 from app.services.ai_vision import AIVisionService
 from app.core.logger import get_logger
 
@@ -46,10 +54,10 @@ async def preview_scan(
         error_status, detail = gemini_error_response(exc)
         raise HTTPException(status_code=error_status, detail=detail) from exc
 
-    # Enforce expiration_is_estimated consistency before sending to UI.
+    # Scans only provide printed dates. Never trust AI to estimate shelf lives.
     normalized_items = []
     for item in scan_result.detected_items:
-        item.expiration_is_estimated = bool(item.expiration_date and item.expiration_is_estimated)
+        item.expiration_is_estimated = False
         normalized_items.append(item)
 
     logger.info("Scan preview found %d items: %s", len(normalized_items), scan_result.scan_summary)
@@ -69,6 +77,13 @@ async def upload_and_process_scan(
         ..., description="Select scan mode: 'fridge_photo' or 'receipt'"
     ),
     file: UploadFile = File(..., description="Image file (JPG/PNG/WEBP)"),
+    added_date: Optional[str] = Form(
+        None, description="Date bought/stored in YYYY-MM-DD; defaults to today"
+    ),
+    storage_location: str = Form(
+        "fridge", description="Where items are stored: fridge, freezer, or pantry"
+    ),
+    is_opened: bool = Form(False, description="Whether the scanned items are opened"),
     db: Session = Depends(get_db),
 ):
     if file.content_type not in ["image/jpeg", "image/png", "image/webp"]:
@@ -99,6 +114,23 @@ async def upload_and_process_scan(
         error_status, detail = gemini_error_response(exc)
         raise HTTPException(status_code=error_status, detail=detail) from exc
 
+    clean_location = (storage_location or "fridge").strip().lower()
+    if clean_location not in STORAGE_LOCATIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="storage_location must be one of fridge, freezer, pantry.",
+        )
+    if added_date:
+        try:
+            clean_added_date = date.fromisoformat(added_date.strip()).isoformat()
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="added_date must be in YYYY-MM-DD format.",
+            ) from exc
+    else:
+        clean_added_date = date.today().isoformat()
+
     saved_db_items = []
     for item in scan_result.detected_items:
         db_item = FridgeItemModel(
@@ -107,10 +139,18 @@ async def upload_and_process_scan(
             quantity=item.quantity,
             unit=item.unit,
             expiration_date=item.expiration_date,
-            expiration_is_estimated=bool(item.expiration_date and item.expiration_is_estimated),
+            expiration_is_estimated=bool(
+                item.expiration_date and item.expiration_is_estimated
+            ),
             icon_key=item.icon_key,
+            storage_location=clean_location,
+            added_date=clean_added_date,
+            is_opened=bool(is_opened),
         )
         db.add(db_item)
+        # Printed dates are preserved; only missing dates are estimated.
+        if not db_item.expiration_date:
+            estimation.apply_estimate_fields(db_item, allow_ai=True)
         saved_db_items.append(db_item)
 
     db.commit()

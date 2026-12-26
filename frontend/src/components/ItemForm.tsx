@@ -1,39 +1,62 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { CATEGORIES, type FridgeItemPayload } from '../api/types'
+import {
+  CATEGORIES,
+  STORAGE_LOCATION_LABELS,
+  STORAGE_LOCATIONS,
+  type FridgeItemPayload,
+  type StorageLocation,
+} from '../api/types'
+import { todayIsoDate } from '../utils/expiration'
 import { normalizeCategory } from '../utils/categories'
 import FoodIcon from './FoodIcon'
 import IconPicker from './IconPicker'
-import { Button, inputClassName, selectClassName } from './ui'
+import { Button, Switch, inputClassName, selectClassName } from './ui'
 import { useSoundEffects } from '../context/useSoundEffects'
 
 interface Props {
-  initial?: FridgeItemPayload
+  initial?: FridgeItemPayload & { storage_note?: string | null }
   submitLabel: string
   onSubmit: (payload: FridgeItemPayload) => Promise<void>
   onCancel?: () => void
 }
 
-const EMPTY: FridgeItemPayload = {
-  item_name: '',
-  category: CATEGORIES[0],
-  quantity: 1,
-  unit: 'items',
-  expiration_date: '',
-  expiration_is_estimated: false,
-  icon_key: null,
+function emptyForm(): FridgeItemPayload {
+  return {
+    item_name: '',
+    category: CATEGORIES[0],
+    quantity: 1,
+    unit: 'items',
+    expiration_date: '',
+    expiration_is_estimated: false,
+    icon_key: null,
+    storage_location: 'fridge',
+    added_date: todayIsoDate(),
+    is_opened: false,
+    recalculate_estimate: false,
+  }
+}
+
+function formFromInitial(initial: FridgeItemPayload): FridgeItemPayload {
+  return {
+    ...emptyForm(),
+    ...initial,
+    category: normalizeCategory(initial.category),
+    expiration_date: initial.expiration_date ?? '',
+    expiration_is_estimated: Boolean(
+      initial.expiration_date && initial.expiration_is_estimated
+    ),
+    icon_key: initial.icon_key ?? null,
+    storage_location: initial.storage_location ?? 'fridge',
+    // Never assume today for an old item that has no saved date.
+    added_date: initial.added_date ?? '',
+    is_opened: Boolean(initial.is_opened),
+    recalculate_estimate: false,
+  }
 }
 
 export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
   const [form, setForm] = useState<FridgeItemPayload>(() =>
-    initial
-      ? {
-          ...initial,
-          category: normalizeCategory(initial.category),
-          expiration_date: initial.expiration_date ?? '',
-          expiration_is_estimated: Boolean(initial.expiration_is_estimated),
-          icon_key: initial.icon_key ?? null,
-        }
-      : EMPTY
+    initial ? formFromInitial(initial) : emptyForm()
   )
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
@@ -51,6 +74,7 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
       expiration_date: nextDate,
       // Any manual edit by the user clears the "estimated" flag.
       expiration_is_estimated: false,
+      recalculate_estimate: false,
     }))
   }
 
@@ -84,9 +108,13 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
         expiration_date: nextDate,
         expiration_is_estimated: Boolean(nextDate && form.expiration_is_estimated),
         icon_key: form.icon_key ?? null,
+        storage_location: form.storage_location ?? 'fridge',
+        added_date: form.added_date?.trim() || null,
+        is_opened: Boolean(form.is_opened),
+        recalculate_estimate: Boolean(form.recalculate_estimate),
       })
       playSound(initial ? 'editSave' : 'add')
-      if (!initial) setForm(EMPTY)
+      if (!initial) setForm(emptyForm())
     } catch {
       // error surfaced by caller
       playSound('error')
@@ -140,27 +168,32 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
           </select>
         </label>
 
-        <label className="block">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted">Expires On</span>
-            {form.expiration_date && form.expiration_is_estimated && (
-              <span className="rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10px] font-medium text-primary-soft-ink">
-                estimated
-              </span>
-            )}
-          </div>
-          <input
-            className={inputClassName}
-            type="date"
-            value={form.expiration_date ?? ''}
-            onChange={(e) => handleDateChange(e.target.value)}
-          />
-          {form.expiration_date && form.expiration_is_estimated && (
-            <p className="mt-1 text-[11px] text-muted">
-              AI-estimated date — edit it to confirm your own.
-            </p>
-          )}
-        </label>
+        <div className="block">
+          <label>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted">Expires On</span>
+              {form.expiration_date && form.expiration_is_estimated && (
+                <span className="rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10px] font-medium text-primary-soft-ink">
+                  Estimated
+                </span>
+              )}
+            </div>
+            <input
+              className={inputClassName}
+              type="date"
+              value={form.expiration_date ?? ''}
+              onChange={(e) => handleDateChange(e.target.value)}
+            />
+          </label>
+          <p className="mt-1 text-[11px] leading-snug text-muted">
+            {form.expiration_date && form.expiration_is_estimated
+              ? 'Estimated from USDA FoodKeeper — edit the date to override it.'
+              : !form.expiration_date
+                ? initial?.storage_note ||
+                  'Leave blank to estimate from USDA FoodKeeper using the added date and storage.'
+                : 'Date entered by you.'}
+          </p>
+        </div>
 
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-muted">Quantity</span>
@@ -185,6 +218,70 @@ export default function ItemForm({ initial, submitLabel, onSubmit, onCancel }: P
             placeholder="items, lbs, oz, carton"
           />
         </label>
+
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-medium text-muted">Storage</span>
+          <select
+            className={selectClassName}
+            value={form.storage_location ?? 'fridge'}
+            onChange={(e) => set('storage_location', e.target.value as StorageLocation)}
+          >
+            {STORAGE_LOCATIONS.map((location) => (
+              <option key={location} value={location}>
+                {STORAGE_LOCATION_LABELS[location]}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-medium text-muted">
+            Bought / stored on
+          </span>
+          <input
+            className={inputClassName}
+            type="date"
+            value={form.added_date ?? ''}
+            onChange={(e) => set('added_date', e.target.value || null)}
+          />
+          <p className="mt-1 text-[11px] leading-snug text-muted">
+            Used with USDA FoodKeeper to estimate a missing expiration date.
+          </p>
+        </label>
+
+        <div className="flex items-center justify-between gap-3 rounded-[12px] border border-line bg-bg/50 px-3.5 py-2.5 sm:col-span-2">
+          <div>
+            <p className="text-xs font-medium text-ink">Already opened?</p>
+            <p className="mt-0.5 text-[11px] leading-snug text-muted">
+              Opened food uses FoodKeeper's after-opening storage time.
+            </p>
+          </div>
+          <Switch
+            checked={Boolean(form.is_opened)}
+            onChange={() => set('is_opened', !form.is_opened)}
+            label="Item has been opened"
+          />
+        </div>
+
+        {initial && form.added_date && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-line bg-bg/50 px-3.5 py-2.5 sm:col-span-2">
+            <p className="text-[11px] leading-snug text-muted">
+              {form.recalculate_estimate
+                ? 'The expiration date will be recalculated from USDA FoodKeeper when you save.'
+                : 'Want a fresh estimate from FoodKeeper for these details?'}
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              data-sound="tap"
+              disabled={busy || Boolean(form.recalculate_estimate)}
+              onClick={() => set('recalculate_estimate', true)}
+            >
+              {form.recalculate_estimate ? 'Will recalculate' : 'Recalculate estimate'}
+            </Button>
+          </div>
+        )}
       </div>
 
       <IconPicker

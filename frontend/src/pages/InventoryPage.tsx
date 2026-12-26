@@ -5,19 +5,29 @@ import {
   CalendarPlus,
   ChevronDown,
   Plus,
+  RotateCcw,
   Search,
   X,
 } from 'lucide-react'
+import CheckThisCard from '../components/CheckThisCard'
+import FoodIcon from '../components/FoodIcon'
 import ItemCard from '../components/ItemCard'
 import HowToHelpButton from '../components/HowToHelpButton'
 import InventoryHowToTour from '../components/InventoryHowTo'
-import { Button, selectClassName } from '../components/ui'
+import { Button, Card, inputClassName, selectClassName } from '../components/ui'
+import { useSoundEffects } from '../context/useSoundEffects'
 import { useInventory } from '../hooks/useInventory'
 import { useFlipLayout } from '../hooks/useFlipLayout'
 import { usePageHowTo } from '../hooks/usePageHowTo'
 import { useSettings } from '../context/useSettings'
 import { INVENTORY_HOWTO_STORAGE_KEY } from '../utils/howTo'
-import { CATEGORIES, type FridgeItemPayload } from '../api/types'
+import {
+  CATEGORIES,
+  type FridgeItem,
+  type FridgeItemPayload,
+  type SpoilageAction,
+  type SpoilageUndoSnapshot,
+} from '../api/types'
 import { getCategoryIconComponent, normalizeCategory } from '../utils/categories'
 import {
   EXPIRATION_BUCKET_ORDER,
@@ -39,15 +49,144 @@ const SORT_LABELS: Record<SortOption, string> = {
   date_added: 'Date added',
 }
 
+function itemToPayload(
+  item: FridgeItem,
+  patch: Partial<FridgeItemPayload> = {}
+): FridgeItemPayload {
+  return {
+    item_name: item.item_name,
+    category: item.category,
+    quantity: item.quantity,
+    unit: item.unit,
+    image_url: item.image_url,
+    expiration_date: item.expiration_date,
+    expiration_is_estimated: item.expiration_is_estimated,
+    icon_key: item.icon_key,
+    storage_location: item.storage_location,
+    added_date: item.added_date,
+    is_opened: item.is_opened,
+    recalculate_estimate: false,
+    ...patch,
+  }
+}
+
+interface ActionNotice {
+  message: string
+  undo?: { itemId: string; snapshot: SpoilageUndoSnapshot }
+}
+
+function AddedDatePrompt({
+  items,
+  onSave,
+}: {
+  items: FridgeItem[]
+  onSave: (item: FridgeItem, addedDate: string) => Promise<void>
+}) {
+  const [dates, setDates] = useState<Record<string, string>>({})
+  const [savingId, setSavingId] = useState<string | null>(null)
+
+  const handleSave = async (item: FridgeItem) => {
+    const value = dates[item.id]?.trim()
+    if (!value || savingId) return
+    setSavingId(item.id)
+    try {
+      await onSave(item, value)
+    } catch {
+      // The inventory error banner surfaces the failure.
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-soft-ink">
+          <CalendarPlus size={19} strokeWidth={1.9} />
+        </span>
+        <div>
+          <h2 className="font-display text-xl font-semibold tracking-[-0.01em] text-navy">
+            Add bought or stored dates
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            Some older items don’t have a bought/stored date yet. Adding it lets USDA
+            FoodKeeper estimate a missing expiration date without overwriting any date you
+            already entered.
+          </p>
+        </div>
+      </div>
+
+      <ul className="mt-4 grid max-h-80 grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-line bg-bg/40 p-2.5 sm:flex-nowrap"
+          >
+            <FoodIcon
+              itemName={item.item_name}
+              category={item.category}
+              iconKey={item.icon_key}
+              size="sm"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-ink">{item.item_name}</p>
+              <p className="text-[11px] text-muted">
+                {item.expiration_date
+                  ? `Current date ${item.expiration_date}`
+                  : 'No expiration date yet'}
+              </p>
+            </div>
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <div className="w-[145px] shrink-0">
+                <input
+                  type="date"
+                  aria-label={`Bought or stored date for ${item.item_name}`}
+                  className={`${inputClassName} px-2.5 py-1.5 text-xs`}
+                  value={dates[item.id] ?? ''}
+                  onChange={(e) =>
+                    setDates((prev) => ({ ...prev, [item.id]: e.target.value }))
+                  }
+                />
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                data-sound="editSave"
+                disabled={!dates[item.id]?.trim() || savingId === item.id}
+                onClick={() => handleSave(item)}
+              >
+                {savingId === item.id ? 'Saving…' : 'Save date'}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 export default function InventoryPage({ onNavigateToAdd }: Props) {
-  const { items, loading, error, update, consume } = useInventory()
+  const {
+    items,
+    loading,
+    error,
+    update,
+    consume,
+    applySpoilageAction,
+    undoSpoilageAction,
+  } = useInventory()
   const { sortByCategory, isCategoryActive, setAllCategoriesEnabled } = useSettings()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(INVENTORY_HOWTO_STORAGE_KEY)
+  const { playSound } = useSoundEffects()
 
   const [selectedBucket, setSelectedBucket] = useState<ExpirationBucket | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<SortOption>('expiration')
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({})
+  const [busyCheckId, setBusyCheckId] = useState<string | null>(null)
+  const [busyCheckAction, setBusyCheckAction] = useState<SpoilageAction | null>(null)
+  const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null)
+  const [undoBusy, setUndoBusy] = useState(false)
 
   // Always normalize to allowed categories so invalid strings never leak into UI.
   const normalizedItems = useMemo(
@@ -91,10 +230,22 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
     [normalizedItems, isCategoryActive]
   )
 
+  const checkItems = useMemo(
+    () => normalizedItems.filter((item) => item.needs_check),
+    [normalizedItems]
+  )
+
+  const undatedItems = useMemo(
+    () => normalizedItems.filter((item) => !item.added_date),
+    [normalizedItems]
+  )
+
   const useFirstItems = useMemo(() => {
-    const dated = activeItems.filter(
-      (item) => getExpirationBucket(item) !== 'none'
-    )
+    // Never suggest expired food: those items belong in "Check this" only.
+    const dated = activeItems.filter((item) => {
+      const bucket = getExpirationBucket(item)
+      return bucket !== 'none' && bucket !== 'expired'
+    })
     return sortItems(dated, 'expiration').slice(0, 5)
   }, [activeItems])
 
@@ -122,6 +273,46 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
 
   const handleUpdate = async (id: string, payload: FridgeItemPayload) => {
     await update(id, payload)
+  }
+
+  const handleAddedDateSave = async (item: FridgeItem, addedDate: string) => {
+    await update(item.id, itemToPayload(item, { added_date: addedDate }))
+  }
+
+  const handleSpoilageAction = async (item: FridgeItem, action: SpoilageAction) => {
+    if (busyCheckId) return
+    setBusyCheckId(item.id)
+    setBusyCheckAction(action)
+    try {
+      const result = await applySpoilageAction(item.id, action)
+      setActionNotice({
+        message: result.message,
+        undo: { itemId: item.id, snapshot: result.undo },
+      })
+      playSound(action === 'throw_out' ? 'delete' : 'editSave')
+    } catch {
+      playSound('error')
+    } finally {
+      setBusyCheckId(null)
+      setBusyCheckAction(null)
+    }
+  }
+
+  const handleUndoSpoilage = async () => {
+    if (!actionNotice?.undo || undoBusy) return
+    setUndoBusy(true)
+    try {
+      const result = await undoSpoilageAction(
+        actionNotice.undo.itemId,
+        actionNotice.undo.snapshot
+      )
+      setActionNotice({ message: result.message })
+      playSound('editSave')
+    } catch {
+      playSound('error')
+    } finally {
+      setUndoBusy(false)
+    }
   }
 
   const hasFilters = Boolean(selectedBucket || searchQuery.trim())
@@ -169,8 +360,76 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
         </div>
       )}
 
-      {/* Use these first */}
-      {!loading && activeItems.length > 0 && (
+      {actionNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="animate-fade-in flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-primary-border bg-primary-soft px-4 py-3 text-sm text-primary-soft-ink"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <RotateCcw size={16} className="shrink-0" />
+            <span>{actionNotice.message}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {actionNotice.undo && (
+              <Button
+                variant="secondary"
+                size="sm"
+                data-sound="none"
+                disabled={undoBusy}
+                onClick={handleUndoSpoilage}
+              >
+                {undoBusy ? 'Undoing…' : 'Undo'}
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={() => setActionNotice(null)}
+              aria-label="Dismiss action notice"
+              className="rounded-[10px] p-1.5 text-primary-soft-ink/75 hover:bg-surface/60 hover:text-ink cursor-pointer"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Check this: spoilage risk cards (never delete automatically) */}
+      {!loading && checkItems.length > 0 && (
+        <section aria-labelledby="check-this-heading" className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2
+              id="check-this-heading"
+              className="font-display text-xl font-semibold tracking-[-0.01em] text-navy sm:text-2xl"
+            >
+              Check this
+            </h2>
+            <p className="text-xs text-muted">
+              {checkItems.length} item{checkItems.length === 1 ? '' : 's'} past date
+            </p>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {checkItems.map((item) => (
+              <CheckThisCard
+                key={`${item.id}-${item.updated_at}`}
+                item={item}
+                busyAction={busyCheckId === item.id ? busyCheckAction : null}
+                onAction={handleSpoilageAction}
+                onUpdate={handleUpdate}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!loading && undatedItems.length > 0 && (
+        <AddedDatePrompt items={undatedItems} onSave={handleAddedDateSave} />
+      )}
+
+      {/* Use these first (never includes expired food) */}
+      {!loading &&
+        activeItems.length > 0 &&
+        (useFirstItems.length > 0 || checkItems.length < activeItems.length) && (
         <section aria-labelledby="use-first-heading" className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2
@@ -203,9 +462,13 @@ export default function InventoryPage({ onNavigateToAdd }: Props) {
                   <CalendarPlus size={17} strokeWidth={1.9} />
                 </span>
                 <div>
-                  <p className="text-sm font-medium text-ink">No expiry dates yet</p>
+                  <p className="text-sm font-medium text-ink">
+                    {checkItems.length > 0 ? 'No upcoming expirations' : 'No expiry dates yet'}
+                  </p>
                   <p className="mt-1 text-sm text-muted">
-                    Tap any item to add a date, and the food closest to expiring will show up here.
+                    {checkItems.length > 0
+                      ? 'Expired items are listed under Check this above. Add dates to undated items to see what to use next.'
+                      : 'Tap any item to add a date, and the food closest to expiring will show up here.'}
                   </p>
                 </div>
               </div>

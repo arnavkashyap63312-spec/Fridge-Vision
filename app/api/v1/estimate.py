@@ -1,0 +1,237 @@
+"""Preview and save USDA FoodKeeper estimates for undated items.
+
+Estimate tab previews never write to the database. Saving only applies to
+active items that still have no expiration date, so saved/typed dates are
+never overwritten.
+"""
+
+from datetime import date, datetime
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.logger import get_logger
+from app.models.fridge import FridgeItemModel
+from app.schemas.estimation import (
+    EstimateApplyItem,
+    EstimateApplyRequest,
+    EstimateApplyResponse,
+    EstimatePreviewRequest,
+    EstimatePreviewResponse,
+    EstimatePreviewResult,
+)
+from app.schemas.fridge import FridgeItemResponse
+from app.services import estimation, foodkeeper
+
+router = APIRouter()
+logger = get_logger(__name__)
+
+
+def _describe_overwrite(item: FridgeItemModel) -> str:
+    return (
+        f"{item.item_name} already has an expiration date saved. "
+        "Estimate dates never overwrite a saved date."
+    )
+
+
+def _load_active_items_for_estimate(
+    db: Session, spec_ids: List[str]
+) -> List[FridgeItemModel]:
+    if len(set(spec_ids)) != len(spec_ids):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Each item can only appear once in an estimate request.",
+        )
+
+    rows = (
+        db.query(FridgeItemModel)
+        .filter(FridgeItemModel.id.in_(spec_ids))
+        .all()
+    )
+    by_id = {row.id: row for row in rows}
+    ordered: List[FridgeItemModel] = []
+    for item_id in spec_ids:
+        item = by_id.get(item_id)
+        if item is None or item.is_consumed:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Item not found in your active inventory.",
+            )
+        if item.expiration_date:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=_describe_overwrite(item),
+            )
+        ordered.append(item)
+    return ordered
+
+
+@router.post(
+    "/fridge-items/estimate/preview",
+    response_model=EstimatePreviewResponse,
+)
+def preview_estimates(
+    payload: EstimatePreviewRequest,
+    db: Session = Depends(get_db),
+):
+    """Compute estimates for the Estimate tab without changing the database."""
+    spec_ids = [spec.item_id for spec in payload.items]
+    items = _load_active_items_for_estimate(db, spec_ids)
+
+    results: List[EstimatePreviewResult] = []
+    for spec, item in zip(payload.items, items):
+        # A date in the request (including null) wins; an omitted date falls
+        # back to the stored bought/stored date.
+        if "added_date" in spec.model_fields_set:
+            added_date = spec.added_date
+        else:
+            added_date = item.added_date
+
+        if added_date:
+            added_date = date.fromisoformat(added_date).isoformat()
+
+        result = estimation.estimate_expiration(
+            item_name=item.item_name,
+            category=item.category,
+            added_date=added_date,
+            storage_location=item.storage_location or "fridge",
+            is_opened=bool(item.is_opened),
+            allow_ai=True,
+        )
+        has_match = result.get("foodkeeper_id") is not None
+        no_match = bool(added_date) and not has_match
+        results.append(
+            EstimatePreviewResult(
+                item_id=item.id,
+                has_match=has_match,
+                no_match=no_match,
+                **result,
+            )
+        )
+
+    logger.info("Previewed FoodKeeper estimates for %d item(s)", len(results))
+    return EstimatePreviewResponse(items=results)
+
+
+def _clean_storage_note(note: Optional[str]) -> Optional[str]:
+    if note is None:
+        return None
+    cleaned = str(note).strip()
+    return cleaned or None
+
+
+@router.post(
+    "/fridge-items/estimate",
+    response_model=EstimateApplyResponse,
+)
+def apply_estimates(
+    payload: EstimateApplyRequest,
+    db: Session = Depends(get_db),
+):
+    """Save reviewed estimate-tab dates for items that still have no date."""
+    spec_ids = [spec.item_id for spec in payload.items]
+    items = _load_active_items_for_estimate(db, spec_ids)
+
+    prepared = []
+    # Validate the whole batch before changing any item.
+    for spec, item in zip(payload.items, items):
+        fields: dict = {}
+        if spec.expiration_is_estimated:
+            if not spec.expiration_date or spec.foodkeeper_id is None:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=(
+                        f"An estimated date for {item.item_name} needs a USDA "
+                        "FoodKeeper match. Press Estimate again."
+                    ),
+                )
+            entry = foodkeeper.entries_by_id().get(spec.foodkeeper_id)
+            if entry is None:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=(
+                        "That USDA FoodKeeper entry could not be found. "
+                        "Press Estimate again."
+                    ),
+                )
+            method = "ai" if spec.foodkeeper_match_method == "ai" else "local"
+            expected = estimation.estimate_for_entry(
+                entry,
+                added_date=spec.added_date,
+                storage_location=item.storage_location or "fridge",
+                is_opened=bool(item.is_opened),
+                match_method=method,
+            )
+            if (
+                not expected.get("expiration_is_estimated")
+                or expected.get("expiration_date") != spec.expiration_date
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"The estimated date for {item.item_name} is out of date. "
+                        "Press Estimate again."
+                    ),
+                )
+            fields = {
+                "expiration_date": expected["expiration_date"],
+                "expiration_is_estimated": True,
+                "foodkeeper_id": entry.id,
+                "foodkeeper_name": entry.display_name,
+                "foodkeeper_match_method": method,
+                "storage_note": expected.get("storage_note"),
+            }
+        else:
+            # Either a date typed by the user or a deliberate "No date".
+            fields = {
+                "expiration_date": spec.expiration_date,
+                "expiration_is_estimated": False,
+                "foodkeeper_id": None,
+                "foodkeeper_name": None,
+                "foodkeeper_match_method": None,
+                "storage_note": (
+                    None
+                    if spec.expiration_date
+                    else _clean_storage_note(spec.storage_note)
+                ),
+            }
+        prepared.append((item, spec, fields))
+
+    now = datetime.now().isoformat()
+    for item, spec, fields in prepared:
+        item.added_date = spec.added_date
+        for field, value in fields.items():
+            setattr(item, field, value)
+        item.check_snoozed_date = None
+        item.updated_at = now
+
+    db.commit()
+    for item, _, _ in prepared:
+        db.refresh(item)
+
+    saved_count = len(prepared)
+    estimated_count = sum(
+        1 for _, _, fields in prepared if fields["expiration_is_estimated"]
+    )
+    no_date_count = sum(
+        1 for _, _, fields in prepared if not fields["expiration_date"]
+    )
+    message = f"Saved dates for {saved_count} item{'s' if saved_count != 1 else ''}."
+    if estimated_count:
+        message += f" {estimated_count} estimated from USDA FoodKeeper."
+    if no_date_count:
+        message += f" {no_date_count} left with no date."
+
+    logger.info(
+        "Saved Estimate tab dates for %d item(s) (%d estimated, %d no date)",
+        saved_count,
+        estimated_count,
+        no_date_count,
+    )
+    return EstimateApplyResponse(
+        items=[FridgeItemResponse.model_validate(item) for item, _, _ in prepared],
+        saved_count=saved_count,
+        message=message,
+    )

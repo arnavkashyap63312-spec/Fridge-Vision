@@ -27,6 +27,42 @@ def _run_schema_migrations() -> None:
         if "icon_key" not in cols:
             conn.execute(text("ALTER TABLE fridge_items ADD COLUMN icon_key VARCHAR"))
             logger.info("Migrated fridge_items: added icon_key column")
+        if "storage_location" not in cols:
+            conn.execute(
+                text(
+                    "ALTER TABLE fridge_items ADD COLUMN storage_location VARCHAR NOT NULL DEFAULT 'fridge'"
+                )
+            )
+            logger.info("Migrated fridge_items: added storage_location column")
+        if "added_date" not in cols:
+            # Deliberately nullable: old rows should ask the user for the date
+            # instead of assuming created_at is the bought/stored date.
+            conn.execute(text("ALTER TABLE fridge_items ADD COLUMN added_date VARCHAR"))
+            logger.info("Migrated fridge_items: added added_date column")
+        if "is_opened" not in cols:
+            conn.execute(
+                text(
+                    "ALTER TABLE fridge_items ADD COLUMN is_opened BOOLEAN NOT NULL DEFAULT 0"
+                )
+            )
+            logger.info("Migrated fridge_items: added is_opened column")
+        if "foodkeeper_id" not in cols:
+            conn.execute(text("ALTER TABLE fridge_items ADD COLUMN foodkeeper_id INTEGER"))
+            logger.info("Migrated fridge_items: added foodkeeper_id column")
+        if "foodkeeper_name" not in cols:
+            conn.execute(text("ALTER TABLE fridge_items ADD COLUMN foodkeeper_name VARCHAR"))
+            logger.info("Migrated fridge_items: added foodkeeper_name column")
+        if "foodkeeper_match_method" not in cols:
+            conn.execute(
+                text("ALTER TABLE fridge_items ADD COLUMN foodkeeper_match_method VARCHAR")
+            )
+            logger.info("Migrated fridge_items: added foodkeeper_match_method column")
+        if "storage_note" not in cols:
+            conn.execute(text("ALTER TABLE fridge_items ADD COLUMN storage_note VARCHAR"))
+            logger.info("Migrated fridge_items: added storage_note column")
+        if "check_snoozed_date" not in cols:
+            conn.execute(text("ALTER TABLE fridge_items ADD COLUMN check_snoozed_date VARCHAR"))
+            logger.info("Migrated fridge_items: added check_snoozed_date column")
 
         recipe_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(recipe_table)")).fetchall()}
         if "is_saved" not in recipe_cols:

@@ -13,7 +13,30 @@ ALLOWED_CATEGORIES = (
     "Other",
 )
 
+STORAGE_LOCATIONS = ("fridge", "freezer", "pantry")
+
 _CATEGORY_LOOKUP = {c.lower(): c for c in ALLOWED_CATEGORIES}
+
+
+def _normalize_storage_location(value: Optional[str]) -> str:
+    cleaned = str(value or "").strip().lower()
+    if not cleaned:
+        return "fridge"
+    if cleaned not in STORAGE_LOCATIONS:
+        raise ValueError("storage_location must be one of fridge, freezer, pantry.")
+    return cleaned
+
+
+def _normalize_added_date(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    cleaned = str(value).strip()
+    if not cleaned:
+        return None
+    try:
+        return date.fromisoformat(cleaned).isoformat()
+    except ValueError as exc:
+        raise ValueError("added_date must be in YYYY-MM-DD format.") from exc
 
 # Neutral icon keys (category fallbacks) and specific food icon keys.
 # Matches local flat SVG assets in frontend/public/icons/food/<key>.svg.
@@ -216,18 +239,16 @@ class ExtractedFridgeItem(BaseModel):
     expiration_date: Optional[str] = Field(
         None,
         description=(
-            "Expiration date in YYYY-MM-DD format. Use the printed/best-by date if visible "
-            "on packaging. Otherwise, estimate a realistic shelf-life date relative to today's "
-            "date (err on the short side for perishables like produce, meat, dairy, and bakery). "
-            "Only leave null for indefinite non-perishables (e.g. salt, pure honey)."
+            "Expiration date in YYYY-MM-DD format ONLY when the printed/best-by/sell-by "
+            "date is clearly visible on the packaging. Otherwise leave null. Never estimate "
+            "or invent a shelf-life date; the app calculates estimates from USDA FoodKeeper."
         ),
     )
     expiration_is_estimated: bool = Field(
         False,
         description=(
-            "True ONLY when expiration_date was estimated by you based on typical shelf life. "
-            "False when the expiration/best-by date was directly read from packaging or when "
-            "expiration_date is null."
+            "Always false for AI scans. AI must only return dates clearly printed on "
+            "packaging; the app estimates missing dates separately from USDA FoodKeeper."
         ),
     )
     icon_key: Optional[str] = Field(
@@ -275,6 +296,10 @@ class FridgeItemPayload(BaseModel):
     expiration_date: Optional[str] = None
     expiration_is_estimated: bool = False
     icon_key: Optional[str] = None
+    storage_location: str = "fridge"
+    added_date: Optional[str] = None
+    is_opened: bool = False
+    recalculate_estimate: bool = False
 
     @field_validator("item_name", mode="before")
     @classmethod
@@ -317,6 +342,16 @@ class FridgeItemPayload(BaseModel):
     def _clean_icon_key(cls, v: Optional[str]) -> Optional[str]:
         return _normalize_icon_key(v)
 
+    @field_validator("storage_location", mode="before")
+    @classmethod
+    def _clean_storage_location(cls, v: Optional[str]) -> str:
+        return _normalize_storage_location(v)
+
+    @field_validator("added_date", mode="before")
+    @classmethod
+    def _clean_added_date(cls, v: Optional[str]) -> Optional[str]:
+        return _normalize_added_date(v)
+
 
 # Pydantic schema for outgoing API responses
 class FridgeItemResponse(BaseModel):
@@ -330,6 +365,18 @@ class FridgeItemResponse(BaseModel):
     expiration_date: Optional[str] = None
     expiration_is_estimated: bool = False
     icon_key: Optional[str] = None
+    storage_location: str = "fridge"
+    added_date: Optional[str] = None
+    is_opened: bool = False
+    foodkeeper_id: Optional[int] = None
+    foodkeeper_name: Optional[str] = None
+    foodkeeper_match_method: Optional[str] = None
+    storage_note: Optional[str] = None
+    check_snoozed_date: Optional[str] = None
+    needs_check: bool = False
+    check_reason: Optional[str] = None
+    is_high_risk: bool = False
+    risk_label: Optional[str] = None
     is_consumed: bool
     created_at: str
     updated_at: str

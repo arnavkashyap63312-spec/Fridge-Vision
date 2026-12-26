@@ -3,12 +3,16 @@ import { AlertCircle, ArrowRight, CheckCircle2, Trash2 } from 'lucide-react'
 import { addItemsBulk } from '../api/client'
 import {
   CATEGORIES,
+  STORAGE_LOCATION_LABELS,
+  STORAGE_LOCATIONS,
   type ExtractedFridgeItem,
   type FridgeItemPayload,
   type ScanPreviewResponse,
+  type StorageLocation,
 } from '../api/types'
 import { normalizeCategory } from '../utils/categories'
 import { resolveFoodIconKey } from '../utils/foodIcons'
+import { todayIsoDate } from '../utils/expiration'
 import { SCAN_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import { usePageHowTo } from '../hooks/usePageHowTo'
 import { useFlipLayout } from '../hooks/useFlipLayout'
@@ -17,7 +21,13 @@ import FoodIcon from '../components/FoodIcon'
 import IconPicker from '../components/IconPicker'
 import HowToHelpButton from '../components/HowToHelpButton'
 import ScanHowToTour from '../components/ScanHowTo'
-import { Button, Card, inputClassName, selectClassName } from '../components/ui'
+import {
+  Button,
+  Card,
+  Switch,
+  inputClassName,
+  selectClassName,
+} from '../components/ui'
 import { useSoundEffects } from '../context/useSoundEffects'
 
 interface Props {
@@ -26,6 +36,9 @@ interface Props {
 
 interface ReviewItem extends ExtractedFridgeItem {
   _localId: string
+  storage_location: StorageLocation
+  added_date: string | null
+  is_opened: boolean
 }
 
 export default function ScanPage({ onViewInventory }: Props) {
@@ -49,9 +62,14 @@ export default function ScanPage({ onViewInventory }: Props) {
         ...item,
         category: normalizeCategory(item.category),
         expiration_date: item.expiration_date ?? '',
-        expiration_is_estimated: Boolean(item.expiration_date && item.expiration_is_estimated),
+        // Scanned dates must come from printed packaging or the user. Shelf-life
+        // estimation happens after saving using USDA FoodKeeper.
+        expiration_is_estimated: false,
         // Preserve explicit AI icon_key, or leave null so FoodIcon auto-matches/falls back cleanly.
         icon_key: item.icon_key ?? resolveFoodIconKey(item.item_name, null),
+        storage_location: 'fridge',
+        added_date: todayIsoDate(),
+        is_opened: false,
         _localId: `${Date.now()}-${idx}`,
       }))
     )
@@ -94,6 +112,10 @@ export default function ScanPage({ onViewInventory }: Props) {
         expiration_date: nextDate,
         expiration_is_estimated: Boolean(nextDate && item.expiration_is_estimated),
         icon_key: item.icon_key ?? null,
+        storage_location: item.storage_location ?? 'fridge',
+        added_date: item.added_date || null,
+        is_opened: Boolean(item.is_opened),
+        recalculate_estimate: false,
       })
     }
 
@@ -156,6 +178,12 @@ export default function ScanPage({ onViewInventory }: Props) {
                   : `Review ${reviewItems.length} item${reviewItems.length === 1 ? '' : 's'}`}
               </h2>
               {scanSummary && <p className="mt-0.5 text-xs text-muted">{scanSummary}</p>}
+              {reviewItems.length > 0 && (
+                <p className="mt-1 max-w-xl text-xs text-muted">
+                  Missing expiration dates are estimated from USDA FoodKeeper using the
+                  bought/stored date and storage spot after saving. You can edit them anytime.
+                </p>
+              )}
             </div>
 
             {reviewItems.length > 0 && (
@@ -271,12 +299,12 @@ export default function ScanPage({ onViewInventory }: Props) {
                           </select>
                         </label>
 
-                        <label className="sm:col-span-2 block">
+                        <label className="block">
                           <div className="mb-1 flex items-center justify-between gap-2">
                             <span className="text-[11px] font-medium text-muted">Expires on</span>
                             {item.expiration_date && item.expiration_is_estimated && (
                               <span className="rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10px] font-medium text-primary-soft-ink">
-                                estimated
+                                Estimated
                               </span>
                             )}
                           </div>
@@ -292,7 +320,63 @@ export default function ScanPage({ onViewInventory }: Props) {
                               })
                             }
                           />
+                          <p className="mt-1 text-[10px] leading-snug text-muted">
+                            {item.expiration_date
+                              ? 'Clear this to estimate from USDA FoodKeeper after saving.'
+                              : 'Leave blank to estimate from USDA FoodKeeper after saving.'}
+                          </p>
                         </label>
+
+                        <label className="block">
+                          <span className="mb-1 block text-[11px] font-medium text-muted">Storage</span>
+                          <select
+                            className={selectClassName}
+                            value={item.storage_location}
+                            onChange={(e) =>
+                              updateItem(item._localId, {
+                                storage_location: e.target.value as StorageLocation,
+                              })
+                            }
+                          >
+                            {STORAGE_LOCATIONS.map((location) => (
+                              <option key={location} value={location}>
+                                {STORAGE_LOCATION_LABELS[location]}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <label className="block">
+                          <span className="mb-1 block text-[11px] font-medium text-muted">
+                            Bought / stored on
+                          </span>
+                          <input
+                            type="date"
+                            className={inputClassName}
+                            value={item.added_date ?? ''}
+                            onChange={(e) =>
+                              updateItem(item._localId, {
+                                added_date: e.target.value || null,
+                              })
+                            }
+                          />
+                        </label>
+
+                        <div className="flex items-center justify-between gap-3 rounded-[12px] border border-line bg-bg/50 px-3.5 py-2.5 sm:col-span-2">
+                          <div>
+                            <p className="text-[11px] font-medium text-ink">Already opened?</p>
+                            <p className="mt-0.5 text-[10px] leading-snug text-muted">
+                              Opened food uses FoodKeeper's after-opening storage time.
+                            </p>
+                          </div>
+                          <Switch
+                            checked={item.is_opened}
+                            onChange={() =>
+                              updateItem(item._localId, { is_opened: !item.is_opened })
+                            }
+                            label={`Mark ${item.item_name} as opened`}
+                          />
+                        </div>
                       </div>
 
                       <button

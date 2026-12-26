@@ -34,6 +34,7 @@ from app.core.gemini import (
     log_gemini_failure,
 )
 from app.core.logger import get_logger
+from app.services import spoilage
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -49,13 +50,18 @@ def _annotate_recipe(recipe: RecipeModel, fridge_names: Set[str]) -> dict:
     return {**recipe.__dict__, "ingredients": ingredients, "can_make": can_make}
 
 
-def _active_fridge_names(db: Session) -> Set[str]:
-    fridge_item_names = (
-        db.query(FridgeItemModel.item_name)
+def _active_fridge_items(db: Session) -> List[FridgeItemModel]:
+    """Active items that are not expired, so recipes never suggest expired food."""
+    items = (
+        db.query(FridgeItemModel)
         .filter(FridgeItemModel.is_consumed == False)
         .all()
     )
-    return {name.strip().lower() for (name,) in fridge_item_names}
+    return [item for item in items if not spoilage.is_expired(item)]
+
+
+def _active_fridge_names(db: Session) -> Set[str]:
+    return {item.item_name.strip().lower() for item in _active_fridge_items(db)}
 
 
 def _ingredient_names(recipe: RecipeModel) -> List[str]:
@@ -406,17 +412,24 @@ def delete_recipe(recipe_id: str, db: Session = Depends(get_db)):
 # ---------------------------------------------------------------------
 @router.post("/recipes/generate", response_model=List[GeneratedRecipe])
 def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
-    fridge_items = (
-        db.query(FridgeItemModel)
-        .filter(FridgeItemModel.is_consumed == False)
-        .all()
-    )
+    fridge_items = _active_fridge_items(db)
 
     if not fridge_items:
-        logger.warning("Recipe generation failed: Fridge is empty.")
+        active_count = (
+            db.query(FridgeItemModel)
+            .filter(FridgeItemModel.is_consumed == False)
+            .count()
+        )
+        logger.warning("Recipe generation failed: no usable, non-expired items.")
+        detail = (
+            "All active items are past their expiration date, so they were excluded "
+            "from recipe suggestions. Add fresh items or update their details."
+            if active_count
+            else "Your fridge is empty, please add items before generating recipes."
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Your fridge is empty, please add items before generating recipes.",
+            detail=detail,
         )
 
     names = []

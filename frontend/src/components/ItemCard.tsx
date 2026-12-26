@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { Check, Pencil, X } from 'lucide-react'
 import type { FridgeItem, FridgeItemPayload } from '../api/types'
+import { STORAGE_LOCATION_LABELS } from '../api/types'
 import ItemForm from './ItemForm'
 import ConsumeForm from './ConsumeForm'
 import FoodIcon from './FoodIcon'
@@ -60,6 +61,19 @@ export default function ItemCard({
     </span>
   )
 
+  const estimatedTag = item.expiration_is_estimated && badge.fullDate ? (
+    <span className="inline-flex w-fit items-center whitespace-nowrap rounded-full border border-primary-border bg-primary-soft px-2 py-1 text-[11px] font-medium leading-none text-primary-soft-ink">
+      Estimated
+    </span>
+  ) : null
+
+  const freshnessTags = (
+    <>
+      {freshnessTag}
+      {estimatedTag}
+    </>
+  )
+
   return (
     <li
       data-layout-key={`${item.id}:${variant}`}
@@ -91,7 +105,7 @@ export default function ItemCard({
                 <p className="mt-0.5 truncate text-xs text-muted">{qtyText}</p>
               </div>
             </div>
-            {freshnessTag}
+            <div className="flex flex-wrap items-center gap-1.5">{freshnessTags}</div>
           </>
         ) : (
           <>
@@ -106,7 +120,9 @@ export default function ItemCard({
                 {item.item_name}
               </p>
               <p className="mt-0.5 truncate text-xs text-muted">{qtyText}</p>
-              <div className="mt-2.5">{freshnessTag}</div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                {freshnessTags}
+              </div>
             </div>
           </>
         )}
@@ -151,24 +167,38 @@ export default function ItemCard({
           <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             <Badge
               className={bucketMeta.badgeClass}
-              aria-label={`${badge.label}${item.expiration_is_estimated ? ' (estimated)' : ''}`}
+              aria-label={`${badge.label}${item.expiration_is_estimated ? ' (Estimated)' : ''}`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${bucketMeta.dotClass}`}
                 aria-hidden="true"
               />
               <span>{badge.label}</span>
-              {badge.fullDate && item.expiration_is_estimated && (
-                <span className="font-normal opacity-75">· est.</span>
-              )}
             </Badge>
+            {estimatedTag}
             {badge.fullDate && (
               <span className="text-xs text-muted">
                 {badge.fullDate}
-                {item.expiration_is_estimated ? ' · estimated' : ''}
+                {item.expiration_is_estimated ? ' · Estimated from USDA FoodKeeper' : ''}
               </span>
             )}
           </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted">
+            <span>{STORAGE_LOCATION_LABELS[item.storage_location] ?? 'Fridge'}</span>
+            <span aria-hidden="true">·</span>
+            <span>{item.added_date ? `Added ${item.added_date}` : 'Added date not set'}</span>
+            {item.is_opened && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Opened</span>
+              </>
+            )}
+          </div>
+
+          {item.storage_note && (
+            <p className="mt-2 text-[11px] leading-snug text-muted">{item.storage_note}</p>
+          )}
 
           <div className="mt-5 grid grid-cols-2 gap-2.5">
             <Button

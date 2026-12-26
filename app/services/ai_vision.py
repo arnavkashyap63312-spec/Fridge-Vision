@@ -30,9 +30,8 @@ For each item:
 - Categorize into one of: {_CATEGORIES_STR}. Use 'Other' if it does not fit the others.
 - Estimate numeric quantity and appropriate unit.
 - Expiration date:
-  - If a best-by, sell-by, or expiration date is clearly printed on the packaging, return that exact YYYY-MM-DD date and set expiration_is_estimated to false.
-  - Otherwise, estimate a realistic shelf-life YYYY-MM-DD date relative to {today} (err on the short side for perishables like produce, meat, seafood, dairy, and bakery) and set expiration_is_estimated to true.
-  - Only leave expiration_date null (with expiration_is_estimated false) for essentially indefinite non-perishables (e.g., salt, pure honey).
+  - ONLY if a best-by, sell-by, use-by, or expiration date is clearly printed and legible on the packaging, return that exact date in YYYY-MM-DD format and set expiration_is_estimated to false.
+  - If no date is clearly visible, or it is blurry/partial, leave expiration_date null and expiration_is_estimated false. NEVER estimate, guess, or invent a shelf-life or expiration date. The app estimates dates separately from the USDA FoodKeeper dataset using the added date and storage settings.
 - Choose icon_key from this exact list: {_ICON_KEYS_STR}.
   - Use null if no specific icon clearly represents the food item (never pick a misleading icon).
 """
@@ -50,8 +49,7 @@ For each item:
 - Expand shortened receipt abbreviations (e.g., 'HNY CRSP APPL' -> 'Honeycrisp Apples').
 - Infer quantity and unit (default unit to 'items' if unspecified).
 - Assign a category from: {_CATEGORIES_STR}. Use 'Other' if it does not fit the others.
-- Expiration date: receipts do not print expiration dates, so estimate a realistic shelf-life YYYY-MM-DD date relative to {today} (err on the short side for perishables like produce, meat, seafood, dairy, and bakery) and set expiration_is_estimated to true.
-  - Only leave expiration_date null (with expiration_is_estimated false) for essentially indefinite non-perishables (e.g., salt, pure honey).
+- Expiration date: receipts do not give reliable expiration dates. Leave expiration_date null and expiration_is_estimated false unless a clear printed date is visible on the receipt for that specific item. NEVER estimate or invent a shelf-life date; the app estimates dates separately from USDA FoodKeeper using the added date and storage settings.
 - Choose icon_key from this exact list: {_ICON_KEYS_STR}.
   - Use null if no specific icon clearly represents the food item (never pick a misleading icon).
 """

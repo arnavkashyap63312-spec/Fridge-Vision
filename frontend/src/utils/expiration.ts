@@ -84,6 +84,14 @@ export const EXPIRATION_BUCKET_ORDER: ExpirationBucket[] = [
   'none',
 ]
 
+const pad2 = (value: number) => String(value).padStart(2, '0')
+
+/** Local calendar date as YYYY-MM-DD (avoids UTC off-by-one dates). */
+export function todayIsoDate(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
+}
+
 export function getDaysRemaining(dateStr?: string | null): number | null {
   if (!dateStr) return null
   const parts = dateStr.trim().split('-').map(Number)

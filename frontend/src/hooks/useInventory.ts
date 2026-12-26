@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../api/client'
-import type { FridgeItem, FridgeItemPayload } from '../api/types'
+import type {
+  FridgeItem,
+  FridgeItemPayload,
+  SpoilageAction,
+  SpoilageActionResponse,
+  SpoilageUndoSnapshot,
+  SpoilageUndoResponse,
+} from '../api/types'
 
 export function useInventory() {
   const [items, setItems] = useState<FridgeItem[]>([])
@@ -24,11 +31,12 @@ export function useInventory() {
   }, [refresh])
 
   // Each mutation re-fetches; simplest way to stay in sync with the server.
-  const run = async (fn: () => Promise<unknown>) => {
+  const run = async <T,>(fn: () => Promise<T>): Promise<T> => {
     try {
-      await fn()
+      const result = await fn()
       // Keep the current cards on screen so layout motion can animate the updated result.
       await refresh(false)
+      return result
     } catch (e) {
       setError((e as Error).message)
       throw e
@@ -61,7 +69,15 @@ export function useInventory() {
           expiration_date: item.expiration_date,
           expiration_is_estimated: item.expiration_is_estimated,
           icon_key: item.icon_key,
+          storage_location: item.storage_location,
+          added_date: item.added_date,
+          is_opened: item.is_opened,
+          recalculate_estimate: false,
         })
       }),
+    applySpoilageAction: (id: string, action: SpoilageAction) =>
+      run<SpoilageActionResponse>(() => api.applySpoilageAction(id, action)),
+    undoSpoilageAction: (id: string, snapshot: SpoilageUndoSnapshot) =>
+      run<SpoilageUndoResponse>(() => api.undoSpoilageAction(id, snapshot)),
   }
 }

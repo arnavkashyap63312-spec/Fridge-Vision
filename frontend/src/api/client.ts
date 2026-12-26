@@ -13,6 +13,10 @@ import type {
   RecipePhotoSearchResponse,
   ScanPreviewResponse,
   ScanType,
+  SpoilageAction,
+  SpoilageActionResponse,
+  SpoilageUndoResponse,
+  SpoilageUndoSnapshot,
 } from './types'
 
 const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api/v1`
@@ -68,6 +72,18 @@ export const updateItem = (id: string, payload: FridgeItemPayload) =>
 
 export const consumeItem = (id: string) =>
   request<{ message: string }>(`/fridge-items/${id}`, { method: 'DELETE' })
+
+export const applySpoilageAction = (id: string, action: SpoilageAction) =>
+  request<SpoilageActionResponse>(
+    `/fridge-items/${id}/check-actions`,
+    json('POST', { action })
+  )
+
+export const undoSpoilageAction = (id: string, snapshot: SpoilageUndoSnapshot) =>
+  request<SpoilageUndoResponse>(
+    `/fridge-items/${id}/check-actions/undo`,
+    json('POST', snapshot)
+  )
 
 export function previewScan(scanType: ScanType, file: File) {
   const form = new FormData()
