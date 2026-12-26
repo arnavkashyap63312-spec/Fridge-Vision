@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   CalendarCheck,
@@ -9,7 +9,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
-import { applyEstimates, listItems, previewEstimates } from '../api/client'
+import { aiErrorCopy, applyEstimates, listItems, previewEstimates } from '../api/client'
 import type {
   EstimateApplyItem,
   EstimatePreviewResult,
@@ -67,6 +67,10 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
   const [drafts, setDrafts] = useState<Record<string, DraftEstimate>>({})
   const [estimating, setEstimating] = useState(false)
   const [estimateError, setEstimateError] = useState<string | null>(null)
+  const estimateInFlightRef = useRef(false)
+  const estimateCacheRef = useRef<{ key: string; results: EstimatePreviewResult[] } | null>(
+    null,
+  )
 
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -187,6 +191,17 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
       return
     }
 
+    if (estimateInFlightRef.current) return
+
+    // Reuse a previous preview when the exact same request is already drafted,
+    // so re-pressing Estimate (or a double tap) never re-calls the AI.
+    const cacheKey = targets.map((item) => `${item.id}:${resolvedDates[item.id]}`).sort().join('|')
+    const cached = estimateCacheRef.current
+    if (cached && cached.key === cacheKey && targets.every((item) => drafts[item.id])) {
+      return
+    }
+
+    estimateInFlightRef.current = true
     setEstimating(true)
     setEstimateError(null)
     setSaveError(null)
@@ -200,6 +215,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
           added_date: resolvedDates[item.id],
         })),
       )
+      estimateCacheRef.current = { key: cacheKey, results: response.items }
       setDrafts((prev) => {
         const next = { ...prev }
         for (const result of response.items) {
@@ -209,9 +225,10 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
       })
       playSound('scanDone')
     } catch (err) {
-      setEstimateError((err as Error).message || 'Could not estimate expiration dates.')
+      setEstimateError(aiErrorCopy(err).message)
       playSound('error')
     } finally {
+      estimateInFlightRef.current = false
       setEstimating(false)
     }
   }
@@ -277,6 +294,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
       const response = await applyEstimates(payload)
       setSaveSuccess(response.message)
       setDrafts({})
+      estimateCacheRef.current = null
       setSelectedIds([])
       playSound('editSave')
       await refresh()
@@ -617,7 +635,10 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                     variant="secondary"
                     size="sm"
                     disabled={saving}
-                    onClick={() => setDrafts({})}
+                    onClick={() => {
+                      setDrafts({})
+                      estimateCacheRef.current = null
+                    }}
                   >
                     Clear previews
                   </Button>

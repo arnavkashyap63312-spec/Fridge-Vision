@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AlertCircle, ChefHat, Loader2, Plus, Sparkles } from 'lucide-react'
-import { calculateConsume, estimateDish } from '../api/client'
+import { aiErrorCopy, calculateConsume, estimateDish } from '../api/client'
 import type {
   ConsumeDishEstimateResponse,
   ConsumeDishIngredientRow,
@@ -49,20 +49,34 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [estimate, setEstimate] = useState<ConsumeDishEstimateResponse | null>(null)
   const [rows, setRows] = useState<EditableRow[]>([])
+  const estimateInFlightRef = useRef(false)
+  const estimateCacheRef = useRef<{ text: string; result: ConsumeDishEstimateResponse } | null>(
+    null,
+  )
 
   const handleEstimate = async () => {
-    if (loading) return
+    if (estimateInFlightRef.current) return
+
+    // Reuse a computed result for the same dish when it is still displayed, so
+    // a re-trigger never re-calls the AI. (The button hides once shown; the
+    // ref guard is what actually blocks synchronous double-clicks.)
+    const cached = estimateCacheRef.current
+    if (cached && cached.text === spokenText && estimate !== null) return
+
+    estimateInFlightRef.current = true
     setLoading(true)
     setError(null)
     try {
       const result = await estimateDish(spokenText)
+      estimateCacheRef.current = { text: spokenText, result }
       setEstimate(result)
       setRows(result.ingredients.map(toEditableRow))
       playSound('scanDone')
     } catch (err) {
-      setError((err as Error).message || 'Could not estimate that dish.')
+      setError(aiErrorCopy(err).message)
       playSound('error')
     } finally {
+      estimateInFlightRef.current = false
       setLoading(false)
     }
   }
@@ -128,6 +142,7 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
     setEstimate(null)
     setRows([])
     setOrigin(null)
+    estimateCacheRef.current = null
     playSound('editSave')
   }
 

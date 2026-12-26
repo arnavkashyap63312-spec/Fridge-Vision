@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import {
+  aiErrorCopy,
   calculateConsume,
   confirmConsume,
   listItems,
@@ -493,7 +494,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
       playSound('scanDone')
       void refreshInventory()
     } catch (err) {
-      setMatchError((err as Error).message || 'The AI is temporarily unavailable. Please try again.')
+      setMatchError(aiErrorCopy(err).message)
       playSound('error')
     } finally {
       matchingRef.current = false

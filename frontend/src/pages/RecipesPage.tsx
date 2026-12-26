@@ -11,7 +11,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
-import { generateRecipes } from '../api/client'
+import { aiErrorCopy, generateRecipes } from '../api/client'
 import { useRecipes } from '../hooks/useRecipes'
 import { useFlipLayout } from '../hooks/useFlipLayout'
 import RecipeCard from '../components/RecipeCard'
@@ -137,7 +137,7 @@ export default function RecipesPage() {
       setSavedSuggestionKeys([])
       playSound('recipeDone')
     } catch (err) {
-      setGenError((err as Error).message || 'The AI is temporarily unavailable. Please try again.')
+      setGenError(aiErrorCopy(err).message)
       playSound('error')
     } finally {
       generatingRef.current = false

@@ -58,9 +58,59 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    throw new Error(body?.detail ?? `${res.status} ${res.statusText}`)
+    const error = new Error(body?.detail ?? `${res.status} ${res.statusText}`) as Error & {
+      status?: number
+    }
+    error.status = res.status
+    throw error
   }
   return res.json()
+}
+
+export interface AiErrorCopy {
+  message: string
+  /** True when the request was refused for quota/rate-limit (retry later). */
+  quota: boolean
+  /** True when the AI was busy/timeout (retry shortly). */
+  busy: boolean
+}
+
+/**
+ * Normalize a failed AI call into copy that distinguishes "busy / retry soon"
+ * from "quota / retry later". The backend already returns a user-safe message
+ * per failure reason; this mirrors that on the client using the HTTP status so
+ * the UI can classify and (optionally) disable retry.
+ */
+export function aiErrorCopy(err: unknown): AiErrorCopy {
+  const e = err as Error & { status?: number }
+  const status = e?.status
+  const raw = e?.message ?? ''
+  if (status === 429 || /limit has been reached|\bquota\b|resource_exhausted/i.test(raw)) {
+    return {
+      message: 'You have reached the AI limit. Please try again later.',
+      quota: true,
+      busy: false,
+    }
+  }
+  if (status === 503 || status === 504 || /temporarily unavailable|took too long/i.test(raw)) {
+    return {
+      message: 'The AI is busy or slow right now. Please try again in a moment.',
+      quota: false,
+      busy: true,
+    }
+  }
+  if (status === 502 || /service key|models are unavailable|couldn'?t process|couldn'?t complete/i.test(raw)) {
+    return {
+      message: 'The AI service had a problem. Please try again.',
+      quota: false,
+      busy: false,
+    }
+  }
+  return {
+    message: raw || 'Something went wrong. Please try again.',
+    quota: false,
+    busy: false,
+  }
 }
 
 const json = (method: string, body: unknown): RequestInit => ({
