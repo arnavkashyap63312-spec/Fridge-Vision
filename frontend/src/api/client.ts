@@ -221,8 +221,8 @@ export const confirmConsume = (updates: ConsumeConfirmUpdate[]) =>
 export const undoConsume = (snapshots: ConsumeUndoSnapshot[]) =>
   request<ConsumeUndoResponse>('/consume/undo', json('POST', { snapshots }))
 
-export const estimateDish = (text: string) =>
-  request<ConsumeDishEstimateResponse>('/consume/estimate-dish', json('POST', { text }))
+export const estimateDish = (text: string, origin?: 'fridge' | 'elsewhere') =>
+  request<ConsumeDishEstimateResponse>('/consume/estimate-dish', json('POST', { text, origin }))
 
 export const previewEstimates = (items: EstimatePreviewItem[]) =>
   request<EstimatePreviewResponse>('/fridge-items/estimate/preview', json('POST', { items }))

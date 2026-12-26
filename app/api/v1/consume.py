@@ -272,25 +272,34 @@ def _dish_reply(
     source: str,
     recipe_title: Optional[str],
     rows: List[ConsumeDishIngredientRow],
+    origin: Optional[str] = None,
 ) -> str:
     matched = sum(1 for row in rows if row.matched_item_id)
     missing = [row.name for row in rows if not row.matched_item_id and not row.optional]
-    origin = (
+    origin_label = (
         f"your saved recipe “{recipe_title}”"
         if source == "saved_recipe"
         else "a Gemini estimate"
     )
     first = (
         f"“{dish_name}” for {servings:g} serving{'s' if servings != 1 else ''} "
-        f"estimated from {origin}: {len(rows)} ingredient{'s' if len(rows) == 1 else ''}, "
+        f"estimated from {origin_label}: {len(rows)} ingredient{'s' if len(rows) == 1 else ''}, "
         f"{matched} matched to your fridge."
     )
     if missing:
-        first += (
-            f" Not in your fridge: {', '.join(missing[:6])}"
-            + (" and more" if len(missing) > 6 else "")
-            + "."
-        )
+        listed = ", ".join(missing[:6]) + (" and more" if len(missing) > 6 else "")
+        if origin == "fridge":
+            first += (
+                f" Not in your fridge: {listed} — you said this was only "
+                "from your fridge."
+            )
+        elif origin == "elsewhere":
+            first += (
+                f" Not in your fridge: {listed} (assumed from elsewhere; "
+                "only fridge items will be subtracted)."
+            )
+        else:
+            first += f" Not in your fridge: {listed}."
     else:
         first += " Nothing changes until you confirm."
     return first
@@ -313,6 +322,13 @@ def estimate_dish(payload: ConsumeDishEstimateRequest, db: Session = Depends(get
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Please keep your dish description under {MAX_CONSUME_TEXT_LENGTH} characters.",
+        )
+
+    origin = (payload.origin or "").strip().lower() or None
+    if origin is not None and origin not in ("fridge", "elsewhere"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="origin must be 'fridge' or 'elsewhere'.",
         )
 
     items = _active_items(db)
@@ -346,10 +362,11 @@ def estimate_dish(payload: ConsumeDishEstimateRequest, db: Session = Depends(get
         recipe_title = None
 
     rows = _dish_ingredient_rows(ingredients, servings, items)
-    reply = _dish_reply(dish_name or text, servings, source, recipe_title, rows)
+    reply = _dish_reply(dish_name or text, servings, source, recipe_title, rows, origin)
     logger.info(
-        "Dish estimate (%s): %d ingredients, %d matched",
+        "Dish estimate (%s, origin=%s): %d ingredients, %d matched",
         source,
+        origin,
         len(rows),
         sum(1 for row in rows if row.matched_item_id),
     )
@@ -359,6 +376,7 @@ def estimate_dish(payload: ConsumeDishEstimateRequest, db: Session = Depends(get
         source=source,
         recipe_id=recipe_id,
         recipe_title=recipe_title,
+        origin=origin,
         reply=reply,
         ingredients=rows,
     )

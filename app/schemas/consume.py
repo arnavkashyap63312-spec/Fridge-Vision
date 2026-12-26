@@ -163,6 +163,7 @@ class ConsumePreviewResponse(BaseModel):
 
 class ConsumeDishEstimateRequest(BaseModel):
     text: str
+    origin: Optional[str] = None  # "fridge" | "elsewhere" (how the dish was sourced)
 
 
 class ConsumeDishIngredientRow(BaseModel):
@@ -192,6 +193,7 @@ class ConsumeDishEstimateResponse(BaseModel):
     source: str  # "saved_recipe" | "gemini_estimate"
     recipe_id: Optional[str] = None
     recipe_title: Optional[str] = None
+    origin: Optional[str] = None
     reply: str
     ingredients: List[ConsumeDishIngredientRow]
 

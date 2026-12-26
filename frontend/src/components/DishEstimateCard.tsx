@@ -67,7 +67,7 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
     setLoading(true)
     setError(null)
     try {
-      const result = await estimateDish(spokenText)
+      const result = await estimateDish(spokenText, origin ?? undefined)
       estimateCacheRef.current = { text: spokenText, result }
       setEstimate(result)
       setRows(result.ingredients.map(toEditableRow))

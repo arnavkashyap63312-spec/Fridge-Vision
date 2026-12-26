@@ -136,6 +136,46 @@ class ConsumeDishTests(unittest.TestCase):
         self.assertEqual(undone.status_code, 200, undone.text)
         self.assertEqual(self._quantity(self.eggs["id"]), 6)
 
+    def test_estimate_dish_origin_fridge_warns_when_missing(self):
+        # Homemade Pizza needs Mozzarella, which is not in the fridge.
+        response = self.http.post(
+            "/api/v1/consume/estimate-dish",
+            json={"text": "I ate 2 slices of pizza", "origin": "fridge"},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["origin"], "fridge")
+        self.assertIn("only from your fridge", body["reply"], body["reply"])
+        # Still read-only before confirmation.
+        self.assertEqual(self._quantity(self.eggs["id"]), 6)
+
+    def test_estimate_dish_origin_elsewhere_notes_assumed(self):
+        response = self.http.post(
+            "/api/v1/consume/estimate-dish",
+            json={"text": "I ate 2 slices of pizza", "origin": "elsewhere"},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["origin"], "elsewhere")
+        self.assertIn("assumed from elsewhere", body["reply"], body["reply"])
+
+    def test_estimate_dish_rejects_unknown_origin(self):
+        response = self.http.post(
+            "/api/v1/consume/estimate-dish",
+            json={"text": "I ate 2 slices of pizza", "origin": "sometimes"},
+        )
+        self.assertEqual(response.status_code, 422, response.text)
+
+    def test_estimate_dish_default_origin_omits_fridge_warning(self):
+        response = self.http.post(
+            "/api/v1/consume/estimate-dish",
+            json={"text": "I ate 2 slices of pizza"},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertIsNone(body["origin"])
+        self.assertNotIn("only from your fridge", body["reply"], body["reply"])
+
 
 if __name__ == "__main__":
     unittest.main()
