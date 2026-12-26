@@ -289,6 +289,33 @@ function mapDishEstimateEntry(
   }
 }
 
+function PillToggle({
+  active,
+  label,
+  onClick,
+}: {
+  active: boolean
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={[
+        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors',
+        active
+          ? 'border-[#AEB99A] bg-[#AEB99A] text-ink'
+          : 'border-line bg-surface text-ink hover:bg-surface-hover',
+      ].join(' ')}
+    >
+      {active && <Check size={11} className="shrink-0" />}
+      {label}
+    </button>
+  )
+}
+
 export default function ConsumePage({ onNavigateToAdd }: Props) {
   const { playSound } = useSoundEffects()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(CONSUME_HOWTO_STORAGE_KEY)
@@ -1105,50 +1132,12 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                 </p>
               </div>
 
-              <fieldset className="space-y-2 rounded-[12px] border border-line bg-bg/50 p-3">
-                <legend className="sr-only">Dish and origin options</legend>
-                <label className="flex cursor-pointer items-start gap-2.5 text-xs font-medium text-ink">
-                  <input
-                    type="checkbox"
-                    checked={dishMode}
-                    onChange={(event) => updateDishMode(event.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-line-strong accent-[var(--primary)]"
-                  />
-                  <span>
-                    <span className="font-semibold">I ate a dish</span>
-                    <span className="mt-0.5 block text-[11px] font-normal text-muted">
-                      e.g. “mac and cheese” — estimate its ingredients instead of matching a
-                      single item.
-                    </span>
-                  </span>
-                </label>
-                {dishMode && (
-                  <label className="flex cursor-pointer items-start gap-2.5 border-t border-line pt-2 text-xs font-medium text-ink">
-                    <input
-                      type="checkbox"
-                      checked={outsideFridge}
-                      onChange={(event) => setOutsideFridge(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-line-strong accent-[var(--primary)]"
-                    />
-                    <span>
-                      <span className="font-semibold">
-                        Some ingredients came from outside my fridge
-                      </span>
-                      <span className="mt-0.5 block text-[11px] font-normal text-muted">
-                        Off means everything came from your fridge and will be subtracted.
-                        You can uncheck ingredients after estimating.
-                      </span>
-                    </span>
-                  </label>
-                )}
-              </fieldset>
-
               <textarea
                 ref={textareaRef}
                 id="consume-text"
                 rows={3}
                 maxLength={MAX_TEXT_LENGTH}
-                placeholder={EXAMPLE_TEXT}
+                placeholder={dishMode ? 'I ate 2 slices of pizza' : EXAMPLE_TEXT}
                 aria-describedby="consume-hint"
                 disabled={matching}
                 value={text}
@@ -1164,6 +1153,26 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                 }}
                 className={`${inputClassName} min-h-[104px] resize-y leading-relaxed`}
               />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <PillToggle
+                  active={dishMode}
+                  label="I ate a dish"
+                  onClick={() => updateDishMode(!dishMode)}
+                />
+                {dishMode && (
+                  <PillToggle
+                    active={outsideFridge}
+                    label="Some came from outside my fridge"
+                    onClick={() => setOutsideFridge(!outsideFridge)}
+                  />
+                )}
+                {outsideFridge && (
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    You can uncheck those after estimating.
+                  </p>
+                )}
+              </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {!text.trim() ? (
