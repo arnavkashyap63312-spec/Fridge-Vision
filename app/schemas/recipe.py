@@ -60,6 +60,7 @@ class RecipeRequest(BaseModel):
     user_request: Optional[str] = None
     meal_type: Optional[str] = None
     dietary_filters: List[str] = []
+    custom_exclude: List[str] = []
     # RECIPE TODO 1: Add the 3 fields the user can send when asking the AI for recipes.
     # All must be optional so the user can hit "Generate" with nothing filled in.
     #   user_request     free text, e.g. "something quick with chicken"
@@ -67,6 +68,11 @@ class RecipeRequest(BaseModel):
     #   dietary_filters  a LIST of strings, e.g. ["vegetarian", "gluten-free"], defaulting to empty
     # Hint: look at how image_url is made optional in RecipePayload below.
     
+
+
+class RecipeConflictRequest(BaseModel):
+    dietary_filters: List[str] = []
+    custom_exclude: List[str] = []
 
 
 class GeneratedRecipe(BaseModel):
@@ -78,10 +84,17 @@ class GeneratedRecipe(BaseModel):
     ingredients: List[RecipeIngredient]
 
 
+class DietaryConflict(BaseModel):
+    filter: str
+    ingredient: str
+    optional: bool = False
+
+
 class GeneratedRecipeWithStatus(GeneratedRecipe):
     ingredients: List[RecipeIngredientStatus]
     can_make: bool
     missing_ingredients: List[str] = []
+    dietary_conflicts: List[DietaryConflict] = []
 
 
 class RecipeGenerateResponse(BaseModel):

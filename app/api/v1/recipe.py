@@ -22,10 +22,12 @@ from app.schemas.recipe import (
     RecipePayload,
     RecipeSavePayload,
     RecipeRequest,
+    RecipeConflictRequest,
     RecipePhotoSearchResponse,
     RecipePhotoSelectPayload,
 )
 from app.services.ai_recipe import AIRecipeService
+from app.services import dietary as dietary_service
 from app.services.recipe_photo import (
     MAX_IMAGE_BYTES,
     PixabayError,
@@ -698,12 +700,44 @@ def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
     annotated = [
         _annotate_generated(recipe, fridge_items) for recipe in recipes
     ]
+    filters = request.dietary_filters or []
+    custom_exclude = request.custom_exclude or []
+    for recipe in annotated:
+        # Authoritative code check so the UI can flag any recipe the model
+        # slipped on, even though the prompt also asked for the filters.
+        recipe["dietary_conflicts"] = dietary_service.check_ingredients(
+            recipe.get("ingredients"), filters, custom_exclude
+        )
     reply = _build_generation_reply(annotated, len(fridge_items))
     logger.info("Generation reply: %s", reply)
     return RecipeGenerateResponse(
         reply=reply,
         recipes=[GeneratedRecipeWithStatus.model_validate(recipe) for recipe in annotated],
     )
+
+
+@router.post("/recipes/conflicts")
+def check_recipe_conflicts(
+    payload: RecipeConflictRequest, db: Session = Depends(get_db)
+):
+    """Flag saved recipes whose ingredients conflict with the given filters."""
+    filters = payload.dietary_filters or []
+    custom_exclude = payload.custom_exclude or []
+    saved = (
+        db.query(RecipeModel)
+        .filter(RecipeModel.is_saved == True)  # noqa: E712
+        .all()
+    )
+    conflicts = []
+    for recipe in saved:
+        matches = dietary_service.check_ingredients(
+            recipe.ingredients, filters, custom_exclude
+        )
+        if matches:
+            conflicts.append(
+                {"recipe_id": recipe.id, "title": recipe.title, "conflicts": matches}
+            )
+    return {"conflicts": conflicts}
 
 
 # ---------------------------------------------------------------------

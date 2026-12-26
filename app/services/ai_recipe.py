@@ -67,9 +67,10 @@ class AIRecipeService:
 
         meal_type = request.meal_type.strip() if request.meal_type and request.meal_type.strip() else "any"
         dietary = ", ".join(request.dietary_filters) if request.dietary_filters else "none"
+        custom = ", ".join(request.custom_exclude) if getattr(request, "custom_exclude", None) else "none"
         user_req = request.user_request.strip() if request.user_request and request.user_request.strip() else "none"
 
-        contents += f"\nMeal type: {meal_type}\nDietary filters: {dietary}\nUser request: {user_req}"
+        contents += f"\nMeal type: {meal_type}\nDietary filters: {dietary}\nIngredients to avoid: {custom}\nUser request: {user_req}"
 
         # print(contents)
 
