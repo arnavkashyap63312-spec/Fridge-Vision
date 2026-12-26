@@ -1,4 +1,10 @@
-import type { ConsumePreviewResponse, FridgeItem, Recipe, RecipeGenerateResponse } from './types'
+import type {
+  ConsumeDishEstimateResponse,
+  ConsumePreviewResponse,
+  FridgeItem,
+  Recipe,
+  RecipeGenerateResponse,
+} from './types'
 
 const now = new Date('2025-03-01T12:00:00Z').toISOString()
 const item = (id: string, item_name: string, category: string, quantity: number, unit: string, icon_key: string, days: number | null): FridgeItem => ({
@@ -64,5 +70,17 @@ export function tourDemoResponse(path: string): unknown | undefined {
       { id: 'demo-consume-4', spoken_text: 'a bowl of rice', status: 'not_found', item_id: null, item_name: null, category: null, icon_key: null, unit: null, quantity_before: null, amount_consumed: null, quantity_after: null, unsure: false, clarification: null, alternative_item_ids: [], suggested_item_id: null, suggestion_reason: null },
     ],
   } satisfies ConsumePreviewResponse
+  if (path === '/consume/estimate-dish') return {
+    dish_name: 'pizza',
+    servings: 2,
+    source: 'saved_recipe',
+    recipe_id: 'recipe-3',
+    recipe_title: 'Homemade pizza',
+    reply: '“pizza” for 2 servings estimated from your saved recipe “Homemade pizza”: 4 ingredients, 2 matched to your fridge. Not in your fridge: dough.',
+    ingredients: [
+      { name: 'Eggs', requested_quantity: 4, requested_unit: 'items', optional: false, matched_item_id: 'demo-1', matched_item_name: 'Organic eggs', matched_item_unit: 'carton', available_quantity: 1, package_size_quantity: 12, package_size_unit: 'eggs', amount_consumed: 0.34, availability_status: 'enough', status_message: 'Will use 4 eggs', needs_package_size: false, needs_conversion: false, suggested_package_unit: null },
+      { name: 'Dough', requested_quantity: 400, requested_unit: 'g', optional: false, matched_item_id: null, matched_item_name: null, matched_item_unit: null, available_quantity: null, package_size_quantity: null, package_size_unit: null, amount_consumed: null, availability_status: 'missing', status_message: 'Not in your fridge', needs_package_size: false, needs_conversion: false, suggested_package_unit: null },
+    ],
+  } satisfies ConsumeDishEstimateResponse
   return undefined
 }

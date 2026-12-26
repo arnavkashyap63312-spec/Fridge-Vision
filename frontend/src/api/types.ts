@@ -293,6 +293,35 @@ export interface ConsumeUndoResponse {
   updated_items: FridgeItem[]
 }
 
+export interface ConsumeDishIngredientRow {
+  name: string
+  requested_quantity: number | null
+  requested_unit: string | null
+  optional?: boolean
+  matched_item_id: string | null
+  matched_item_name: string | null
+  matched_item_unit: string | null
+  available_quantity: number | null
+  package_size_quantity: number | null
+  package_size_unit: string | null
+  amount_consumed: number | null
+  availability_status: string
+  status_message: string | null
+  needs_package_size?: boolean
+  needs_conversion?: boolean
+  suggested_package_unit: string | null
+}
+
+export interface ConsumeDishEstimateResponse {
+  dish_name: string
+  servings: number
+  source: 'saved_recipe' | 'gemini_estimate'
+  recipe_id: string | null
+  recipe_title: string | null
+  reply: string
+  ingredients: ConsumeDishIngredientRow[]
+}
+
 export interface ItemDeleteResponse {
   item: FridgeItem
   undo: ConsumeUndoSnapshot

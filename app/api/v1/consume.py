@@ -1,6 +1,7 @@
 import math
+import re
 from datetime import datetime
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -13,6 +14,7 @@ from app.core.gemini import (
 )
 from app.core.logger import get_logger
 from app.models.fridge import FridgeItemModel
+from app.models.recipe import RecipeModel
 from app.schemas.consume import (
     MAX_CONSUME_TEXT_LENGTH,
     MAX_CONSUME_UPDATES,
@@ -20,6 +22,10 @@ from app.schemas.consume import (
     ConsumeCalculateResponse,
     ConsumeConfirmRequest,
     ConsumeConfirmResponse,
+    ConsumeDishEstimateRequest,
+    ConsumeDishEstimateResponse,
+    ConsumeDishIngredientAI,
+    ConsumeDishIngredientRow,
     ConsumePreviewRequest,
     ConsumePreviewResponse,
     ConsumeStatus,
@@ -52,6 +58,310 @@ def _active_items(db: Session) -> List[FridgeItemModel]:
 
 def _as_response(item: FridgeItemModel) -> FridgeItemResponse:
     return FridgeItemResponse.model_validate(item)
+
+
+# ----------------------------------------------------------------------
+# Dish consumption ("I ate 2 slices of pizza")
+# ----------------------------------------------------------------------
+_DISH_STOPWORDS = {
+    "the", "a", "an", "of", "i", "ate", "had", "eaten", "some", "my",
+    "with", "and", "for", "slices", "slice", "bowl", "bowls", "pieces",
+    "piece", "plate", "plates", "serving", "servings",
+}
+
+
+def _tokens(value: str) -> set:
+    return {
+        token
+        for token in re.split(r"[^a-z0-9]+", (value or "").lower())
+        if len(token) >= 3 and token not in _DISH_STOPWORDS
+    }
+
+
+def _servings_from_text(text: str) -> float:
+    match = re.search(r"\d+(?:\.\d+)?", text or "")
+    if not match:
+        return 1.0
+    try:
+        servings = float(match.group(0))
+    except ValueError:
+        return 1.0
+    return min(max(servings, 1.0), 12.0)
+
+
+def _find_saved_recipe(db: Session, text: str) -> Optional[RecipeModel]:
+    """Pick the saved recipe whose title best matches the dish mention."""
+    mention_tokens = _tokens(text)
+    if not mention_tokens:
+        return None
+    recipes = db.query(RecipeModel).order_by(RecipeModel.updated_at.desc()).all()
+    saved_first = sorted(recipes, key=lambda recipe: not bool(recipe.is_saved))
+    best: Optional[RecipeModel] = None
+    best_score = 0
+    for recipe in saved_first:
+        score = len(_tokens(recipe.title or "") & mention_tokens)
+        if score > best_score:
+            best, best_score = recipe, score
+    return best if best_score >= 1 else None
+
+
+def _recipe_ingredients_as_ai(recipe: RecipeModel) -> List[ConsumeDishIngredientAI]:
+    rows: List[ConsumeDishIngredientAI] = []
+    for raw in recipe.ingredients or []:
+        if not isinstance(raw, dict):
+            continue
+        name = str(raw.get("name") or "").strip()
+        if not name:
+            continue
+        quantity = raw.get("quantity")
+        try:
+            quantity = float(quantity) if quantity is not None else None
+        except (TypeError, ValueError):
+            quantity = None
+        rows.append(
+            ConsumeDishIngredientAI(
+                name=name,
+                quantity=quantity if quantity and quantity > 0 else None,
+                unit=str(raw.get("unit") or "").strip() or None,
+                optional=bool(raw.get("optional")),
+            )
+        )
+    return rows
+
+
+def _expiry_sort_key(item: FridgeItemModel) -> Tuple[str, str]:
+    return (item.expiration_date or "9999-12-31", item.item_name.lower())
+
+
+def _match_inventory_item(
+    name: str, items: List[FridgeItemModel]
+) -> Optional[FridgeItemModel]:
+    """Match an ingredient name to an active fridge item (exact name, then tokens)."""
+    cleaned = (name or "").strip().lower()
+    if not cleaned:
+        return None
+    for item in items:
+        if item.item_name.strip().lower() == cleaned:
+            return item
+    name_tokens = _tokens(cleaned)
+    best: Optional[FridgeItemModel] = None
+    best_score = 0
+    for item in items:
+        score = len(_tokens(item.item_name) & name_tokens)
+        if score > best_score:
+            best, best_score = item, score
+    if best is not None:
+        return best
+    # Fall back to substring matches ("sourdough bread" -> "Bread").
+    matches = [
+        item for item in items
+        if cleaned in item.item_name.lower() or item.item_name.lower() in cleaned
+    ]
+    return sorted(matches, key=_expiry_sort_key)[0] if matches else None
+
+
+def _dish_ingredient_rows(
+    ingredients: List[ConsumeDishIngredientAI],
+    servings: float,
+    items: List[FridgeItemModel],
+) -> List[ConsumeDishIngredientRow]:
+    rows: List[ConsumeDishIngredientRow] = []
+    for ingredient in ingredients[:20]:
+        requested_qty = None
+        if ingredient.quantity is not None and ingredient.quantity > 0:
+            requested_qty = units.clean_number(float(ingredient.quantity) * servings, digits=6)
+        requested_unit = (ingredient.unit or "").strip() or None
+        matched = _match_inventory_item(ingredient.name, items)
+        if matched is None:
+            rows.append(
+                ConsumeDishIngredientRow(
+                    name=ingredient.name,
+                    requested_quantity=requested_qty,
+                    requested_unit=requested_unit,
+                    optional=ingredient.optional,
+                    availability_status="missing",
+                    status_message="Not in your fridge",
+                )
+            )
+            continue
+
+        if requested_qty is None:
+            rows.append(
+                ConsumeDishIngredientRow(
+                    name=ingredient.name,
+                    requested_quantity=None,
+                    requested_unit=requested_unit or matched.unit,
+                    optional=ingredient.optional,
+                    matched_item_id=matched.id,
+                    matched_item_name=matched.item_name,
+                    matched_item_unit=matched.unit,
+                    available_quantity=units.clean_number(float(matched.quantity), digits=6),
+                    package_size_quantity=matched.package_size_quantity,
+                    package_size_unit=matched.package_size_unit,
+                    availability_status="unknown_amount",
+                    status_message=f"Have {units.fmt_quantity_unit(float(matched.quantity), matched.unit)}",
+                )
+            )
+            continue
+
+        result = units.convert_for_item(
+            requested_qty=requested_qty,
+            requested_unit=requested_unit or matched.unit,
+            item_qty=float(matched.quantity),
+            item_unit=matched.unit,
+            item_name=matched.item_name,
+            package_size_qty=matched.package_size_quantity,
+            package_size_unit=matched.package_size_unit,
+            check_stock=True,
+        )
+        base = dict(
+            name=ingredient.name,
+            requested_quantity=requested_qty,
+            requested_unit=requested_unit or matched.unit,
+            optional=ingredient.optional,
+            matched_item_id=matched.id,
+            matched_item_name=matched.item_name,
+            matched_item_unit=matched.unit,
+            available_quantity=units.clean_number(float(matched.quantity), digits=6),
+            package_size_quantity=matched.package_size_quantity,
+            package_size_unit=matched.package_size_unit,
+        )
+        if result.status == units.ConversionStatus.OK:
+            rows.append(
+                ConsumeDishIngredientRow(
+                    **base,
+                    amount_consumed=result.amount_in_item_unit,
+                    availability_status="enough",
+                    status_message=result.message
+                    or f"Will use {result.display_amount} of {matched.item_name}",
+                )
+            )
+        elif result.status == units.ConversionStatus.EXCEEDS_STOCK:
+            rows.append(
+                ConsumeDishIngredientRow(
+                    **base,
+                    availability_status="short",
+                    status_message=result.message,
+                )
+            )
+        elif result.status == units.ConversionStatus.NEEDS_PACKAGE_SIZE:
+            rows.append(
+                ConsumeDishIngredientRow(
+                    **base,
+                    availability_status="needs_package_size",
+                    needs_package_size=True,
+                    suggested_package_unit=result.suggested_package_unit,
+                    status_message=result.message,
+                )
+            )
+        else:
+            rows.append(
+                ConsumeDishIngredientRow(
+                    **base,
+                    availability_status="needs_conversion",
+                    needs_conversion=True,
+                    status_message=result.message,
+                )
+            )
+    return rows
+
+
+def _dish_reply(
+    dish_name: str,
+    servings: float,
+    source: str,
+    recipe_title: Optional[str],
+    rows: List[ConsumeDishIngredientRow],
+) -> str:
+    matched = sum(1 for row in rows if row.matched_item_id)
+    missing = [row.name for row in rows if not row.matched_item_id and not row.optional]
+    origin = (
+        f"your saved recipe “{recipe_title}”"
+        if source == "saved_recipe"
+        else "a Gemini estimate"
+    )
+    first = (
+        f"“{dish_name}” for {servings:g} serving{'s' if servings != 1 else ''} "
+        f"estimated from {origin}: {len(rows)} ingredient{'s' if len(rows) == 1 else ''}, "
+        f"{matched} matched to your fridge."
+    )
+    if missing:
+        first += (
+            f" Not in your fridge: {', '.join(missing[:6])}"
+            + (" and more" if len(missing) > 6 else "")
+            + "."
+        )
+    else:
+        first += " Nothing changes until you confirm."
+    return first
+
+
+@router.post("/consume/estimate-dish", response_model=ConsumeDishEstimateResponse)
+def estimate_dish(payload: ConsumeDishEstimateRequest, db: Session = Depends(get_db)):
+    """Estimate ingredients for a dish mention (saved recipe first, then Gemini).
+
+    Read-only: the fridge is only updated when the user confirms rows through
+    POST /consume/confirm.
+    """
+    text = " ".join((payload.text or "").split()).strip()
+    if not text:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Tell us which dish you ate first.",
+        )
+    if len(text) > MAX_CONSUME_TEXT_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Please keep your dish description under {MAX_CONSUME_TEXT_LENGTH} characters.",
+        )
+
+    items = _active_items(db)
+    recipe = _find_saved_recipe(db, text)
+    if recipe is not None:
+        ingredients = _recipe_ingredients_as_ai(recipe)
+        if not ingredients:
+            recipe = None
+    source = "saved_recipe" if recipe is not None else "gemini_estimate"
+    dish_name = ""
+    if recipe is not None:
+        dish_name = recipe.title or text
+        servings = _servings_from_text(text)
+        recipe_id: Optional[str] = recipe.id
+        recipe_title: Optional[str] = recipe.title
+    else:
+        try:
+            estimate = ai_service.estimate_dish(text)
+        except GeminiCallError as exc:
+            raise HTTPException(status_code=exc.http_status, detail=exc.detail) from exc
+        except Exception as exc:
+            log_gemini_failure("consume dish estimate", exc)
+            error_status, detail = gemini_error_response(exc)
+            raise HTTPException(status_code=error_status, detail=detail) from exc
+        dish_name = " ".join((estimate.dish_name or text).split())[:120]
+        ingredients = estimate.ingredients
+        ai_servings = estimate.servings
+        servings = float(ai_servings) if ai_servings and ai_servings > 0 else _servings_from_text(text)
+        servings = min(max(servings, 1.0), 12.0)
+        recipe_id = None
+        recipe_title = None
+
+    rows = _dish_ingredient_rows(ingredients, servings, items)
+    reply = _dish_reply(dish_name or text, servings, source, recipe_title, rows)
+    logger.info(
+        "Dish estimate (%s): %d ingredients, %d matched",
+        source,
+        len(rows),
+        sum(1 for row in rows if row.matched_item_id),
+    )
+    return ConsumeDishEstimateResponse(
+        dish_name=dish_name or text,
+        servings=servings,
+        source=source,
+        recipe_id=recipe_id,
+        recipe_title=recipe_title,
+        reply=reply,
+        ingredients=rows,
+    )
 
 
 @router.post("/consume/preview", response_model=ConsumePreviewResponse)

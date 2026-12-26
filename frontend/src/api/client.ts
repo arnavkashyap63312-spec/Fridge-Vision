@@ -3,6 +3,7 @@ import type {
   ConsumeCalculateResponse,
   ConsumeConfirmResponse,
   ConsumeConfirmUpdate,
+  ConsumeDishEstimateResponse,
   ConsumePreviewResponse,
   ConsumeUndoResponse,
   ConsumeUndoSnapshot,
@@ -169,6 +170,9 @@ export const confirmConsume = (updates: ConsumeConfirmUpdate[]) =>
 
 export const undoConsume = (snapshots: ConsumeUndoSnapshot[]) =>
   request<ConsumeUndoResponse>('/consume/undo', json('POST', { snapshots }))
+
+export const estimateDish = (text: string) =>
+  request<ConsumeDishEstimateResponse>('/consume/estimate-dish', json('POST', { text }))
 
 export const previewEstimates = (items: EstimatePreviewItem[]) =>
   request<EstimatePreviewResponse>('/fridge-items/estimate/preview', json('POST', { items }))

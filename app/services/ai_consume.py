@@ -8,8 +8,12 @@ from google.genai import types
 from app.core.gemini import create_gemini_client, generate_gemini_content
 from app.core.logger import get_logger
 from app.schemas.consume import (
+    MAX_CONSUME_TEXT_LENGTH,
+    MAX_CONSUME_UPDATES,
     ConsumeAIEntry,
     ConsumeAIResult,
+    ConsumeDishAIResult,
+    ConsumeDishIngredientAI,
     ConsumePreviewEntry,
     ConsumeStatus,
 )
@@ -71,6 +75,23 @@ Return one JSON object matching the provided schema with these rules:
    When `unsure` is false, set `clarification: null`.
 
 6. Keep `summary` to one short sentence.
+"""
+
+
+DISH_PROMPT = """
+You are the Dish estimator for Fridge Vision, a smart kitchen inventory app.
+The user described a DISH they ate (e.g. "2 slices of pepperoni pizza", "a bowl of ramen").
+Your ONLY job is to list the typical home-cooking ingredients of that dish with the amount
+for ONE portion/serving. The app does all unit conversion and inventory matching in code.
+Today's date is {today}.
+
+Return one JSON object matching the provided schema with these rules:
+1. `dish_name` is the plain dish name without amounts (e.g. "pepperoni pizza").
+2. `servings` is the number of portions the user mentioned (2 for "2 slices"); null when unstated.
+3. List 3-8 core ingredients only. Each quantity is for ONE portion (e.g. 120 g dough, 50 g cheese).
+   Use everyday units (g, ml, cups, tbsp, slices, items, oz). Never subtract from inventory.
+4. Skip salt, pepper, water and optional garnishes unless they matter; mark extras `optional: true`.
+5. Keep `summary` to one short sentence.
 """
 
 
@@ -539,3 +560,32 @@ class AIConsumeService:
         if not raw_text.strip():
             raise ValueError("Gemini returned an empty consume response.")
         return ConsumeAIResult.model_validate_json(raw_text)
+
+    def estimate_dish(self, text: str) -> ConsumeDishAIResult:
+        """Estimate typical ingredients for a dish mention (no inventory math here)."""
+        schema_str = json.dumps(ConsumeDishAIResult.model_json_schema(), indent=2)
+        system_instruction = (
+            DISH_PROMPT.format(today=date.today().isoformat())
+            + f"\n\nOutput your response strictly as valid JSON matching this exact schema:\n{schema_str}"
+        )
+        contents = f"Dish the user ate:\n{text.strip()}"
+
+        response = generate_gemini_content(
+            self._get_client(),
+            operation="consume dish estimate",
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                response_mime_type="application/json",
+                response_schema=ConsumeDishAIResult,
+            ),
+        )
+        logger.info("AI response received for consume dish estimate")
+        raw_text = response.text or ""
+        logger.debug("Raw dish estimate LLM output:\n%s", raw_text)
+        if not raw_text.strip():
+            raise ValueError("Gemini returned an empty dish estimate response.")
+        result = ConsumeDishAIResult.model_validate_json(raw_text)
+        if not result.ingredients:
+            raise ValueError("Gemini returned no ingredients for that dish.")
+        return result

@@ -91,6 +91,38 @@ class ConsumeAIResult(BaseModel):
     )
 
 
+class ConsumeDishIngredientAI(BaseModel):
+    name: str = Field(description="Ingredient name, e.g. 'flour' or 'mozzarella'.")
+    quantity: Optional[float] = Field(
+        default=None,
+        description=(
+            "Amount of this ingredient for ONE serving/portion as a plain number "
+            "(e.g. 30 for 30 g of flour per portion). Null when unknown."
+        ),
+    )
+    unit: Optional[str] = Field(
+        default=None,
+        description="Unit for the quantity above, e.g. 'g', 'cups', 'slices', 'items'.",
+    )
+    optional: bool = Field(
+        default=False,
+        description="True for garnishes or nice-to-have extras.",
+    )
+
+
+class ConsumeDishAIResult(BaseModel):
+    dish_name: str = Field(default="", description="The dish the user described, e.g. 'pizza'.")
+    servings: Optional[float] = Field(
+        default=None,
+        description="Number of portions mentioned (e.g. 2 for '2 slices'). Null when unstated.",
+    )
+    ingredients: List[ConsumeDishIngredientAI] = Field(
+        default_factory=list,
+        description="Typical home-cooking ingredients for ONE portion of this dish.",
+    )
+    summary: str = Field(default="", description="One short sentence about the estimate.")
+
+
 class ConsumePreviewRequest(BaseModel):
     text: str
 
@@ -127,6 +159,41 @@ class ConsumePreviewEntry(BaseModel):
 
 class ConsumePreviewResponse(BaseModel):
     entries: List[ConsumePreviewEntry]
+
+
+class ConsumeDishEstimateRequest(BaseModel):
+    text: str
+
+
+class ConsumeDishIngredientRow(BaseModel):
+    """One editable ingredient estimate — nothing is applied until the user confirms."""
+
+    name: str
+    requested_quantity: Optional[float] = None
+    requested_unit: Optional[str] = None
+    optional: bool = False
+    matched_item_id: Optional[str] = None
+    matched_item_name: Optional[str] = None
+    matched_item_unit: Optional[str] = None
+    available_quantity: Optional[float] = None
+    package_size_quantity: Optional[float] = None
+    package_size_unit: Optional[str] = None
+    amount_consumed: Optional[float] = None
+    availability_status: str = "missing"
+    status_message: Optional[str] = None
+    needs_package_size: bool = False
+    needs_conversion: bool = False
+    suggested_package_unit: Optional[str] = None
+
+
+class ConsumeDishEstimateResponse(BaseModel):
+    dish_name: str
+    servings: float
+    source: str  # "saved_recipe" | "gemini_estimate"
+    recipe_id: Optional[str] = None
+    recipe_title: Optional[str] = None
+    reply: str
+    ingredients: List[ConsumeDishIngredientRow]
 
 
 class ConsumeCalculateRequest(BaseModel):

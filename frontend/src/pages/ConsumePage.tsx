@@ -23,6 +23,7 @@ import ConsumeReviewCard, {
   type ConsumeReviewEntry,
   type ConsumeRow,
 } from '../components/ConsumeReviewCard'
+import DishEstimateCard, { type DishAddRow } from '../components/DishEstimateCard'
 import ConsumeHowToTour from '../components/ConsumeHowTo'
 import FoodIcon from '../components/FoodIcon'
 import HowToHelpButton from '../components/HowToHelpButton'
@@ -689,6 +690,38 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
     setConfirmError(null)
   }
 
+  // Dish estimates ("I ate 2 slices of pizza") become normal review rows so the
+  // same validation, confirm and undo path handles them.
+  const handleAddDishRows = (rows: DishAddRow[]) => {
+    const stamp = Date.now()
+    setEntries((prev) => [
+      ...(prev ?? []),
+      ...rows.map((row, index) => ({
+        localId: `dish-${stamp}-${index}`,
+        spokenText: `${row.name} (from dish)`,
+        itemId: row.itemId,
+        fallbackItem: null,
+        amountInput: String(row.amount),
+        unitInput: row.unit,
+        convertedAmount: row.amount,
+        quantityAfter: null,
+        displayUnit: null,
+        displayBefore: null,
+        displayAmount: row.displayAmount,
+        displayAfter: null,
+        needsPackageSize: false,
+        needsConversion: false,
+        suggestedPackageUnit: null,
+        clarification: null,
+        unsure: false,
+        alternativeItemIds: [],
+        suggestedItemId: null,
+        suggestionReason: null,
+      })),
+    ])
+    setConfirmError(null)
+  }
+
   const handleConfirm = async () => {
     if (!entries || confirming || !canConfirm) return
     const updates = readyRows.map((row) => ({
@@ -1206,16 +1239,21 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                     </p>
                   </div>
                   {notFoundRows.map((row) => (
-                    <ConsumeReviewCard
-                      key={row.entry.localId}
-                      row={row}
-                      pickerItems={pickerItems}
-                      onPick={handlePick}
-                      onAmount={handleAmount}
-                      onUnitChange={handleUnitChange}
-                      onSavePackageSize={handleSavePackageSize}
-                      onRemove={handleRemove}
-                    />
+                    <div key={row.entry.localId} className="space-y-2">
+                      <ConsumeReviewCard
+                        row={row}
+                        pickerItems={pickerItems}
+                        onPick={handlePick}
+                        onAmount={handleAmount}
+                        onUnitChange={handleUnitChange}
+                        onSavePackageSize={handleSavePackageSize}
+                        onRemove={handleRemove}
+                      />
+                      <DishEstimateCard
+                        spokenText={row.entry.spokenText}
+                        onAddRows={handleAddDishRows}
+                      />
+                    </div>
                   ))}
                 </div>
               )}
