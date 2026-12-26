@@ -23,6 +23,8 @@ from app.schemas.recipe import (
     RecipeSavePayload,
     RecipeRequest,
     RecipeConflictRequest,
+    IngredientCheckRequest,
+    IngredientCheckResponse,
     RecipePhotoSearchResponse,
     RecipePhotoSelectPayload,
 )
@@ -738,6 +740,15 @@ def check_recipe_conflicts(
                 {"recipe_id": recipe.id, "title": recipe.title, "conflicts": matches}
             )
     return {"conflicts": conflicts}
+
+
+@router.post("/recipes/check-ingredients", response_model=IngredientCheckResponse)
+def check_recipe_ingredient_list(payload: IngredientCheckRequest):
+    """Check an arbitrary ingredient list against dietary/allergy filters."""
+    conflicts = dietary_service.check_ingredients(
+        payload.ingredients, payload.dietary_filters, payload.custom_exclude
+    )
+    return IngredientCheckResponse(conflicts=conflicts)
 
 
 # ---------------------------------------------------------------------

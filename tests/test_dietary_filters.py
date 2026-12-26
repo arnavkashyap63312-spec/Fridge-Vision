@@ -161,6 +161,18 @@ class DietaryApiTests(unittest.TestCase):
         self.assertIn("Vegan Oops", flagged)
         self.assertNotIn("Vegan Good", flagged)
 
+    def test_check_ingredients_endpoint_flags_directly(self):
+        response = self.http.post(
+            "/api/v1/recipes/check-ingredients",
+            json={
+                "ingredients": [{"name": "Butter", "optional": False}],
+                "dietary_filters": ["dairy-free"],
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        conflicts = response.json()["conflicts"]
+        self.assertTrue(any(c["ingredient"] == "Butter" and c["filter"] == "dairy-free" for c in conflicts))
+
     def test_conflicts_endpoint_honours_custom_exclude(self):
         db = SessionLocal()
         try:

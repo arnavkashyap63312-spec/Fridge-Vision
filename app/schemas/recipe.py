@@ -75,6 +75,12 @@ class RecipeConflictRequest(BaseModel):
     custom_exclude: List[str] = []
 
 
+class IngredientCheckRequest(BaseModel):
+    ingredients: List[RecipeIngredient]
+    dietary_filters: List[str] = []
+    custom_exclude: List[str] = []
+
+
 class GeneratedRecipe(BaseModel):
     title: str 
     steps: List[str]
@@ -88,6 +94,10 @@ class DietaryConflict(BaseModel):
     filter: str
     ingredient: str
     optional: bool = False
+
+
+class IngredientCheckResponse(BaseModel):
+    conflicts: List[DietaryConflict]
 
 
 class GeneratedRecipeWithStatus(GeneratedRecipe):
