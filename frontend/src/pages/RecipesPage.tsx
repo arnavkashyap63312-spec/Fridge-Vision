@@ -51,6 +51,7 @@ export default function RecipesPage() {
   } | null>(null)
   const generatingRef = useRef(false)
   const [suggestions, setSuggestions] = useState<GeneratedRecipe[] | null>(null)
+  const [genReply, setGenReply] = useState<string | null>(null)
   const [savedSuggestionKeys, setSavedSuggestionKeys] = useState<string[]>([])
   const [savingKey, setSavingKey] = useState<string | null>(null)
 
@@ -124,13 +125,15 @@ export default function RecipesPage() {
     setGenerating(true)
     setGenError(null)
     setSaveError(null)
+    setGenReply(null)
     try {
       const results = await generateRecipes({
         user_request: userRequest.trim() || null,
         meal_type: mealType,
         dietary_filters: [],
       })
-      setSuggestions(results)
+      setSuggestions(results.recipes)
+      setGenReply(results.reply)
       setSavedSuggestionKeys([])
       playSound('recipeDone')
     } catch (err) {
@@ -370,13 +373,25 @@ export default function RecipesPage() {
             </div>
             <button
               type="button"
-              onClick={() => setSuggestions(null)}
+              onClick={() => {
+                setSuggestions(null)
+                setGenReply(null)
+              }}
               className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
               aria-label="Dismiss suggestions"
             >
               <X size={16} />
             </button>
           </div>
+
+          {genReply && (
+            <div
+              role="status"
+              className="rounded-[12px] border border-primary-border bg-primary-soft px-4 py-3 text-sm text-primary-soft-ink"
+            >
+              {genReply}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {suggestions.map((s, idx) => {
@@ -400,6 +415,14 @@ export default function RecipesPage() {
                       {s.ingredients.map((i) => i.name).slice(0, 5).join(', ')}
                       {s.ingredients.length > 5 ? ` +${s.ingredients.length - 5} more` : ''}
                     </p>
+                    {s.missing_ingredients && s.missing_ingredients.length > 0 && (
+                      <p className="text-[11px] font-medium text-soon-soft-ink">
+                        Missing: {s.missing_ingredients.slice(0, 6).join(', ')}
+                        {s.missing_ingredients.length > 6
+                          ? ` +${s.missing_ingredients.length - 6} more`
+                          : ''}
+                      </p>
+                    )}
                   </div>
 
                   <Button

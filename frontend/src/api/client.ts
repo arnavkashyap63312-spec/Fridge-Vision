@@ -12,12 +12,12 @@ import type {
   EstimatePreviewResponse,
   FridgeItem,
   FridgeItemPayload,
-  GeneratedRecipe,
   ItemDeleteResponse,
   Recipe,
   RecipeCookResponse,
   RecipeCookUpdate,
   RecipeGenerateRequest,
+  RecipeGenerateResponse,
   RecipePayload,
   RecipePhotoSearchResponse,
   ScanPreviewResponse,
@@ -153,7 +153,7 @@ export const deleteRecipe = (id: string) =>
   request<{ message: string }>(`/recipes/${id}`, { method: 'DELETE' })
 
 export const generateRecipes = (payload: RecipeGenerateRequest) =>
-  request<GeneratedRecipe[]>('/recipes/generate', json('POST', payload))
+  request<RecipeGenerateResponse>('/recipes/generate', json('POST', payload))
 
 export const cookRecipe = (id: string, updates: RecipeCookUpdate[]) =>
   request<RecipeCookResponse>(`/recipes/${id}/cook`, json('POST', { updates }))

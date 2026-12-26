@@ -1,4 +1,4 @@
-import type { ConsumePreviewResponse, FridgeItem, GeneratedRecipe, Recipe } from './types'
+import type { ConsumePreviewResponse, FridgeItem, Recipe, RecipeGenerateResponse } from './types'
 
 const now = new Date('2025-03-01T12:00:00Z').toISOString()
 const item = (id: string, item_name: string, category: string, quantity: number, unit: string, icon_key: string, days: number | null): FridgeItem => ({
@@ -41,10 +41,13 @@ const recipes: Recipe[] = [
 export function tourDemoResponse(path: string): unknown | undefined {
   if (path === '/fridge-items') return tourItems
   if (path === '/recipes') return recipes
-  if (path === '/recipes/generate') return [
-    { title: 'Green garden omelette', steps: ['Whisk eggs.', 'Fold through spinach and tomatoes.', 'Cook gently until just set.'], prep_minutes: 12, meal_type: 'Breakfast', category: 'Quick meals', ingredients: [{ name: 'Eggs', in_fridge: true }, { name: 'Spinach', in_fridge: true }, { name: 'Tomatoes', in_fridge: true }] },
-    { title: 'Cheddar tomato toast', steps: ['Toast sourdough.', 'Top with tomato and cheddar.', 'Broil until melted.'], prep_minutes: 10, meal_type: 'Lunch', category: 'Quick meals', ingredients: [{ name: 'Sourdough', in_fridge: true }, { name: 'Tomatoes', in_fridge: true }, { name: 'Cheddar', in_fridge: true }] },
-  ] satisfies GeneratedRecipe[]
+  if (path === '/recipes/generate') return {
+    reply: '2 recipes from your 9 fridge items; 1 uses only what you already have. Missing ingredients across these ideas: butter, olive oil.',
+    recipes: [
+      { title: 'Green garden omelette', steps: ['Whisk eggs.', 'Fold through spinach and tomatoes.', 'Cook gently until just set.'], prep_minutes: 12, meal_type: 'Breakfast', category: 'Quick meals', ingredients: [{ name: 'Eggs', in_fridge: true }, { name: 'Spinach', in_fridge: true }, { name: 'Tomatoes', in_fridge: true }], can_make: true, missing_ingredients: [] },
+      { title: 'Cheddar tomato toast', steps: ['Toast sourdough.', 'Top with tomato and cheddar.', 'Broil until melted.'], prep_minutes: 10, meal_type: 'Lunch', category: 'Quick meals', ingredients: [{ name: 'Sourdough', in_fridge: true }, { name: 'Tomatoes', in_fridge: true }, { name: 'Cheddar', in_fridge: true }, { name: 'Butter', in_fridge: false }], can_make: false, missing_ingredients: ['Butter'] },
+    ],
+  } satisfies RecipeGenerateResponse
   if (path === '/scans/preview') return {
     scan_summary: '3 items found. Review before adding them to your inventory.',
     detected_items: [

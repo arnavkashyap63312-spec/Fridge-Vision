@@ -549,7 +549,9 @@ class AIEndpointSimulationTests(unittest.TestCase):
 
         recipe_response = self._recipes()
         self.assertEqual(recipe_response.status_code, 200, recipe_response.text)
-        self.assertEqual(recipe_response.json(), [])
+        recipe_body = recipe_response.json()
+        self.assertEqual(recipe_body["recipes"], [])
+        self.assertTrue(recipe_body["reply"])
         self.assertEqual([c["model"] for c in recipe_client.calls], [PRIMARY, BACKUP])
 
         consume_response = self._consume()

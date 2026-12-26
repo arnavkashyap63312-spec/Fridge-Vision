@@ -78,6 +78,17 @@ class GeneratedRecipe(BaseModel):
     ingredients: List[RecipeIngredient]
 
 
+class GeneratedRecipeWithStatus(GeneratedRecipe):
+    ingredients: List[RecipeIngredientStatus]
+    can_make: bool
+    missing_ingredients: List[str] = []
+
+
+class RecipeGenerateResponse(BaseModel):
+    reply: str
+    recipes: List[GeneratedRecipeWithStatus]
+
+
 # Gemini output wrapper: the AI returns ONE JSON object holding a list of recipes.
 class GeneratedRecipeList(BaseModel):
     recipes: List[GeneratedRecipe]

@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 from typing import List, Set
 from datetime import datetime
 
@@ -13,12 +14,14 @@ from app.schemas.recipe import (
     RecipeCookChange,
     RecipeCookRequest,
     RecipeCookResponse,
+    RecipeGenerateResponse,
     RecipeResponse,
     RecipeWithStatus,
+    GeneratedRecipe,
+    GeneratedRecipeWithStatus,
     RecipePayload,
     RecipeSavePayload,
     RecipeRequest,
-    GeneratedRecipe,
     RecipePhotoSearchResponse,
     RecipePhotoSelectPayload,
 )
@@ -236,6 +239,59 @@ def _annotate_recipe(recipe: RecipeModel, fridge_items: List[FridgeItemModel]) -
         if not i.get("optional")
     )
     return {**recipe.__dict__, "ingredients": ingredients, "can_make": can_make}
+
+
+def _annotate_generated(recipe: GeneratedRecipe, fridge_items: List[FridgeItemModel]) -> dict:
+    """Attach fridge availability to a freshly generated recipe without saving it."""
+    pseudo_recipe = SimpleNamespace(
+        **recipe.model_dump(),
+        image_url=None,
+        image_credit_url=None,
+        is_saved=False,
+    )
+    annotated = _annotate_recipe(pseudo_recipe, fridge_items)
+    missing = [
+        ingredient["name"]
+        for ingredient in annotated["ingredients"]
+        if not ingredient.get("in_fridge") and not ingredient.get("optional")
+    ]
+    annotated["missing_ingredients"] = missing
+    return annotated
+
+
+def _build_generation_reply(
+    recipes: List[dict],
+    fridge_count: int,
+) -> str:
+    """Compose the 1-2 sentence reply shown after every generation."""
+    if not recipes:
+        return "No recipes were generated — try describing what you feel like eating."
+    missing: List[str] = []
+    titles_ready = 0
+    for recipe in recipes:
+        missing.extend(recipe.get("missing_ingredients") or [])
+        if recipe.get("can_make"):
+            titles_ready += 1
+    plural = "recipe" if len(recipes) == 1 else "recipes"
+    first = (
+        f"{len(recipes)} {plural} from your {fridge_count} fridge item"
+        f"{'' if fridge_count == 1 else 's'}"
+    )
+    if titles_ready:
+        first += f"; {titles_ready} use only what you already have"
+    if missing:
+        seen: Set[str] = []
+        for name in missing:
+            if name not in seen:
+                seen.append(name)
+        first += (
+            f". Missing ingredients across these ideas: {', '.join(seen[:8])}"
+            + (" and more" if len(seen) > 8 else "")
+            + "."
+        )
+    else:
+        first += ", with no missing ingredients."
+    return first
 
 
 def _active_fridge_items(db: Session) -> List[FridgeItemModel]:
@@ -598,7 +654,7 @@ def delete_recipe(recipe_id: str, db: Session = Depends(get_db)):
 # ---------------------------------------------------------------------
 # ENDPOINT 11: POST /recipes/generate
 # ---------------------------------------------------------------------
-@router.post("/recipes/generate", response_model=List[GeneratedRecipe])
+@router.post("/recipes/generate", response_model=RecipeGenerateResponse)
 def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
     fridge_items = _active_fridge_items(db)
 
@@ -635,7 +691,15 @@ def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=error_status, detail=detail) from exc
 
     logger.info("Successfully generated %d recipes.", len(recipes))
-    return recipes
+    annotated = [
+        _annotate_generated(recipe, fridge_items) for recipe in recipes
+    ]
+    reply = _build_generation_reply(annotated, len(fridge_items))
+    logger.info("Generation reply: %s", reply)
+    return RecipeGenerateResponse(
+        reply=reply,
+        recipes=[GeneratedRecipeWithStatus.model_validate(recipe) for recipe in annotated],
+    )
 
 
 # ---------------------------------------------------------------------

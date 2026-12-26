@@ -194,6 +194,13 @@ export interface GeneratedRecipe {
   meal_type?: string | null
   category?: string | null
   ingredients: RecipeIngredient[]
+  can_make?: boolean
+  missing_ingredients?: string[]
+}
+
+export interface RecipeGenerateResponse {
+  reply: string
+  recipes: GeneratedRecipe[]
 }
 
 // Mirrors app/schemas/consume.py. Keep in sync when the backend changes.
