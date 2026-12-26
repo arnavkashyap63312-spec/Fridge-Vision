@@ -81,9 +81,14 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
       const undated = all.filter((item) => !item.is_consumed && !item.expiration_date)
       setItems(undated)
       setAddedDates((prev) => {
+        const today = todayIsoDate()
         const next: Record<string, string> = {}
         for (const item of undated) {
-          next[item.id] = prev[item.id] ?? item.added_date ?? ''
+          // Default every empty "Bought / stored" box to today's local date,
+          // including newly listed items, without saving anything until Save.
+          const existing = prev[item.id]?.trim()
+          const stored = item.added_date?.trim()
+          next[item.id] = existing || stored || today
         }
         return next
       })
@@ -107,14 +112,13 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
   }, [refresh])
 
   const allSelected = items.length > 0 && selectedIds.length === items.length
-  const hasAnyAddedDate = useMemo(
-    () => items.some((item) => Boolean(addedDates[item.id]?.trim())),
-    [items, addedDates],
-  )
   const draftCount = Object.keys(drafts).length
   const savableIds = useMemo(
-    () => items.filter((item) => drafts[item.id] && addedDates[item.id]?.trim()).map((i) => i.id),
-    [items, drafts, addedDates],
+    () =>
+      items
+        .filter((item) => drafts[item.id])
+        .map((i) => i.id),
+    [items, drafts],
   )
 
   const toggleSelect = (id: string) => {
@@ -165,19 +169,20 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
   }
 
   const handleEstimate = async () => {
+    const today = todayIsoDate()
+    const resolvedDates: Record<string, string> = {}
+    for (const item of items) {
+      const val = (addedDates[item.id] ?? '').trim() || item.added_date?.trim() || today
+      resolvedDates[item.id] = val
+    }
+
     const targets = items.filter((item) => {
-      const hasDate = Boolean(addedDates[item.id]?.trim())
-      if (!hasDate) return false
       if (selectedIds.length > 0) return selectedIds.includes(item.id)
       return true
     })
 
     if (targets.length === 0) {
-      setEstimateError(
-        selectedIds.length > 0
-          ? 'Add a bought or stored date for at least one selected item first.'
-          : 'Add a bought or stored date for at least one item first.',
-      )
+      setEstimateError('Add a bought or stored date for at least one item first.')
       playSound('error')
       return
     }
@@ -192,7 +197,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
       const response = await previewEstimates(
         targets.map((item) => ({
           item_id: item.id,
-          added_date: addedDates[item.id]?.trim() || null,
+          added_date: resolvedDates[item.id],
         })),
       )
       setDrafts((prev) => {
@@ -245,7 +250,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
 
     const payload: EstimateApplyItem[] = savableIds.map((id) => {
       const draft = drafts[id]
-      const cleanAdded = addedDates[id].trim()
+      const cleanAdded = (addedDates[id] ?? '').trim() || todayIsoDate()
       const cleanExp = draft.expirationDate.trim() || null
       if (cleanExp && draft.isEstimated && draft.foodkeeperId !== null) {
         return {
@@ -284,13 +289,9 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
   }
 
   const targetCount = useMemo(() => {
-    if (selectedIds.length > 0) {
-      return items.filter(
-        (item) => selectedIds.includes(item.id) && Boolean(addedDates[item.id]?.trim()),
-      ).length
-    }
-    return items.filter((item) => Boolean(addedDates[item.id]?.trim())).length
-  }, [items, selectedIds, addedDates])
+    if (selectedIds.length > 0) return selectedIds.length
+    return items.length
+  }, [items, selectedIds])
 
   return (
     <div className={embedded ? 'space-y-6' : 'mx-auto max-w-3xl space-y-6'}>
@@ -430,13 +431,13 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
               <p className="text-xs text-muted">
                 {draftCount > 0
                   ? `${draftCount} preview${draftCount === 1 ? '' : 's'} ready to review. Edit or clear any date before saving.`
-                  : 'Dates use USDA FoodKeeper shelf-life guidelines.'}
+                  : 'Set to today. Change it if you got this earlier.'}
               </p>
               <Button
                 variant="primary"
                 size="sm"
                 data-sound="none"
-                disabled={estimating || (!hasAnyAddedDate && selectedIds.length === 0)}
+                disabled={estimating || items.length === 0}
                 onClick={() => void handleEstimate()}
               >
                 {estimating ? (
@@ -512,7 +513,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                             type="date"
                             aria-label={`Bought or stored date for ${item.item_name}`}
                             className={`${inputClassName} py-1.5 text-xs`}
-                            value={addedDates[item.id] ?? ''}
+                            value={addedDates[item.id] ?? todayIsoDate()}
                             onChange={(e) => handleAddedDateChange(item.id, e.target.value)}
                           />
                         </label>

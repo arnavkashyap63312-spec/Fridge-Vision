@@ -11,7 +11,6 @@ import { Card, Button, Switch } from '../components/ui'
 import HowToHelpButton from '../components/HowToHelpButton'
 import SettingsHowToTour from '../components/SettingsHowTo'
 import type { ThemeMode } from '../context/context'
-import { SOUND_PREVIEWS } from '../audio/soundEffects'
 import { useSoundEffects } from '../context/useSoundEffects'
 
 const THEME_OPTIONS: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
@@ -38,7 +37,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
   } = useSettings()
 
   const { items } = useInventory()
-  const { enabled: soundsEnabled, setEnabled: setSoundsEnabled, volume: soundVolume, setVolume: setSoundVolume, playSound } = useSoundEffects()
+  const { enabled: soundsEnabled, setEnabled: setSoundsEnabled, volume: soundVolume, setVolume: setSoundVolume } = useSoundEffects()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(SETTINGS_HOWTO_STORAGE_KEY)
   const [howTosReset, setHowTosReset] = useState(false)
 
@@ -151,29 +150,6 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
             <span className="w-9 text-right text-xs tabular-nums text-muted">{Math.round(soundVolume * 100)}%</span>
           </label>
         </Card>
-        <h3 className="px-1 pt-2 text-[13px] font-semibold text-muted">Preview sounds</h3>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {SOUND_PREVIEWS.map(({ name, label, detail }) => (
-            <Card key={name} className="flex items-center justify-between gap-3 px-3.5 py-3">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-ink">{label}</p>
-                <p className="text-xs text-muted">{detail}</p>
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                data-sound="none"
-                disabled={!soundsEnabled}
-                aria-label={`Preview ${label}`}
-                onClick={() => playSound(name)}
-              >
-                <Play size={13} fill="currentColor" />
-                Preview
-              </Button>
-            </Card>
-          ))}
-        </div>
       </section>
 
       {/* Getting started */}

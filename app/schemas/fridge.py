@@ -245,6 +245,18 @@ def _normalize_package_size_quantity(value: Optional[float]) -> Optional[float]:
     return number
 
 
+def _normalize_confidence(value: object) -> Optional[int]:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if num < 0 or num > 100:
+        return None
+    return int(round(num))
+
+
 class PackageSizePayload(BaseModel):
     package_size_quantity: float = Field(..., gt=0)
     package_size_unit: str = Field(..., min_length=1)
@@ -308,6 +320,13 @@ class ExtractedFridgeItem(BaseModel):
             "do not guess a misleading icon."
         ),
     )
+    confidence: Optional[int] = Field(
+        None,
+        description=(
+            "Your own confidence score from 0 to 100 (integer) for how sure you are about "
+            "this item's name, quantity, and unit. Leave null if you cannot provide a score."
+        ),
+    )
 
     @field_validator("category", mode="before")
     @classmethod
@@ -333,6 +352,11 @@ class ExtractedFridgeItem(BaseModel):
     @classmethod
     def _clean_pkg_unit(cls, v: Optional[str]) -> Optional[str]:
         return _normalize_package_size_unit(v)
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _clean_confidence(cls, v: object) -> Optional[int]:
+        return _normalize_confidence(v)
 
 
 # The ScanResult must be composed of the detected items and a short summary.

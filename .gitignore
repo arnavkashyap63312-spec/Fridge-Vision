@@ -216,3 +216,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local databases and backups
+*.db
+*.sqlite*
+*.bak
+fridge.db*
+
+# Runtime data
+data/recipe_images/

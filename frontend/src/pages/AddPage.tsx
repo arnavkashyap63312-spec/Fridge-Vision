@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Camera,
   CheckCircle2,
+  ChevronDown,
   PencilLine,
   ReceiptText,
   Trash2,
@@ -25,9 +26,11 @@ import { useInventory } from '../hooks/useInventory'
 import { usePageHowTo } from '../hooks/usePageHowTo'
 import { normalizeCategory } from '../utils/categories'
 import { todayIsoDate } from '../utils/expiration'
+import { formatInventoryDisplay } from '../utils/format'
 import { resolveFoodIconKey } from '../utils/foodIcons'
 import { ADD_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import AddHowToTour from '../components/AddHowTo'
+import ConfidenceRing from '../components/ConfidenceRing'
 import FoodIcon from '../components/FoodIcon'
 import HowToHelpButton from '../components/HowToHelpButton'
 import IconPicker from '../components/IconPicker'
@@ -71,6 +74,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
   // Scan state
   const [scanSummary, setScanSummary] = useState<string | null>(null)
   const [reviewItems, setReviewItems] = useState<ReviewItem[] | null>(null)
+  const [expandedRowId, setExpandedRowId] = useState<string | null>(null)
   const [expandedIconId, setExpandedIconId] = useState<string | null>(null)
   const [savingAll, setSavingAll] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -84,19 +88,29 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
     setAddedCount(null)
     setSaveError(null)
     setScanSummary(preview.scan_summary)
-    setReviewItems(
-      preview.detected_items.map((item, idx) => ({
-        ...item,
-        category: normalizeCategory(item.category),
-        expiration_date: item.expiration_date ?? '',
-        expiration_is_estimated: false,
-        icon_key: item.icon_key ?? resolveFoodIconKey(item.item_name, null),
-        storage_location: 'fridge',
-        added_date: todayIsoDate(),
-        is_opened: false,
-        _localId: `${Date.now()}-${idx}`,
-      })),
-    )
+    setExpandedRowId(null)
+    setExpandedIconId(null)
+    const mapped: ReviewItem[] = preview.detected_items.map((item, idx) => ({
+      ...item,
+      category: normalizeCategory(item.category),
+      expiration_date: item.expiration_date ?? '',
+      expiration_is_estimated: false,
+      icon_key: item.icon_key ?? resolveFoodIconKey(item.item_name, null),
+      storage_location: 'fridge',
+      added_date: todayIsoDate(),
+      is_opened: false,
+      _localId: `${Date.now()}-${idx}`,
+    }))
+    // Sort ONCE on load: highest AI confidence first, unknown (null) scores last.
+    mapped.sort((a, b) => {
+      const aHas = typeof a.confidence === 'number' && Number.isFinite(a.confidence)
+      const bHas = typeof b.confidence === 'number' && Number.isFinite(b.confidence)
+      if (aHas && bHas) return (b.confidence as number) - (a.confidence as number)
+      if (aHas) return -1
+      if (bHas) return 1
+      return 0
+    })
+    setReviewItems(mapped)
   }
 
   const updateItem = (localId: string, patch: Partial<ReviewItem>) => {
@@ -109,6 +123,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
 
   const removeItem = (localId: string) => {
     setReviewItems((prev) => (prev ? prev.filter((item) => item._localId !== localId) : prev))
+    if (expandedRowId === localId) setExpandedRowId(null)
     if (expandedIconId === localId) setExpandedIconId(null)
   }
 
@@ -272,47 +287,50 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
           </Card>
 
           {reviewItems !== null && (
-            <section className="animate-fade-in space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-navy">
-                    {reviewItems.length === 0
-                      ? 'No items found'
-                      : `Review ${reviewItems.length} item${reviewItems.length === 1 ? '' : 's'}`}
-                  </h2>
-                  {scanSummary && <p className="mt-0.5 text-xs text-muted">{scanSummary}</p>}
-                  {reviewItems.length > 0 && (
-                    <p className="mt-1 max-w-xl text-xs text-muted">
-                      Missing expiration dates are estimated from USDA FoodKeeper using the
-                      bought/stored date and storage spot after saving. You can edit them anytime.
+            <section className="animate-fade-in space-y-3">
+              {/* Sticky header keeping Add all / Discard visible while scrolling */}
+              <div className="sticky top-2 z-20 rounded-[16px] border border-line bg-surface/95 p-3.5 shadow-[var(--shadow-float)] backdrop-blur-md md:top-20">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold text-navy sm:text-lg">
+                      {reviewItems.length === 0
+                        ? 'No items found'
+                        : `Review ${reviewItems.length} item${reviewItems.length === 1 ? '' : 's'}`}
+                    </h2>
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      {reviewItems.length > 0
+                        ? 'Sorted by AI confidence (the AI’s own guess, not a guarantee). Tap a row to edit details.'
+                        : scanSummary || 'Try a clearer, well-lit photo with labels facing the camera.'}
                     </p>
+                  </div>
+
+                  {reviewItems.length > 0 && (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={savingAll}
+                        onClick={() => {
+                          setReviewItems(null)
+                          setScanSummary(null)
+                          setExpandedRowId(null)
+                          setExpandedIconId(null)
+                        }}
+                      >
+                        Discard
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        data-sound="none"
+                        disabled={savingAll}
+                        onClick={handleAddAll}
+                      >
+                        {savingAll ? 'Adding…' : `Add all (${reviewItems.length})`}
+                      </Button>
+                    </div>
                   )}
                 </div>
-
-                {reviewItems.length > 0 && (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={savingAll}
-                      onClick={() => {
-                        setReviewItems(null)
-                        setScanSummary(null)
-                      }}
-                    >
-                      Discard
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      data-sound="none"
-                      disabled={savingAll}
-                      onClick={handleAddAll}
-                    >
-                      {savingAll ? 'Adding…' : `Add all (${reviewItems.length})`}
-                    </Button>
-                  </div>
-                )}
               </div>
 
               {saveError && (
@@ -332,236 +350,303 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                   </p>
                 </Card>
               ) : (
-                <div ref={scanLayoutRef} className="space-y-3">
+                <div ref={scanLayoutRef} className="space-y-2.5">
                   {reviewItems.map((item) => {
+                    const isOpen = expandedRowId === item._localId
                     const iconOpen = expandedIconId === item._localId
+                    const hasScore =
+                      typeof item.confidence === 'number' && Number.isFinite(item.confidence)
+                    const lowConfidence = hasScore && (item.confidence as number) < 70
+                    const qtyDisplay = formatInventoryDisplay(
+                      item.quantity,
+                      item.unit,
+                      item.package_size_quantity,
+                      item.package_size_unit,
+                    )
+
                     return (
                       <div key={item._localId} data-layout-key={`scan:${item._localId}`}>
-                        <Card className="p-4 space-y-3">
-                          <div className="flex items-start gap-3">
+                        <Card
+                          className={[
+                            'overflow-hidden transition-colors',
+                            lowConfidence ? 'border-soon-border' : '',
+                            isOpen ? 'ring-1 ring-primary-border' : '',
+                          ].join(' ')}
+                        >
+                          {/* Compact row */}
+                          <div className="flex items-center gap-2.5 px-3 py-2.5 sm:gap-3 sm:px-4">
                             <button
                               type="button"
-                              onClick={() => setExpandedIconId(iconOpen ? null : item._localId)}
-                              title="Change icon"
-                              className="shrink-0 rounded-[12px] transition-opacity hover:opacity-80 cursor-pointer"
+                              onClick={() => {
+                                setExpandedRowId(isOpen ? null : item._localId)
+                                if (isOpen) setExpandedIconId(null)
+                              }}
+                              aria-expanded={isOpen}
+                              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left sm:gap-3"
                             >
                               <FoodIcon
                                 itemName={item.item_name}
                                 category={item.category}
                                 iconKey={item.icon_key}
-                                size="md"
+                                size="sm"
                               />
-                            </button>
-
-                            <div className="min-w-0 flex-1 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                              <label className="sm:col-span-2 block">
-                                <span className="mb-1 block text-[11px] font-medium text-muted">
-                                  Name
-                                </span>
-                                <input
-                                  className={inputClassName}
-                                  value={item.item_name}
-                                  onChange={(e) =>
-                                    updateItem(item._localId, { item_name: e.target.value })
-                                  }
-                                />
-                              </label>
-
-                              <div className="grid grid-cols-2 gap-2">
-                                <label className="block">
-                                  <span className="mb-1 block text-[11px] font-medium text-muted">
-                                    Qty
-                                  </span>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step="any"
-                                    className={inputClassName}
-                                    value={item.quantity}
-                                    onChange={(e) =>
-                                      updateItem(item._localId, {
-                                        quantity: Number(e.target.value),
-                                      })
-                                    }
-                                  />
-                                </label>
-                                <label className="block">
-                                  <span className="mb-1 block text-[11px] font-medium text-muted">
-                                    Unit
-                                  </span>
-                                  <input
-                                    className={inputClassName}
-                                    value={item.unit}
-                                    onChange={(e) =>
-                                      updateItem(item._localId, { unit: e.target.value })
-                                    }
-                                  />
-                                </label>
-                              </div>
-
-                              <div className="sm:col-span-2 grid grid-cols-2 gap-2">
-                                <label className="block">
-                                  <span className="mb-1 block text-[11px] font-medium text-muted">
-                                    Per {item.unit || 'unit'} (optional)
-                                  </span>
-                                  <input
-                                    type="number"
-                                    min="0.001"
-                                    step="any"
-                                    placeholder="e.g. 12"
-                                    className={inputClassName}
-                                    value={item.package_size_quantity ?? ''}
-                                    onChange={(e) =>
-                                      updateItem(item._localId, {
-                                        package_size_quantity:
-                                          e.target.value.trim() === ''
-                                            ? null
-                                            : Number(e.target.value),
-                                      })
-                                    }
-                                  />
-                                </label>
-                                <label className="block">
-                                  <span className="mb-1 block text-[11px] font-medium text-muted">
-                                    Size unit (optional)
-                                  </span>
-                                  <input
-                                    placeholder="e.g. eggs, gallon"
-                                    className={inputClassName}
-                                    value={item.package_size_unit ?? ''}
-                                    onChange={(e) =>
-                                      updateItem(item._localId, {
-                                        package_size_unit: e.target.value || null,
-                                      })
-                                    }
-                                  />
-                                </label>
-                              </div>
-
-                              <label className="block">
-                                <span className="mb-1 block text-[11px] font-medium text-muted">
-                                  Category
-                                </span>
-                                <select
-                                  className={selectClassName}
-                                  value={item.category}
-                                  onChange={(e) =>
-                                    updateItem(item._localId, { category: e.target.value })
-                                  }
-                                >
-                                  {CATEGORIES.map((c) => (
-                                    <option key={c} value={c}>
-                                      {c}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-
-                              <label className="block">
-                                <div className="mb-1 flex items-center justify-between gap-2">
-                                  <span className="text-[11px] font-medium text-muted">
-                                    Expires on
-                                  </span>
-                                  {item.expiration_date && item.expiration_is_estimated && (
-                                    <span className="rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10px] font-medium text-primary-soft-ink">
-                                      Estimated
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <p className="truncate text-sm font-semibold text-navy">
+                                    {item.item_name}
+                                  </p>
+                                  {lowConfidence && (
+                                    <span className="inline-flex items-center whitespace-nowrap rounded-full border border-soon-border bg-soon-soft px-2 py-0.5 text-[10px] font-semibold leading-none text-soon-soft-ink">
+                                      Check this
                                     </span>
                                   )}
                                 </div>
-                                <input
-                                  type="date"
-                                  className={inputClassName}
-                                  value={item.expiration_date ?? ''}
-                                  onChange={(e) =>
-                                    updateItem(item._localId, {
-                                      expiration_date: e.target.value,
-                                      expiration_is_estimated: false,
-                                    })
-                                  }
-                                />
-                                <p className="mt-1 text-[10px] leading-snug text-muted">
-                                  {item.expiration_date
-                                    ? 'Clear this to estimate from USDA FoodKeeper after saving.'
-                                    : 'Leave blank to estimate from USDA FoodKeeper after saving.'}
+                                <p className="mt-0.5 truncate text-xs text-muted">
+                                  {qtyDisplay.primary}
+                                  {qtyDisplay.secondary ? ` · ${qtyDisplay.secondary}` : ''}
                                 </p>
-                              </label>
+                              </div>
 
-                              <label className="block">
-                                <span className="mb-1 block text-[11px] font-medium text-muted">
-                                  Storage
-                                </span>
-                                <select
-                                  className={selectClassName}
-                                  value={item.storage_location}
-                                  onChange={(e) =>
-                                    updateItem(item._localId, {
-                                      storage_location: e.target.value as StorageLocation,
-                                    })
-                                  }
-                                >
-                                  {STORAGE_LOCATIONS.map((location) => (
-                                    <option key={location} value={location}>
-                                      {STORAGE_LOCATION_LABELS[location]}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-
-                              <label className="block">
-                                <span className="mb-1 block text-[11px] font-medium text-muted">
-                                  Bought / stored on
-                                </span>
-                                <input
-                                  type="date"
-                                  className={inputClassName}
-                                  value={item.added_date ?? ''}
-                                  onChange={(e) =>
-                                    updateItem(item._localId, {
-                                      added_date: e.target.value || null,
-                                    })
-                                  }
-                                />
-                              </label>
-
-                              <div className="flex items-center justify-between gap-3 rounded-[12px] border border-line bg-bg/50 px-3.5 py-2.5 sm:col-span-2">
-                                <div>
-                                  <p className="text-[11px] font-medium text-ink">
-                                    Already opened?
-                                  </p>
-                                  <p className="mt-0.5 text-[10px] leading-snug text-muted">
-                                    Opened food uses FoodKeeper&apos;s after-opening storage time.
-                                  </p>
-                                </div>
-                                <Switch
-                                  checked={item.is_opened}
-                                  onChange={() =>
-                                    updateItem(item._localId, { is_opened: !item.is_opened })
-                                  }
-                                  label={`Mark ${item.item_name} as opened`}
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <ConfidenceRing score={item.confidence} size={36} />
+                                <ChevronDown
+                                  size={16}
+                                  className={`text-muted transition-transform duration-200 ${
+                                    isOpen ? 'rotate-180' : 'rotate-0'
+                                  }`}
+                                  aria-hidden="true"
                                 />
                               </div>
-                            </div>
+                            </button>
 
                             <button
                               type="button"
                               onClick={() => removeItem(item._localId)}
                               aria-label={`Remove ${item.item_name}`}
-                              className="mt-5 shrink-0 rounded-[10px] p-2 text-muted hover:bg-urgent-soft hover:text-urgent-soft-ink cursor-pointer"
+                              className="shrink-0 cursor-pointer rounded-[10px] p-2 text-muted hover:bg-urgent-soft hover:text-urgent-soft-ink"
                             >
-                              <Trash2 size={16} />
+                              <Trash2 size={15} />
                             </button>
                           </div>
 
-                          {iconOpen && (
-                            <div className="border-t border-line pt-3">
-                              <IconPicker
-                                itemName={item.item_name}
-                                category={item.category}
-                                value={item.icon_key}
-                                onChange={(nextKey) =>
-                                  updateItem(item._localId, { icon_key: nextKey })
-                                }
-                              />
+                          {/* Expandable detail panel (2 columns on wide screens) */}
+                          {isOpen && (
+                            <div className="animate-fade-in border-t border-line bg-bg/40 p-4 space-y-3">
+                              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                <label className="md:col-span-2 block">
+                                  <span className="mb-1 block text-[11px] font-medium text-muted">
+                                    Name
+                                  </span>
+                                  <input
+                                    className={inputClassName}
+                                    value={item.item_name}
+                                    onChange={(e) =>
+                                      updateItem(item._localId, { item_name: e.target.value })
+                                    }
+                                  />
+                                </label>
+
+                                <div className="grid grid-cols-2 gap-2">
+                                  <label className="block">
+                                    <span className="mb-1 block text-[11px] font-medium text-muted">
+                                      Qty
+                                    </span>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      step="any"
+                                      className={inputClassName}
+                                      value={item.quantity}
+                                      onChange={(e) =>
+                                        updateItem(item._localId, {
+                                          quantity: Number(e.target.value),
+                                        })
+                                      }
+                                    />
+                                  </label>
+                                  <label className="block">
+                                    <span className="mb-1 block text-[11px] font-medium text-muted">
+                                      Unit
+                                    </span>
+                                    <input
+                                      className={inputClassName}
+                                      value={item.unit}
+                                      onChange={(e) =>
+                                        updateItem(item._localId, { unit: e.target.value })
+                                      }
+                                    />
+                                  </label>
+                                </div>
+
+                                <label className="block">
+                                  <span className="mb-1 block text-[11px] font-medium text-muted">
+                                    Category
+                                  </span>
+                                  <select
+                                    className={selectClassName}
+                                    value={item.category}
+                                    onChange={(e) =>
+                                      updateItem(item._localId, { category: e.target.value })
+                                    }
+                                  >
+                                    {CATEGORIES.map((c) => (
+                                      <option key={c} value={c}>
+                                        {c}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+
+                                <div className="md:col-span-2 grid grid-cols-2 gap-2">
+                                  <label className="block">
+                                    <span className="mb-1 block text-[11px] font-medium text-muted">
+                                      Per {item.unit || 'unit'} (optional)
+                                    </span>
+                                    <input
+                                      type="number"
+                                      min="0.001"
+                                      step="any"
+                                      placeholder="e.g. 12"
+                                      className={inputClassName}
+                                      value={item.package_size_quantity ?? ''}
+                                      onChange={(e) =>
+                                        updateItem(item._localId, {
+                                          package_size_quantity:
+                                            e.target.value.trim() === ''
+                                              ? null
+                                              : Number(e.target.value),
+                                        })
+                                      }
+                                    />
+                                  </label>
+                                  <label className="block">
+                                    <span className="mb-1 block text-[11px] font-medium text-muted">
+                                      Size unit (optional)
+                                    </span>
+                                    <input
+                                      placeholder="e.g. eggs, gallon"
+                                      className={inputClassName}
+                                      value={item.package_size_unit ?? ''}
+                                      onChange={(e) =>
+                                        updateItem(item._localId, {
+                                          package_size_unit: e.target.value || null,
+                                        })
+                                      }
+                                    />
+                                  </label>
+                                </div>
+
+                                <label className="block">
+                                  <div className="mb-1 flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-medium text-muted">
+                                      Expires on
+                                    </span>
+                                    {item.expiration_date && item.expiration_is_estimated && (
+                                      <span className="rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10px] font-medium text-primary-soft-ink">
+                                        Estimated
+                                      </span>
+                                    )}
+                                  </div>
+                                  <input
+                                    type="date"
+                                    className={inputClassName}
+                                    value={item.expiration_date ?? ''}
+                                    onChange={(e) =>
+                                      updateItem(item._localId, {
+                                        expiration_date: e.target.value,
+                                        expiration_is_estimated: false,
+                                      })
+                                    }
+                                  />
+                                </label>
+
+                                <label className="block">
+                                  <span className="mb-1 block text-[11px] font-medium text-muted">
+                                    Bought / stored on
+                                  </span>
+                                  <input
+                                    type="date"
+                                    className={inputClassName}
+                                    value={item.added_date ?? ''}
+                                    onChange={(e) =>
+                                      updateItem(item._localId, {
+                                        added_date: e.target.value || null,
+                                      })
+                                    }
+                                  />
+                                </label>
+
+                                <label className="block">
+                                  <span className="mb-1 block text-[11px] font-medium text-muted">
+                                    Storage
+                                  </span>
+                                  <select
+                                    className={selectClassName}
+                                    value={item.storage_location}
+                                    onChange={(e) =>
+                                      updateItem(item._localId, {
+                                        storage_location: e.target.value as StorageLocation,
+                                      })
+                                    }
+                                  >
+                                    {STORAGE_LOCATIONS.map((location) => (
+                                      <option key={location} value={location}>
+                                        {STORAGE_LOCATION_LABELS[location]}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+
+                                <div className="flex items-center justify-between gap-3 rounded-[12px] border border-line bg-surface px-3.5 py-2.5">
+                                  <div>
+                                    <p className="text-[11px] font-medium text-ink">
+                                      Already opened?
+                                    </p>
+                                    <p className="mt-0.5 text-[10px] leading-snug text-muted">
+                                      Uses after-opening shelf life.
+                                    </p>
+                                  </div>
+                                  <Switch
+                                    checked={item.is_opened}
+                                    onChange={() =>
+                                      updateItem(item._localId, { is_opened: !item.is_opened })
+                                    }
+                                    label={`Mark ${item.item_name} as opened`}
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedIconId(iconOpen ? null : item._localId)
+                                  }
+                                  className="cursor-pointer text-xs font-medium text-navy hover:underline"
+                                >
+                                  {iconOpen ? 'Hide icon picker' : 'Change icon'}
+                                </button>
+                                <span className="text-[11px] text-muted">
+                                  AI confidence:{' '}
+                                  <strong className="font-semibold text-ink">
+                                    {hasScore ? `${Math.round(item.confidence as number)}%` : 'unknown'}
+                                  </strong>{' '}
+                                  (estimate, not a guarantee)
+                                </span>
+                              </div>
+
+                              {iconOpen && (
+                                <div className="border-t border-line pt-3">
+                                  <IconPicker
+                                    itemName={item.item_name}
+                                    category={item.category}
+                                    value={item.icon_key}
+                                    onChange={(nextKey) =>
+                                      updateItem(item._localId, { icon_key: nextKey })
+                                    }
+                                  />
+                                </div>
+                              )}
                             </div>
                           )}
                         </Card>

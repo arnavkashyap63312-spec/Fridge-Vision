@@ -139,6 +139,7 @@ export interface ExtractedFridgeItem {
   expiration_date?: string | null
   expiration_is_estimated: boolean
   icon_key?: string | null
+  confidence?: number | null
 }
 
 export interface ScanPreviewResponse {

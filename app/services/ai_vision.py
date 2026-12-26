@@ -37,6 +37,7 @@ For each item:
   - If no date is clearly visible, or it is blurry/partial, leave expiration_date null and expiration_is_estimated false. NEVER estimate, guess, or invent a shelf-life or expiration date. The app estimates dates separately from the USDA FoodKeeper dataset using the added date and storage settings.
 - Choose icon_key from this exact list: {_ICON_KEYS_STR}.
   - Use null if no specific icon clearly represents the food item (never pick a misleading icon).
+- Set confidence to an integer from 0 to 100 representing your own estimate of how sure you are about the item's name, quantity, and unit (lower if blurry, partially hidden, or abbreviated; null if you cannot score it).
 """
 
 
@@ -58,6 +59,7 @@ For each item:
 - Expiration date: receipts do not give reliable expiration dates. Leave expiration_date null and expiration_is_estimated false unless a clear printed date is visible on the receipt for that specific item. NEVER estimate or invent a shelf-life date; the app estimates dates separately from USDA FoodKeeper using the added date and storage settings.
 - Choose icon_key from this exact list: {_ICON_KEYS_STR}.
   - Use null if no specific icon clearly represents the food item (never pick a misleading icon).
+- Set confidence to an integer from 0 to 100 representing your own estimate of how sure you are about the item's name, quantity, and unit (lower if blurry, partially hidden, or abbreviated; null if you cannot score it).
 """
 
 
