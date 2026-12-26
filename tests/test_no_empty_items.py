@@ -116,6 +116,55 @@ class NoEmptyItemsTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400, response.text)
 
+    def test_update_rejects_zero_negative_and_blank_quantities(self):
+        created = self.http.post(
+            "/api/v1/fridge-items",
+            json={**_VALID_ITEM, "item_name": "Updatable Milk", "quantity": 2, "unit": "gallons"},
+        ).json()
+        for bad in (0, -1, "", "abc", None):
+            response = self.http.put(
+                f"/api/v1/fridge-items/{created['id']}",
+                json={**_VALID_ITEM, "item_name": "Updatable Milk", "quantity": bad, "unit": "gallons"},
+            )
+            self.assertEqual(response.status_code, 422, f"{bad!r}: {response.text}")
+
+    def test_bulk_add_rejects_batch_containing_zero_quantity(self):
+        response = self.http.post(
+            "/api/v1/fridge-items/bulk",
+            json=[
+                {**_VALID_ITEM, "item_name": "Valid Bulk Milk", "quantity": 2, "unit": "liters"},
+                {**_VALID_ITEM, "item_name": "Bad Bulk", "quantity": 0},
+            ],
+        )
+        self.assertEqual(response.status_code, 422, response.text)
+        # Atomic: the valid item in the batch was not created either.
+        listing = self.http.get("/api/v1/fridge-items").json()
+        self.assertNotIn(
+            "Valid Bulk Milk", [item["item_name"] for item in listing]
+        )
+
+    def test_scan_save_drops_zero_quantity_items(self):
+        from app.api.v1 import scans as scans_api
+
+        with patch.object(
+            scans_api.ai_service,
+            "process_scan",
+            return_value=_scan_result(
+                [
+                    {"item_name": "Zero Cake", "category": "Bakery", "quantity": 0, "unit": "items"},
+                    {"item_name": "Saved Cheese", "category": "Dairy", "quantity": 1, "unit": "block"},
+                ]
+            ),
+        ):
+            response = self.http.post(
+                "/api/v1/scans",
+                data={"scan_type": ScanType.RECEIPT.value},
+                files={"file": ("r.png", b"not-real", "image/png")},
+            )
+        self.assertEqual(response.status_code, 201, response.text)
+        saved_names = [item["item_name"] for item in response.json()]
+        self.assertEqual(saved_names, ["Saved Cheese"])
+
 
 if __name__ == "__main__":
     unittest.main()
