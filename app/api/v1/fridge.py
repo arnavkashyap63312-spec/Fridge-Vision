@@ -69,7 +69,7 @@ def add_item(payload: FridgeItemPayload, db: Session = Depends(get_db)):
     new_item = FridgeItemModel()
     _apply_new_item_payload(new_item, payload)
     if payload.recalculate_estimate or not new_item.expiration_date:
-        estimation.apply_estimate_fields(new_item, allow_ai=True)
+        estimation.apply_estimate_fields(new_item, allow_ai=False)
     db.add(new_item)
     db.commit()
     db.refresh(new_item)
@@ -88,7 +88,7 @@ def add_items_bulk(payloads: List[FridgeItemPayload], db: Session = Depends(get_
         item = FridgeItemModel()
         _apply_new_item_payload(item, payload)
         if payload.recalculate_estimate or not item.expiration_date:
-            estimation.apply_estimate_fields(item, allow_ai=True)
+            estimation.apply_estimate_fields(item, allow_ai=False)
         db.add(item)
         new_items.append(item)
 
@@ -186,7 +186,7 @@ def update_item(item_id: str, payload: FridgeItemPayload, db: Session = Depends(
         should_recalculate = True
 
     if should_recalculate:
-        estimation.apply_estimate_fields(db_item, allow_ai=True)
+        estimation.apply_estimate_fields(db_item, allow_ai=False)
     else:
         db_item.expiration_date = incoming_date
         if incoming_date == old_expiration:

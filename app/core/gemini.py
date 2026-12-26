@@ -310,16 +310,22 @@ def generate_gemini_content(
 ) -> Any:
     """Shared entry point for every AI feature with bounded retries and fallback.
 
-    - 500/503/timeouts: retry once on the same model, then try the next model.
-    - 429: move straight to the backup model without retrying the same model.
-    - Bad key / bad request: stop immediately, log the real reason, never switch.
-    - Hard request and total deadlines keep the app from hanging forever.
+    Retry/fallback policy (a model that is out of quota is never retried):
+
+    - 503/504/timeouts: retry the SAME model up to GEMINI_MAX_RETRIES times with
+      short exponential backoff, then fall back to the next model.
+    - 429/quota: move straight to the next model without retrying it. Once any
+      quota error has been seen, every remaining model is tried exactly once so
+      a working model is still found, without hammering a quota-limited backend.
+    - Bad key (401/403) or bad request (400): stop immediately, log the real
+      reason, never switch models.
+    - Models are tried in GEMINI_MODELS order (the shipped default is lightest
+      first). Hard request and total deadlines keep the app from hanging forever.
     """
-    models = list(settings.GEMINI_MODELS) or ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    models = list(settings.GEMINI_MODELS) or ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
     request_timeout = max(0.1, float(settings.GEMINI_REQUEST_TIMEOUT_SECONDS))
     total_timeout = max(0.1, float(settings.GEMINI_TOTAL_TIMEOUT_SECONDS))
-    # Keep retries bounded to the requested one or two extra attempts.
-    max_retries = min(2, max(0, int(settings.GEMINI_MAX_RETRIES)))
+    max_retries = min(3, max(0, int(settings.GEMINI_MAX_RETRIES)))
     retry_wait = max(0.0, float(settings.GEMINI_RETRY_WAIT_SECONDS))
     deadline = time.monotonic() + total_timeout
 
@@ -327,12 +333,8 @@ def generate_gemini_content(
     last_exc: BaseException = TimeoutError("Gemini request could not start")
     last_reason = "timeout"
     saw_quota = False
-    quota_backup_used = False
 
     for model_index, model in enumerate(models):
-        if quota_backup_used:
-            break
-        is_quota_backup = saw_quota
         models_tried.append(model)
         attempt = 0
 
@@ -375,17 +377,17 @@ def generate_gemini_content(
                     # The raw exception chain may contain credentials from SDK messages.
                     raise _build_call_error(reason, exc) from None
 
-                if reason in ("quota", "model_unavailable"):
-                    break
-
-                remaining_after = deadline - time.monotonic()
-                # After a 429, the backup model gets exactly one attempt.
+                # A 429 never retries the same model. Once quota has been seen,
+                # remaining models get a single attempt (no retries) so we still
+                # try every model without hammering a quota-limited backend.
                 can_retry = (
-                    attempt <= max_retries
-                    and not is_quota_backup
-                    and remaining_after > 0.01
+                    reason in ("temporary", "timeout")
+                    and attempt <= max_retries
+                    and not saw_quota
+                    and (deadline - time.monotonic()) > 0.01
                 )
                 if can_retry:
+                    remaining_after = deadline - time.monotonic()
                     wait = min(
                         retry_wait * (2 ** (attempt - 1)),
                         max(0.0, remaining_after - 0.01),
@@ -402,9 +404,6 @@ def generate_gemini_content(
                     continue
                 break
 
-        if is_quota_backup:
-            quota_backup_used = True
-            break
         if model_index < len(models) - 1:
             logger.info(
                 "Gemini %s switching model | from=%s | to=%s",
@@ -412,8 +411,6 @@ def generate_gemini_content(
                 model,
                 models[model_index + 1],
             )
-        else:
-            break
 
     user_reason = "quota" if saw_quota else last_reason
     _log_final_failure(operation, models_tried, user_reason, last_exc)

@@ -172,7 +172,7 @@ async def upload_and_process_scan(
         db.add(db_item)
         # Printed dates are preserved; only missing dates are estimated.
         if not db_item.expiration_date:
-            estimation.apply_estimate_fields(db_item, allow_ai=True)
+            estimation.apply_estimate_fields(db_item, allow_ai=False)
         saved_db_items.append(db_item)
 
     db.commit()

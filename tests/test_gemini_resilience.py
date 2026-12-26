@@ -35,9 +35,14 @@ from app.schemas.recipe import (  # noqa: E402
 from app.services.ai_consume import AIConsumeService  # noqa: E402
 from app.services.ai_recipe import AIRecipeService  # noqa: E402
 from app.services.ai_vision import AIVisionService  # noqa: E402
+from app.services import foodkeeper  # noqa: E402
+from app.core.database import SessionLocal  # noqa: E402
+from app.models.fridge import FridgeItemModel  # noqa: E402
+from app.schemas.fridge import ExtractedFridgeItem  # noqa: E402
 
 PRIMARY = "gemini-3.8-flash"
 BACKUP = "gemini-3.5-flash-lite"
+THIRD = "gemini-3.8-flash-lite"
 FAKE_KEY = "test-fake-key-not-a-real-secret"
 
 
@@ -132,7 +137,9 @@ class GeminiResilienceTests(unittest.TestCase):
             setattr(settings, key, value)
 
     def test_configurable_model_list_defaults_to_requested_order(self):
-        self.assertEqual(_parse_models(""), (PRIMARY, BACKUP))
+        # The shipped default is lightest-first (lite before flash).
+        self.assertEqual(_parse_models(""), (BACKUP, PRIMARY))
+        # Explicitly ordered lists are preserved (and de-duplicated).
         self.assertEqual(
             _parse_models(f" {BACKUP}, {PRIMARY}, {BACKUP} "),
             (BACKUP, PRIMARY),
@@ -232,6 +239,62 @@ class GeminiResilienceTests(unittest.TestCase):
         self.assertIn("AI limit has been reached", err.detail)
         self.assertEqual([c["model"] for c in client.calls], [PRIMARY, BACKUP])
         self.assertTrue(any("status=503" in line for line in logs))
+
+    def test_429_tries_every_model_before_reporting_quota(self):
+        settings.GEMINI_MODELS = (PRIMARY, BACKUP, THIRD)
+        client = FakeClient([FakeGeminiError(429, "quota exceeded")] * 3)
+        with capture_gemini_logs():
+            with self.assertRaises(gemini.GeminiCallError) as ctx:
+                with call_gemini(client):
+                    pass
+
+        err = ctx.exception
+        self.assertEqual(err.http_status, 429)
+        self.assertEqual(err.reason, "quota")
+        self.assertEqual(
+            [c["model"] for c in client.calls],
+            [PRIMARY, BACKUP, THIRD],
+        )
+
+    def test_429_falls_through_to_later_model_after_transient_backup(self):
+        settings.GEMINI_MODELS = (PRIMARY, BACKUP, THIRD)
+        client = FakeClient(
+            [
+                FakeGeminiError(429, "quota exceeded"),
+                FakeGeminiError(503, "high demand"),
+                ok_response(),
+            ]
+        )
+        with capture_gemini_logs():
+            with call_gemini(client) as response:
+                self.assertEqual(response.text, '{"ok": true}')
+
+        # The 429 is never retried; the transient 503 on the backup is not
+        # retried either (post-quota), but the third model is still tried.
+        self.assertEqual(
+            [c["model"] for c in client.calls],
+            [PRIMARY, BACKUP, THIRD],
+        )
+
+    def test_transient_503_retries_a_few_times_then_falls_back(self):
+        settings.GEMINI_MAX_RETRIES = 2
+        client = FakeClient(
+            [
+                FakeGeminiError(503, "high demand"),
+                FakeGeminiError(503, "high demand"),
+                FakeGeminiError(503, "high demand"),
+                ok_response(),
+            ]
+        )
+        with capture_gemini_logs():
+            with call_gemini(client) as response:
+                self.assertEqual(response.text, '{"ok": true}')
+
+        # Two retries on the primary, then fall back to the backup.
+        self.assertEqual(
+            [c["model"] for c in client.calls],
+            [PRIMARY, PRIMARY, PRIMARY, BACKUP],
+        )
 
     def test_bad_key_does_not_retry_or_switch_and_key_is_redacted(self):
         os.environ["GEMINI_API_KEY"] = FAKE_KEY
@@ -573,6 +636,145 @@ class AIEndpointSimulationTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 201, response.text)
         self.assertEqual(response.json()["item_name"], "Manual Apples")
+
+
+class ManualOperationsSkipAIMockTests(unittest.TestCase):
+    """Manual add/update/estimate-save/scan-save must never call Gemini matching.
+
+    `resolve_with_ai` is the only Gemini call these paths could make (AI
+    FoodKeeper name matching). With allow_ai=False they must not call it at
+    all, so manual features work offline and don't burn quota.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        from app.main import app
+
+        cls.http = TestClient(app)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.http.close()
+
+    def _patch_ai(self):
+        return patch.object(
+            foodkeeper, "resolve_with_ai", wraps=foodkeeper.resolve_with_ai
+        )
+
+    def test_manual_add_unmatched_item_makes_no_gemini_call(self):
+        with self._patch_ai() as resolve:
+            response = self.http.post(
+                "/api/v1/fridge-items",
+                json={
+                    "item_name": "Zzqxw Jetstream",
+                    "category": "Other",
+                    "quantity": 1,
+                    "unit": "items",
+                },
+            )
+        self.assertEqual(response.status_code, 201, response.text)
+        resolve.assert_not_called()
+
+    def _seed_undated(self, name: str, category: str) -> str:
+        db = SessionLocal()
+        try:
+            item = FridgeItemModel(
+                item_name=name,
+                category=category,
+                quantity=1,
+                unit="items",
+                expiration_date=None,
+                expiration_is_estimated=False,
+                storage_location="fridge",
+                added_date="2026-01-01",
+                is_opened=False,
+            )
+            db.add(item)
+            db.commit()
+            db.refresh(item)
+            return item.id
+        finally:
+            db.close()
+
+    def test_manual_update_makes_no_gemini_call(self):
+        created = self.http.post(
+            "/api/v1/fridge-items",
+            json={
+                "item_name": "Local Milk",
+                "category": "Dairy",
+                "quantity": 1,
+                "unit": "gallon",
+            },
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        item_id = created.json()["id"]
+        with self._patch_ai() as resolve:
+            response = self.http.put(
+                f"/api/v1/fridge-items/{item_id}",
+                json={
+                    "item_name": "Local Milk",
+                    "category": "Dairy",
+                    "quantity": 1,
+                    "unit": "gallon",
+                    "recalculate_estimate": True,
+                },
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        resolve.assert_not_called()
+
+    def test_estimate_save_makes_no_gemini_call(self):
+        # Seed an undated, locally-matched item directly (add auto-dates, so we
+        # bypass it) to exercise the estimate SAVE path without Gemini.
+        item_id = self._seed_undated("Seeded Yogurt", "Dairy")
+        with self._patch_ai() as resolve:
+            preview = self.http.post(
+                "/api/v1/fridge-items/estimate/preview",
+                json={"items": [{"item_id": item_id, "added_date": "2026-01-01"}]},
+            )
+            self.assertEqual(preview.status_code, 200, preview.text)
+            result = preview.json()["items"][0]
+            self.assertTrue(result["has_match"])
+            saved = self.http.post(
+                "/api/v1/fridge-items/estimate",
+                json={
+                    "items": [
+                        {
+                            "item_id": item_id,
+                            "added_date": "2026-01-01",
+                            "expiration_date": result["expiration_date"],
+                            "expiration_is_estimated": True,
+                            "foodkeeper_id": result["foodkeeper_id"],
+                            "foodkeeper_match_method": result["foodkeeper_match_method"],
+                            "storage_note": result["storage_note"],
+                        }
+                    ]
+                },
+            )
+        self.assertEqual(saved.status_code, 200, saved.text)
+        resolve.assert_not_called()
+
+    def test_scan_save_makes_no_gemini_call(self):
+        canned = VisionScanResult(
+            scan_summary="1 item",
+            detected_items=[
+                ExtractedFridgeItem(
+                    item_name="Scan Milk",
+                    category="Dairy",
+                    quantity=1,
+                    unit="gallon",
+                )
+            ],
+        )
+        with patch.object(
+            AIVisionService, "process_scan", return_value=canned
+        ), self._patch_ai() as resolve:
+            response = self.http.post(
+                "/api/v1/scans",
+                data={"scan_type": "fridge_photo"},
+                files={"file": ("scan.png", b"fake-image-bytes", "image/png")},
+            )
+        self.assertIn(response.status_code, (200, 201), response.text)
+        resolve.assert_not_called()
 
 
 if __name__ == "__main__":
