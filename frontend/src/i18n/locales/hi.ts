@@ -135,6 +135,7 @@ export const hi = {
     resetFilters: 'फिल्टर रीसेट करें',
     checkThis: 'यह जांचें',
     pastDate: '{{count}} आइटम{{suffix}} तारीख से आगे',
+    highRiskCount: '{{count}} उच्च जोखिम',
     useTheseFirst: 'पहले ये इस्तेमाल करें',
     closestToExpiring: 'समाप्ति के सबसे करीब',
     noUpcomingExpirations: 'कोई आगामी समाप्ति नहीं',

@@ -135,6 +135,7 @@ export const fr = {
     resetFilters: 'Réinitialiser les filtres',
     checkThis: 'À vérifier',
     pastDate: '{{count}} article{{suffix}} dépassé{{suffix}} de date',
+    highRiskCount: '{{count}} à haut risque',
     useTheseFirst: 'À utiliser en premier',
     closestToExpiring: 'Le plus proche de la péremption',
     noUpcomingExpirations: 'Aucune péremption à venir',

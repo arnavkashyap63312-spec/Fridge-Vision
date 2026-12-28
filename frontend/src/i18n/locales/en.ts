@@ -135,6 +135,7 @@ export const en = {
     resetFilters: 'Reset filters',
     checkThis: 'Check this',
     pastDate: '{{count}} item{{suffix}} past date',
+    highRiskCount: '{{count}} high risk',
     useTheseFirst: 'Use these first',
     closestToExpiring: 'Closest to expiring',
     noUpcomingExpirations: 'No upcoming expirations',

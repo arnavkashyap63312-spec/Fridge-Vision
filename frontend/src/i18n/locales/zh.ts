@@ -135,6 +135,7 @@ export const zh = {
     resetFilters: '重置筛选',
     checkThis: '检查这个',
     pastDate: '{{count}} 项已过期',
+    highRiskCount: '{{count}} 项高风险',
     useTheseFirst: '优先使用',
     closestToExpiring: '最接近过期',
     noUpcomingExpirations: '暂无即将过期',

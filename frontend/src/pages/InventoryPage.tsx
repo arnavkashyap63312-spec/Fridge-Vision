@@ -76,6 +76,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
   const { t } = useTranslation()
 
   const [selectedBucket, setSelectedBucket] = useState<ExpirationBucket | null>(null)
+  const [checkOpen, setCheckOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<SortOption>('expiration')
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({})
@@ -131,6 +132,11 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
   const checkItems = useMemo(
     () => normalizedItems.filter((item) => item.needs_check),
     [normalizedItems]
+  )
+
+  const highRiskCheckCount = useMemo(
+    () => checkItems.filter((item) => item.is_high_risk).length,
+    [checkItems]
   )
 
   const undatedCount = useMemo(
@@ -362,34 +368,56 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
         </div>
       )}
 
-      {/* Check this: spoilage risk cards (never delete automatically) */}
+      {/* Check this: compact collapsed summary; warnings and actions stay inside */}
       {!loading && checkItems.length > 0 && (
-        <section aria-labelledby="check-this-heading" className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2
-              id="check-this-heading"
-              className="font-display text-xl font-semibold tracking-[-0.01em] text-navy sm:text-2xl"
+        <section aria-labelledby="check-this-heading">
+          <h2 id="check-this-heading" className="m-0">
+            <button
+              type="button"
+              aria-expanded={checkOpen}
+              aria-controls="check-this-panel"
+              onClick={() => setCheckOpen((open) => !open)}
+              className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-[16px] border border-urgent-border bg-urgent-soft/45 px-4 py-3 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-urgent-soft/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
             >
-              {t('inventory.checkThis')}
-            </h2>
-            <p className="text-xs text-muted">
-              {t('inventory.pastDate', {
-                count: checkItems.length,
-                suffix: checkItems.length === 1 ? '' : 's',
-              })}
-            </p>
-          </div>
-          <div className="grid gap-3 lg:grid-cols-2">
-            {checkItems.map((item) => (
-              <CheckThisCard
-                key={`${item.id}-${item.updated_at}`}
-                item={item}
-                busyAction={busyCheckId === item.id ? busyCheckAction : null}
-                onAction={handleSpoilageAction}
-                onUpdate={handleUpdate}
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-urgent-border bg-urgent-soft text-urgent-soft-ink">
+                  <AlertCircle size={15} strokeWidth={2} />
+                </span>
+                <span className="font-display text-base font-semibold tracking-[-0.01em] text-navy sm:text-lg">
+                  {t('inventory.checkThis')}
+                </span>
+                <span className="inline-flex items-center rounded-full border border-urgent-border bg-surface/75 px-2.5 py-0.5 text-xs font-medium text-urgent-soft-ink">
+                  {t('inventory.pastDate', {
+                    count: checkItems.length,
+                    suffix: checkItems.length === 1 ? '' : 's',
+                  })}
+                </span>
+                {highRiskCheckCount > 0 && (
+                  <span className="inline-flex items-center rounded-full border border-urgent-border bg-urgent-soft px-2.5 py-0.5 text-xs font-semibold text-urgent-soft-ink">
+                    {t('inventory.highRiskCount', { count: highRiskCheckCount })}
+                  </span>
+                )}
+              </span>
+              <ChevronDown
+                size={17}
+                aria-hidden="true"
+                className={`shrink-0 text-urgent-soft-ink transition-transform duration-200 ${checkOpen ? 'rotate-180' : ''}`}
               />
-            ))}
-          </div>
+            </button>
+          </h2>
+          {checkOpen && (
+            <div id="check-this-panel" className="mt-3 grid gap-3 lg:grid-cols-2">
+              {checkItems.map((item) => (
+                <CheckThisCard
+                  key={`${item.id}-${item.updated_at}`}
+                  item={item}
+                  busyAction={busyCheckId === item.id ? busyCheckAction : null}
+                  onAction={handleSpoilageAction}
+                  onUpdate={handleUpdate}
+                />
+              ))}
+            </div>
+          )}
         </section>
       )}
 
