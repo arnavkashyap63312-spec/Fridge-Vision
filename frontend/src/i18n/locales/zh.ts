@@ -82,6 +82,10 @@ export const zh = {
     exploreOnMyOwn: '自行探索',
     language: '语言',
     chooseLanguage: '选择你的语言',
+    soundPrompt: '想要开启音效吗？',
+    soundOn: '开启',
+    soundOff: '关闭',
+    soundNote: '你可以随时在设置中更改。',
   },
   settings: {
     title: '设置',

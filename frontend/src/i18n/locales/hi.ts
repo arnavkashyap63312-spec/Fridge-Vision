@@ -82,6 +82,10 @@ export const hi = {
     exploreOnMyOwn: 'अपने आप एक्सप्लोर करें',
     language: 'भाषा',
     chooseLanguage: 'अपनी भाषा चुनें',
+    soundPrompt: 'क्या आप ध्वनि प्रभाव चाहते हैं?',
+    soundOn: 'चालू',
+    soundOff: 'बंद',
+    soundNote: 'आप इसे कभी भी सेटिंग्स में बदल सकते हैं।',
   },
   settings: {
     title: 'सेटिंग्स',

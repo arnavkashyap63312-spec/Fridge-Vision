@@ -82,6 +82,10 @@ export const fr = {
     exploreOnMyOwn: 'Explorer par moi-même',
     language: 'Langue',
     chooseLanguage: 'Choisissez votre langue',
+    soundPrompt: 'Voulez-vous des effets sonores ?',
+    soundOn: 'Activés',
+    soundOff: 'Désactivés',
+    soundNote: 'Vous pourrez le modifier à tout moment dans Réglages.',
   },
   settings: {
     title: 'Réglages',

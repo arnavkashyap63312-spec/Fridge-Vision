@@ -6,12 +6,15 @@ import {
   Camera,
   ChefHat,
   Play,
+  Volume2,
+  VolumeX,
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from './ui'
 import BrandMark from './BrandMark'
 import { useTranslation } from 'react-i18next'
 import { SUPPORTED_LANGUAGES } from '../i18n'
+import { useSoundEffects } from '../context/useSoundEffects'
 
 export type OnboardingDestination = 'inventory' | 'scan'
 
@@ -467,8 +470,10 @@ const SLIDES: Slide[] = [
 
 export default function Onboarding({ onComplete, onWatchTour }: Props) {
   const { i18n, t } = useTranslation()
+  const { enabled: soundsEnabled, setEnabled: setSoundsEnabled } = useSoundEffects()
   const [step, setStep] = useState(0)
   const [direction, setDirection] = useState<'forward' | 'back'>('forward')
+  const [soundChosen, setSoundChosen] = useState(false)
 
   const goNext = () => {
     setDirection('forward')
@@ -558,9 +563,52 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
             <p className="mt-3 max-w-md text-base leading-relaxed text-muted">
               {t('onboarding.tagline')}
             </p>
+            <div className="mt-6 flex flex-col items-center gap-2">
+              <p
+                id="onboarding-sound-prompt"
+                className="text-sm font-medium text-ink"
+              >
+                {t('onboarding.soundPrompt')}
+              </p>
+              <div
+                role="radiogroup"
+                aria-labelledby="onboarding-sound-prompt"
+                className="inline-grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1 shadow-[var(--shadow-card)]"
+              >
+                {([true, false] as const).map((enabled) => {
+                  const active = soundsEnabled === enabled
+                  return (
+                    <button
+                      key={String(enabled)}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setSoundsEnabled(enabled)
+                        setSoundChosen(true)
+                      }}
+                      className={[
+                        'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+                        active
+                          ? 'bg-primary text-primary-ink shadow-[var(--shadow-card)]'
+                          : 'text-muted hover:text-ink',
+                      ].join(' ')}
+                    >
+                      {enabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                      <span>{t(enabled ? 'onboarding.soundOn' : 'onboarding.soundOff')}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              {soundChosen ? (
+                <p role="status" className="text-xs text-muted">
+                  {t('onboarding.soundNote')}
+                </p>
+              ) : null}
+            </div>
             <Button
               variant="primary"
-              className="mt-8 px-5"
+              className="mt-7 px-5"
               onClick={goNext}
             >
               <span>{t('onboarding.getStarted')}</span>
