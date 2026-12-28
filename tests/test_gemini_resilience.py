@@ -2,6 +2,7 @@
 
 import os
 import tempfile
+import threading
 import time
 import unittest
 from contextlib import contextmanager
@@ -35,7 +36,7 @@ from app.schemas.recipe import (  # noqa: E402
 from app.services.ai_consume import AIConsumeService  # noqa: E402
 from app.services.ai_recipe import AIRecipeService  # noqa: E402
 from app.services.ai_vision import AIVisionService  # noqa: E402
-from app.services import foodkeeper  # noqa: E402
+from app.services import estimation, foodkeeper  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
 from app.models.fridge import FridgeItemModel  # noqa: E402
 from app.schemas.fridge import ExtractedFridgeItem  # noqa: E402
@@ -775,6 +776,103 @@ class ManualOperationsSkipAIMockTests(unittest.TestCase):
             )
         self.assertIn(response.status_code, (200, 201), response.text)
         resolve.assert_not_called()
+
+
+class GeminiPerformanceTests(unittest.TestCase):
+    """Regression tests for avoidable latency in the Gemini call paths."""
+
+    def test_shared_client_is_reused_across_calls(self):
+        original_key = settings.GEMINI_API_KEY
+        settings.GEMINI_API_KEY = FAKE_KEY
+        gemini.reset_gemini_client()
+        built = []
+        try:
+            def build(**kwargs):
+                client = object()
+                built.append((client, kwargs))
+                return client
+
+            with patch.object(gemini.genai, "Client", side_effect=build):
+                first = gemini.create_gemini_client()
+                second = gemini.create_gemini_client()
+            self.assertIs(first, second)
+            self.assertEqual(len(built), 1)
+        finally:
+            gemini.reset_gemini_client()
+            settings.GEMINI_API_KEY = original_key
+
+    def test_translated_foodkeeper_lookup_uses_one_ai_call(self):
+        calls = []
+
+        def fake_generate(_client, **kwargs):
+            calls.append(kwargs.get("contents"))
+            return SimpleNamespace(text='{"foodkeeper_id": null}')
+
+        with patch.object(
+            foodkeeper, "create_gemini_client", return_value=object()
+        ), patch.object(
+            foodkeeper, "generate_gemini_content", side_effect=fake_generate
+        ):
+            foodkeeper.match_foodkeeper(
+                "Leche de Avena",
+                "Other",
+                allow_ai=True,
+                name_en="Oat Milk",
+            )
+        self.assertEqual(len(calls), 1)
+
+    def test_estimate_preview_runs_item_lookups_concurrently(self):
+        from app.main import app
+
+        db = SessionLocal()
+        ids = []
+        try:
+            for name in ("Perf Oat Milk", "Perf Smoked Salmon"):
+                item = FridgeItemModel(
+                    item_name=name,
+                    category="Other",
+                    quantity=1,
+                    unit="items",
+                    expiration_date=None,
+                    expiration_is_estimated=False,
+                    storage_location="fridge",
+                    added_date="2026-01-01",
+                    is_opened=False,
+                )
+                db.add(item)
+                db.commit()
+                db.refresh(item)
+                ids.append(item.id)
+        finally:
+            db.close()
+
+        barrier = threading.Barrier(2)
+        original = estimation.estimate_expiration
+
+        def concurrent_estimate(**kwargs):
+            barrier.wait(timeout=2)
+            return original(**{**kwargs, "allow_ai": False})
+
+        http = TestClient(app)
+        try:
+            with patch.object(
+                estimation, "estimate_expiration", side_effect=concurrent_estimate
+            ):
+                response = http.post(
+                    "/api/v1/fridge-items/estimate/preview",
+                    json={
+                        "items": [
+                            {"item_id": item_id, "added_date": "2026-01-01"}
+                            for item_id in ids
+                        ]
+                    },
+                )
+        finally:
+            http.close()
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(
+            [item["item_id"] for item in response.json()["items"]], ids
+        )
 
 
 if __name__ == "__main__":

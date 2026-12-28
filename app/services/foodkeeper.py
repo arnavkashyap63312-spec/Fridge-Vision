@@ -731,7 +731,7 @@ def resolve_with_ai(
         }
         for entry in candidates
     ]
-    schema_str = json.dumps(_AIChoice.model_json_schema(), indent=2)
+    schema_str = json.dumps(_AIChoice.model_json_schema(), separators=(",", ":"))
     system_instruction = (
         "You match a user's food item name to one entry from a fixed USDA "
         "FoodKeeper candidate list. The item name may be in any language; use "
@@ -782,6 +782,10 @@ def match_foodkeeper(
         )
         if english_match is not None:
             return english_match
+        # The canonical English name already had the one AI attempt. Only try
+        # the local dataset for the original-language name so one item never
+        # triggers two serial Gemini requests.
+        return _match_foodkeeper_name(item_name, category, allow_ai=False)
     return _match_foodkeeper_name(item_name, category, allow_ai=allow_ai)
 
 

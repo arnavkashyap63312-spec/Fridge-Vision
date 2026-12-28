@@ -559,7 +559,7 @@ class AIConsumeService:
 
     def analyze(self, text: str, inventory: Sequence[FridgeItemResponse], language: Optional[str] = None) -> ConsumeAIResult:
         language_name = get_language_name(normalize_language(language) or get_language())
-        schema_str = json.dumps(ConsumeAIResult.model_json_schema(), indent=2)
+        schema_str = json.dumps(ConsumeAIResult.model_json_schema(), separators=(",", ":"))
         system_instruction = (
             CONSUME_PROMPT.format(today=date.today().isoformat())
             + f"\n\nReply in {language_name}. The user may type in {language_name}; understand it and match inventory items by their names or canonical English names.\n"
@@ -590,7 +590,7 @@ class AIConsumeService:
     def estimate_dish(self, text: str, language: Optional[str] = None) -> ConsumeDishAIResult:
         """Estimate typical ingredients for a dish mention (no inventory math here)."""
         language_name = get_language_name(normalize_language(language) or get_language())
-        schema_str = json.dumps(ConsumeDishAIResult.model_json_schema(), indent=2)
+        schema_str = json.dumps(ConsumeDishAIResult.model_json_schema(), separators=(",", ":"))
         system_instruction = (
             DISH_PROMPT.format(today=date.today().isoformat())
             + f"\n\nReply in {language_name}. The user may type in {language_name}; write dish_name, summary, ingredient names and clarifications in {language_name}, and canonical English names in name_en.\n"

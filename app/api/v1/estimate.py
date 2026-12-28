@@ -5,6 +5,8 @@ active items that still have no expiration date, so saved/typed dates are
 never overwritten.
 """
 
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from datetime import date, datetime
 from typing import List, Optional
 
@@ -81,7 +83,7 @@ def preview_estimates(
     spec_ids = [spec.item_id for spec in payload.items]
     items = _load_active_items_for_estimate(db, spec_ids)
 
-    results: List[EstimatePreviewResult] = []
+    tasks = []
     for spec, item in zip(payload.items, items):
         # A date in the request (including null) wins; an omitted date falls
         # back to the stored bought/stored date.
@@ -93,15 +95,37 @@ def preview_estimates(
         if added_date:
             added_date = date.fromisoformat(added_date).isoformat()
 
-        result = estimation.estimate_expiration(
-            item_name=item.item_name,
-            name_en=getattr(item, "name_en", None),
-            category=item.category,
-            added_date=added_date,
-            storage_location=item.storage_location or "fridge",
-            is_opened=bool(item.is_opened),
-            allow_ai=True,
+        tasks.append(
+            {
+                "item_name": item.item_name,
+                "name_en": getattr(item, "name_en", None),
+                "category": item.category,
+                "added_date": added_date,
+                "storage_location": item.storage_location or "fridge",
+                "is_opened": bool(item.is_opened),
+                "allow_ai": True,
+            }
         )
+
+    # AI name matching can be slow, so run the independent per-item lookups
+    # concurrently instead of adding one request latency per item. Each task
+    # gets a copy of the request context so localized notes keep the language.
+    if len(tasks) <= 1:
+        computed = [estimation.estimate_expiration(**task) for task in tasks]
+    else:
+        with ThreadPoolExecutor(
+            max_workers=min(4, len(tasks)),
+            thread_name_prefix="estimate",
+        ) as pool:
+            futures = [
+                pool.submit(copy_context().run, estimation.estimate_expiration, **task)
+                for task in tasks
+            ]
+            computed = [future.result() for future in futures]
+
+    results: List[EstimatePreviewResult] = []
+    for item, task, result in zip(items, tasks, computed):
+        added_date = task["added_date"]
         has_match = result.get("foodkeeper_id") is not None
         no_match = bool(added_date) and not has_match
         results.append(

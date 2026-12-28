@@ -132,9 +132,27 @@ def log_gemini_failure(operation: str, exc: BaseException) -> Tuple[Optional[int
     return status_code, message
 
 
+_client_lock = threading.Lock()
+_client_cache: Optional[Tuple[Tuple[str, int], genai.Client]] = None
+
+
+def reset_gemini_client() -> None:
+    """Drop the cached SDK client (used by tests/config reloads)."""
+    global _client_cache
+    with _client_lock:
+        _client_cache = None
+
+
 def create_gemini_client() -> genai.Client:
-    """Build the shared SDK client lazily so non-AI pages still work without a key."""
-    api_key = settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY")
+    """Return the shared lazily-built SDK client.
+
+    Every AI feature reuses the same client so its underlying HTTP connection
+    pool and TLS sessions are reused across calls instead of reconnecting on
+    each request. Non-AI pages still work without a key because nothing is
+    constructed until an AI call needs it.
+    """
+    global _client_cache
+    api_key = (settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key:
         message = "GEMINI_API_KEY environment variable is missing in .env"
         logger.error("Gemini client configuration failed | status=missing_key | message=%s", message)
@@ -146,10 +164,16 @@ def create_gemini_client() -> genai.Client:
             message=message,
         )
     timeout_ms = max(1, int(settings.GEMINI_REQUEST_TIMEOUT_SECONDS * 1000))
-    return genai.Client(
-        api_key=api_key,
-        http_options=types.HttpOptions(timeout=timeout_ms),
-    )
+    cache_key = (api_key, timeout_ms)
+    with _client_lock:
+        if _client_cache is not None and _client_cache[0] == cache_key:
+            return _client_cache[1]
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=timeout_ms),
+        )
+        _client_cache = (cache_key, client)
+        return client
 
 
 def _is_timeout_error(exc: BaseException) -> bool:

@@ -46,7 +46,7 @@ class Settings:
     GEMINI_TOTAL_TIMEOUT_SECONDS: float = _env_float(
         "GEMINI_TOTAL_TIMEOUT_SECONDS", 90.0
     )
-    GEMINI_MAX_RETRIES: int = _env_int("GEMINI_MAX_RETRIES", 2)
+    GEMINI_MAX_RETRIES: int = _env_int("GEMINI_MAX_RETRIES", 1)
     GEMINI_RETRY_WAIT_SECONDS: float = _env_float(
         "GEMINI_RETRY_WAIT_SECONDS", 0.5, minimum=0.0
     )

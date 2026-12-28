@@ -46,7 +46,7 @@ class AIRecipeService:
         language_name = get_language_name(
             normalize_language(getattr(request, "language", None)) or get_language()
         )
-        schema_str = json.dumps(GeneratedRecipeList.model_json_schema(), indent=2)
+        schema_str = json.dumps(GeneratedRecipeList.model_json_schema(), separators=(",", ":"))
         system_instruction = (
             f"{RECIPE_PROMPT}\n\nRespond in {language_name}. Every ingredient must include "
             f"`name_en` with the canonical English ingredient name so matching, units and "

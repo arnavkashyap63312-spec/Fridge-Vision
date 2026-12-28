@@ -100,7 +100,7 @@ class AIVisionService:
         language=None,
     ) -> VisionScanResult:
         schema_dict = VisionScanResult.model_json_schema()
-        schema_str = json.dumps(schema_dict, indent=2)
+        schema_str = json.dumps(schema_dict, separators=(",", ":"))
 
         language_name = get_language_name(
             normalize_language(language) or get_language()
