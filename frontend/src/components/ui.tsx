@@ -93,15 +93,17 @@ interface SwitchProps {
   checked: boolean
   onChange: () => void
   label?: string
+  soundToggle?: boolean
 }
 
-export function Switch({ checked, onChange, label }: SwitchProps) {
+export function Switch({ checked, onChange, label, soundToggle = false }: SwitchProps) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      data-sound={soundToggle ? 'soundToggle' : undefined}
       onClick={onChange}
       className={[
         'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-200',

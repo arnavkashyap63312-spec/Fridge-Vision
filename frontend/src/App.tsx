@@ -213,6 +213,7 @@ function MainContent() {
                         setTab(id)
                       }}
                       aria-current={active ? 'page' : undefined}
+                      data-sound="page"
                       className={[
                         'relative z-10 inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors duration-200 lg:gap-2 lg:px-3.5',
                         active
@@ -312,6 +313,7 @@ function MainContent() {
                     type="button"
                     onClick={() => setTab(id)}
                     aria-current={active ? 'page' : undefined}
+                    data-sound="page"
                     className={[
                       'relative z-10 flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[18px] px-0.5 text-[9.5px] leading-none tracking-[-0.01em] whitespace-nowrap transition-colors duration-200 min-[360px]:text-[10px] min-[420px]:text-[10.5px]',
                       active

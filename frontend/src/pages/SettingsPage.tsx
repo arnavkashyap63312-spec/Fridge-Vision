@@ -164,7 +164,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
                 <p className="text-xs text-muted">{t('settings.soundEffectsDesc')}</p>
               </div>
             </div>
-            <Switch checked={soundsEnabled} onChange={() => setSoundsEnabled(!soundsEnabled)} label={t('settingsExtra.soundEffectsSwitch')} />
+            <Switch checked={soundsEnabled} onChange={() => setSoundsEnabled(!soundsEnabled)} label={t('settingsExtra.soundEffectsSwitch')} soundToggle />
           </div>
           <label className="flex items-center gap-4 px-4 py-3.5">
             <span className="w-14 shrink-0 text-xs font-medium text-muted">{t('settings.volume')}</span>

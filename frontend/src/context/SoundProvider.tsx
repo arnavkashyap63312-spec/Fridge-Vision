@@ -28,6 +28,10 @@ function storedVolume() {
 function buttonSound(target: Element): SoundName | null {
   const explicit = target.closest<HTMLElement>('[data-sound]')?.dataset.sound
   if (explicit === 'none') return null
+  if (explicit === 'soundToggle') {
+    const toggle = target.closest<HTMLElement>('[role="switch"]')
+    return toggle?.getAttribute('aria-checked') === 'true' ? 'toggleOn' : 'toggleOff'
+  }
   if (explicit) return explicit as SoundName
 
   const control = target.closest<HTMLElement>('button, [role="button"], [role="switch"], [role="radio"], [role="checkbox"], summary')
@@ -149,7 +153,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       }
       if (target.closest('select')) return
       const sound = buttonSound(target)
-      const isSoundToggle = target.closest('[role="switch"][aria-label="App sound effects"]')
+      const isSoundToggle = target.closest('[data-sound="soundToggle"]')
       if (sound) playSound(sound, Boolean(isSoundToggle))
     }
     const onChange = (event: Event) => {
