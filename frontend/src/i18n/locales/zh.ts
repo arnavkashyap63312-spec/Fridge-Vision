@@ -59,6 +59,7 @@ export const zh = {
   },
   intro: {
     quote: '美好的事物不会永远留存。趁新鲜时好好享用吧。',
+    tapToOpen: '点击打开',
   },
   onboarding: {
     welcome: '欢迎',

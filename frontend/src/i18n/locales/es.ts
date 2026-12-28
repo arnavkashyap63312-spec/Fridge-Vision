@@ -59,6 +59,7 @@ export const es = {
   },
   intro: {
     quote: 'Las cosas buenas no duran para siempre. Disfrútalas mientras están frescas.',
+    tapToOpen: 'Toca para abrir',
   },
   onboarding: {
     welcome: 'Bienvenido',

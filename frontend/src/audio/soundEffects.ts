@@ -1,3 +1,5 @@
+import { INTRO_CUES } from '../components/introArt'
+
 export type SoundName =
   | 'tap'
   | 'page'
@@ -29,11 +31,11 @@ export const SOUND_PREVIEWS: { name: SoundName; label: string; detail: string }[
   { name: 'scanDone', label: 'Scan complete', detail: 'Three rising kalimba plucks' },
   { name: 'recipe', label: 'Generate recipes', detail: 'Irregular bubbles in a low pot' },
   { name: 'recipeDone', label: 'Recipes ready', detail: 'A cheerful four-note marimba phrase' },
-  { name: 'intro', label: 'Branch intro', detail: 'A slow wood creak with leaf rustle' },
+  { name: 'intro', label: 'Branch intro', detail: 'Wooden ticks, leaf plucks, a warm chime and a light rustle' },
   { name: 'error', label: 'Error', detail: 'Two hollow, low wooden knocks' },
 ]
 
-type Voice = { stop: () => void }
+type Voice = { stop: () => void; durationMs?: number }
 
 function makeNoise(
   context: AudioContext,
@@ -205,13 +207,63 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
       })
       duration = 1.08
       break
-    case 'intro':
-      tone(0, 0.76, 92, 142, 0.075, 'triangle')
-      tone(0.13, 0.6, 138, 120, 0.035, 'sine')
-      noise(0.18, 0.52, 420, 2100, 0.055, 'bandpass')
-      noise(0.46, 0.36, 2500, 850, 0.032, 'highpass')
-      duration = 0.9
+    case 'intro': {
+      // Soft wooden ticks follow the growing stems.
+      INTRO_CUES.stems.forEach((cue, index) => {
+        const amount = 0.026 + cue.weight * 0.022
+        const base = 158 + ((index * 37) % 58)
+        const tick = (at: number, strength: number, hz: number) => {
+          tone(at, 0.045, hz, hz * 0.62, amount * strength, 'triangle')
+          noise(at, 0.024, hz * 5.2, hz * 2.1, amount * strength * 0.5, 'bandpass')
+        }
+        tick(cue.time, 1, base)
+        if (cue.duration > 0.8) {
+          tick(cue.time + cue.duration * 0.5, 0.55, base * 0.84)
+        }
+      })
+
+      // Lighter ticks on twigs, thinned out so the texture stays soft.
+      INTRO_CUES.twigs.forEach((cue, index) => {
+        if (index % 3 !== 0) return
+        const amount = 0.012 + cue.weight * 0.012
+        const base = 360 + ((index * 53) % 140)
+        noise(cue.time, 0.018, base * 4, base * 2, amount * 0.62, 'bandpass')
+        tone(cue.time, 0.028, base * 0.72, base * 0.48, amount, 'triangle')
+      })
+
+      // Gentle plucked notes as leaves unfold.
+      const scale = [293.66, 329.63, 369.99, 440, 493.88, 587.33, 659.25, 739.99]
+      const melody = [0, 2, 1, 3, 2, 4, 3, 5, 4, 6, 5, 7, 6, 4, 5, 3, 4, 2, 3, 1, 2, 0, 1, 3]
+      let pluckIndex = 0
+      INTRO_CUES.leaves.forEach((cue, index) => {
+        if (index % 2 !== 0) return
+        const hz = scale[melody[pluckIndex % melody.length]]
+        pluckIndex += 1
+        const amount = 0.036 + cue.scale * 0.032
+        tone(cue.time + 0.06, 0.46, hz, hz * 0.994, amount, 'triangle')
+        tone(cue.time + 0.06, 0.2, hz * 2.01, hz * 1.99, amount * 0.28, 'sine')
+      })
+
+      // Warm chime for the quote.
+      ;[
+        { at: 0, hz: 293.66, len: 1.12, amount: 0.036 },
+        { at: 0.05, hz: 440, len: 1.22, amount: 0.046 },
+        { at: 0.12, hz: 587.33, len: 1.34, amount: 0.054 },
+        { at: 0.22, hz: 739.99, len: 1.46, amount: 0.042 },
+      ].forEach(({ at, hz, len, amount }) => {
+        tone(INTRO_CUES.quoteAt + at, len, hz, hz * 0.998, amount, 'sine')
+        tone(INTRO_CUES.quoteAt + at, len * 0.7, hz * 1.005, hz * 0.996, amount * 0.42, 'triangle')
+      })
+
+      // Light leaf rustle as the whole plant drops away.
+      const drop = INTRO_CUES.dropAt
+      noise(drop, 0.72, 3200, 520, 0.055, 'bandpass')
+      noise(drop + 0.07, 0.58, 5200, 1100, 0.03, 'highpass')
+      noise(drop + 0.28, 0.42, 1800, 650, 0.028, 'bandpass')
+      tone(drop, 0.55, 92, 58, 0.036, 'sine')
+      duration = drop + 0.72
       break
+    }
     case 'error':
       noise(0, 0.065, 720, 150, 0.12, 'lowpass')
       tone(0, 0.19, 112, 76, 0.125, 'triangle')
@@ -221,7 +273,8 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
       break
   }
 
-  const timer = window.setTimeout(() => gain.disconnect(), (duration + 0.1) * 1000)
+  const durationMs = (duration + 0.15) * 1000
+  const timer = window.setTimeout(() => gain.disconnect(), durationMs)
   return {
     stop: () => {
       window.clearTimeout(timer)
@@ -231,5 +284,6 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
       }
       gain.disconnect()
     },
+    durationMs,
   }
 }

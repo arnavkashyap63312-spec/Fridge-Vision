@@ -7,6 +7,7 @@ export interface SoundContextValue {
   volume: number
   setVolume: (volume: number) => void
   playSound: (name: SoundName, allowWhenDisabled?: boolean) => void
+  unlockAudio: () => void
   setAppMuted: (muted: boolean) => void
 }
 

@@ -104,6 +104,11 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     return context
   }, [stopVoices])
 
+  const unlockAudio = useCallback(() => {
+    unlockedRef.current = true
+    ensureAudio()
+  }, [ensureAudio])
+
   const playSound = useCallback((name: SoundName, allowWhenDisabled = false) => {
     if ((!enabledRef.current && !allowWhenDisabled) || mutedRef.current || !unlockedRef.current) return
     const context = contextRef.current
@@ -122,7 +127,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     }
     const voice = synthesizeSound(context, master, name)
     voicesRef.current.add(voice)
-    window.setTimeout(() => voicesRef.current.delete(voice), 950)
+    window.setTimeout(() => voicesRef.current.delete(voice), voice.durationMs ?? 950)
   }, [])
 
   useEffect(() => {
@@ -141,8 +146,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unlock = () => {
-      unlockedRef.current = true
-      ensureAudio()
+      unlockAudio()
     }
     const onClick = (event: MouseEvent) => {
       const target = event.target
@@ -176,7 +180,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('keydown', onKeyDown)
       stopVoices()
     }
-  }, [ensureAudio, playSound, stopVoices])
+  }, [unlockAudio, playSound, stopVoices])
 
   const setEnabled = useCallback((value: boolean) => setEnabledState(value), [])
   const setVolume = useCallback((value: number) => setVolumeState(Math.max(0, Math.min(1, value))), [])
@@ -187,7 +191,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   }, [stopVoices])
 
   return (
-    <SoundContext.Provider value={{ enabled: enabledState, setEnabled, volume: volumeState, setVolume, playSound, setAppMuted }}>
+    <SoundContext.Provider value={{ enabled: enabledState, setEnabled, volume: volumeState, setVolume, playSound, unlockAudio, setAppMuted }}>
       {children}
     </SoundContext.Provider>
   )

@@ -39,7 +39,7 @@ const NAV_ITEMS: { id: Tab; labelKey: string; icon: LucideIcon }[] = [
 
 function MainContent() {
   const { t } = useTranslation()
-  const { setAppMuted, playSound } = useSoundEffects()
+  const { setAppMuted } = useSoundEffects()
   const tourPreview = import.meta.env.DEV && new URLSearchParams(window.location.search).has('tourDemo')
   const [tab, setTab] = useState<Tab>('inventory')
   const [expirationMode, setExpirationMode] = useState<ExpirationMode>('all')
@@ -51,14 +51,6 @@ function MainContent() {
   const [tourOpen, setTourOpen] = useState(false)
 
   useEffect(() => setAppMuted(tourOpen), [tourOpen, setAppMuted])
-
-  useEffect(() => {
-    if (!introActive) return
-    playSound('intro')
-    // Failsafe: the page becomes fully interactive even if an animation is interrupted.
-    const timeout = window.setTimeout(() => setIntroActive(false), 6800)
-    return () => window.clearTimeout(timeout)
-  }, [introActive, playSound])
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
