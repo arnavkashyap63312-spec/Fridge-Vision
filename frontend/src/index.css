@@ -448,7 +448,7 @@ textarea {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   Opening intro — branch wordmark, hinged-wing birds, gravity drop
+   Opening intro — branch wordmark and gravity drop
    ───────────────────────────────────────────────────────────── */
 
 /* The app background and corner leaves stay visible behind the transparent
@@ -474,18 +474,11 @@ textarea {
   margin-inline: auto;
 }
 
-.fv-intro-wordmark-svg,
-.fv-intro-birds-svg {
+.fv-intro-wordmark-svg {
   display: block;
   width: 100%;
   height: auto;
   overflow: visible;
-}
-
-.fv-intro-birds-svg {
-  position: absolute;
-  inset: 0 0 auto 0;
-  pointer-events: none;
 }
 
 /* Branches, leaves and quote share one wrapper so they fall as one piece. */
@@ -545,94 +538,6 @@ textarea {
 @keyframes fv-intro-quote-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-/* Birds: flight path, hinged wings, and small head turns while resting. */
-.fv-intro-bird-flight {
-  transform-box: fill-box;
-  transform-origin: 50% 55%;
-  animation: fv-intro-bird-flight var(--bird-duration, 2.8s) linear var(--bird-delay, 0s) both;
-  will-change: transform;
-}
-
-@keyframes fv-intro-bird-flight {
-  0% {
-    transform: translate(var(--from-x), var(--from-y)) rotate(var(--from-r));
-    animation-timing-function: cubic-bezier(0.22, 0.06, 0.32, 0.98);
-  }
-  12% {
-    transform: translate(var(--m1-x), var(--m1-y)) rotate(var(--m1-r));
-    animation-timing-function: cubic-bezier(0.3, 0.02, 0.4, 0.98);
-  }
-  26% {
-    transform: translate(var(--m2-x), var(--m2-y)) rotate(var(--m2-r));
-    animation-timing-function: cubic-bezier(0.25, 0.1, 0.4, 1);
-  }
-  42% {
-    transform: translate(0px, 0px) rotate(0deg);
-    animation-timing-function: linear;
-  }
-  64% {
-    transform: translate(0px, 0px) rotate(0deg);
-    animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.5);
-  }
-  68% {
-    transform: translate(var(--lift-x), var(--lift-y)) rotate(var(--lift-r));
-    animation-timing-function: cubic-bezier(0.22, 0.08, 0.4, 1);
-  }
-  82% {
-    transform: translate(var(--m3-x), var(--m3-y)) rotate(var(--m3-r));
-    animation-timing-function: cubic-bezier(0.3, 0.05, 0.5, 1);
-  }
-  100% {
-    transform: translate(var(--to-x), var(--to-y)) rotate(var(--to-r));
-  }
-}
-
-.fv-intro-bird-wing {
-  transform-box: fill-box;
-  transform-origin: 100% 100%;
-  animation: fv-intro-bird-wing var(--bird-duration, 2.8s) ease-in-out var(--bird-delay, 0s) both;
-  will-change: transform;
-}
-
-@keyframes fv-intro-bird-wing {
-  0% { transform: rotate(10deg) scale(1); }
-  4.5% { transform: rotate(34deg) scale(1); }
-  9.5% { transform: rotate(-38deg) scale(1); }
-  14.5% { transform: rotate(34deg) scale(1); }
-  19% { transform: rotate(-38deg) scale(1); }
-  23% { transform: rotate(34deg) scale(1); }
-  26.5% { transform: rotate(-38deg) scale(1); }
-  30.5% { transform: rotate(-3deg) scale(1); }
-  37% { transform: rotate(-6deg) scale(0.97); }
-  42% { transform: rotate(-54deg) scale(0.78, 0.62); }
-  64% { transform: rotate(-54deg) scale(0.78, 0.62); }
-  67% { transform: rotate(18deg) scale(0.94); }
-  70% { transform: rotate(-38deg) scale(1); }
-  73.5% { transform: rotate(34deg) scale(1); }
-  77% { transform: rotate(-38deg) scale(1); }
-  80.5% { transform: rotate(34deg) scale(1); }
-  84% { transform: rotate(-38deg) scale(1); }
-  87.5% { transform: rotate(34deg) scale(1); }
-  91% { transform: rotate(-38deg) scale(1); }
-  94.5% { transform: rotate(34deg) scale(1); }
-  98% { transform: rotate(-10deg) scale(1); }
-  100% { transform: rotate(8deg) scale(1); }
-}
-
-.fv-intro-bird-head {
-  transform-box: fill-box;
-  transform-origin: 50% 80%;
-  animation: fv-intro-bird-head var(--bird-duration, 2.8s) ease-in-out var(--bird-delay, 0s) both;
-}
-
-@keyframes fv-intro-bird-head {
-  0%, 42% { transform: rotate(0deg); }
-  46% { transform: rotate(-5deg); }
-  51% { transform: rotate(-5deg); }
-  56% { transform: rotate(4deg); }
-  61%, 100% { transform: rotate(0deg); }
 }
 
 /* Subtle fade-in for page switches & collapsible content */
@@ -1599,10 +1504,6 @@ textarea {
   .fv-intro-stage .fv-intro-drop {
     opacity: 1 !important;
     transform: none !important;
-  }
-
-  .fv-intro-stage .fv-intro-birds-svg {
-    display: none !important;
   }
 
   .animate-fade-in,

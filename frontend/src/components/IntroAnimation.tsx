@@ -1,8 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  BIRDS,
-  BIRD_STYLES,
   GLYPHS,
   INTRO_DONE_MS,
   INTRO_VIEWBOX,
@@ -14,147 +12,7 @@ import {
   STEM_START,
   WORD_X,
   WORD_Y,
-  type BirdSpec,
 } from './introArt'
-
-function Bird({ spec }: { spec: BirdSpec }) {
-  const colors = BIRD_STYLES[spec.variant]
-
-  return (
-    <g transform={`translate(${spec.x} ${spec.y})`}>
-      <g
-        className="fv-intro-bird-flight"
-        style={
-          {
-            '--bird-delay': spec.delay,
-            '--bird-duration': spec.duration,
-            '--from-x': spec.fromX,
-            '--from-y': spec.fromY,
-            '--from-r': spec.fromR,
-            '--m1-x': spec.m1X,
-            '--m1-y': spec.m1Y,
-            '--m1-r': spec.m1R,
-            '--m2-x': spec.m2X,
-            '--m2-y': spec.m2Y,
-            '--m2-r': spec.m2R,
-            '--lift-x': spec.liftX,
-            '--lift-y': spec.liftY,
-            '--lift-r': spec.liftR,
-            '--m3-x': spec.m3X,
-            '--m3-y': spec.m3Y,
-            '--m3-r': spec.m3R,
-            '--to-x': spec.toX,
-            '--to-y': spec.toY,
-            '--to-r': spec.toR,
-          } as CSSProperties
-        }
-      >
-        <g transform={`scale(${spec.scaleX} ${spec.scaleY})`}>
-          {/* tail feathers */}
-          <path
-            d="M-18 -33 C-31 -41 -42 -38 -36 -31 C-43 -26 -37 -20 -19 -25 Z"
-            fill={colors.wing}
-            stroke="rgba(46,51,42,0.24)"
-            strokeWidth="1"
-            strokeLinejoin="round"
-          />
-
-          {/* far wing, tucked behind the body and hinged at the shoulder */}
-          <g transform="translate(-7 -35)">
-            <g className="fv-intro-bird-wing">
-              <path
-                d="M0 0 C-11 -12 -29 -29 -48 -35 C-57 -38 -62 -32 -55 -25 C-41 -11 -21 -3 0 0 Z"
-                fill={colors.wingDark}
-                stroke="rgba(46,51,42,0.2)"
-                strokeWidth="1"
-                strokeLinejoin="round"
-              />
-            </g>
-          </g>
-
-          {/* legs and small feet */}
-          <path
-            d="M-6 -18 L-6 -3 M-6 -3 l-5 3 M-6 -3 l5 3 M7 -18 L7 -2 M7 -2 l-5 3 M7 -2 l5 3"
-            fill="none"
-            stroke="#B98874"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-          />
-
-          {/* soft rounded body */}
-          <ellipse
-            cx="0"
-            cy="-31"
-            rx="23"
-            ry="17"
-            fill={colors.body}
-            stroke="rgba(46,51,42,0.24)"
-            strokeWidth="1.3"
-          />
-          <ellipse cx="4" cy="-28" rx="14" ry="11" fill={colors.belly} opacity="0.88" />
-
-          {/* head */}
-          <g transform="translate(15 -45)">
-            <g className="fv-intro-bird-head">
-              <path
-                d="M-1 -12 C-3 -19 2 -21 4 -13"
-                fill="none"
-                stroke={colors.wing}
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-              <circle
-                cx="0"
-                cy="0"
-                r="12.5"
-                fill={colors.body}
-                stroke="rgba(46,51,42,0.24)"
-                strokeWidth="1.3"
-              />
-              <circle cx="5" cy="-2.5" r="2.2" fill="#2B3027" />
-              <circle cx="5.7" cy="-3.2" r="0.7" fill="#F8F4EA" />
-              <path
-                d="M11 -1 L21 2 L11 6 Z"
-                fill="#D9A45D"
-                stroke="#B6854A"
-                strokeWidth="0.8"
-                strokeLinejoin="round"
-              />
-              <ellipse cx="6" cy="4" rx="2.6" ry="1.8" fill="var(--blush)" opacity="0.5" />
-            </g>
-          </g>
-
-          {/* near wing, hinged at the shoulder */}
-          <g transform="translate(-1 -38)">
-            <g className="fv-intro-bird-wing">
-              <path
-                d="M0 0 C-11 -12 -29 -29 -48 -35 C-57 -38 -62 -32 -55 -25 C-41 -11 -21 -3 0 0 Z"
-                fill={colors.wing}
-                stroke="rgba(46,51,42,0.24)"
-                strokeWidth="1.1"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M-6 -5 C-19 -15 -34 -25 -49 -30"
-                fill="none"
-                stroke="rgba(46,51,42,0.28)"
-                strokeWidth="0.85"
-                strokeLinecap="round"
-              />
-              <path
-                d="M-6 -2 C-18 -8 -31 -14 -43 -16"
-                fill="none"
-                stroke="rgba(46,51,42,0.24)"
-                strokeWidth="0.75"
-                strokeLinecap="round"
-              />
-            </g>
-          </g>
-        </g>
-      </g>
-    </g>
-  )
-}
 
 export default function IntroAnimation({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation()
@@ -316,16 +174,6 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
             </p>
           </div>
 
-          <svg
-            className="fv-intro-birds-svg"
-            viewBox={INTRO_VIEWBOX}
-            fill="none"
-            aria-hidden="true"
-          >
-            {BIRDS.map((bird, index) => (
-              <Bird key={index} spec={bird} />
-            ))}
-          </svg>
         </div>
       </div>
 
