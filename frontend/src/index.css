@@ -448,228 +448,191 @@ textarea {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   Opening intro — branch wordmark, falling leaves, small birds
-   Timeline is a single 6s pass so all layers stay in sync.
+   Opening intro — branch wordmark, hinged-wing birds, gravity drop
    ───────────────────────────────────────────────────────────── */
 
-.fv-app-awaiting-intro {
-  opacity: 0;
-  pointer-events: none;
-  animation: fv-app-reveal 0.55s ease-out 5.4s both;
+/* The app background and corner leaves stay visible behind the transparent
+   intro stage; only the page content fades in once the intro finishes. */
+.fv-app-content {
+  opacity: 1;
+  transition: opacity 0.34s ease;
 }
 
-@keyframes fv-app-reveal {
-  from { opacity: 0; }
-  to { opacity: 1; }
+.fv-app-awaiting-intro .fv-app-content {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .fv-intro-stage {
-  opacity: 1;
-  transition: opacity 0.45s ease;
+  user-select: none;
 }
 
-.fv-intro-stage.fv-intro-exit {
-  opacity: 0;
-}
-
-.fv-intro-scene-svg {
-  display: block;
+.fv-intro-scene {
+  position: relative;
   width: 100%;
-  max-width: min(920px, 110vh);
+  max-width: min(940px, 118vh);
   margin-inline: auto;
 }
 
-@keyframes fv-intro-draw {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
+.fv-intro-wordmark-svg,
+.fv-intro-birds-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
 
-.fv-intro-vine,
-.fv-intro-letter-path {
+.fv-intro-birds-svg {
+  position: absolute;
+  inset: 0 0 auto 0;
+  pointer-events: none;
+}
+
+/* Branches, leaves and quote share one wrapper so they fall as one piece. */
+.fv-intro-drop {
+  position: relative;
+  will-change: transform;
+  animation: fv-intro-gravity 0.95s cubic-bezier(0.5, 0.02, 0.86, 0.5) 5.35s both;
+}
+
+@keyframes fv-intro-gravity {
+  from { transform: translate3d(0, 0, 0); }
+  to {
+    transform: translate3d(0, calc(100vh + 520px), 0);
+    transform: translate3d(0, calc(100dvh + 520px), 0);
+  }
+}
+
+/* Same growth motion as the corner branches: the mask stroke draws each
+   tapered twig along its centerline. */
+.fv-intro-stem-mask {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: fv-intro-draw 0.8s cubic-bezier(0.28, 0.62, 0.24, 1) var(--draw-delay, 0s) both;
+  animation: fv-stem-draw 0.56s cubic-bezier(0.2, 0.7, 0.25, 1) var(--stem-delay, 0s) both;
 }
 
-.fv-intro-letter-dot {
+.fv-intro-branch-bud {
+  opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
+  animation: fv-intro-bud-in 0.36s cubic-bezier(0.2, 0.72, 0.24, 1) var(--bud-delay, 0s) both;
+}
+
+@keyframes fv-intro-bud-in {
+  from { opacity: 0; scale: 0.35; }
+  to { opacity: 1; scale: 1; }
+}
+
+.fv-intro-branch-leaf {
   opacity: 0;
-  animation: fv-intro-dot-in 0.32s cubic-bezier(0.22, 0.68, 0.24, 1) var(--dot-delay, 1s) both;
-}
-
-@keyframes fv-intro-dot-in {
-  from { opacity: 0; transform: scale(0.2); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-.fv-intro-letter-leaf {
   transform-box: fill-box;
-  transform-origin: 0% 50%;
-  opacity: 0;
-  animation: fv-intro-leaf-unfurl 0.46s cubic-bezier(0.22, 0.68, 0.24, 1) var(--leaf-delay, 1.2s) both;
+  transform-origin: 0 50%;
+  animation:
+    fv-leaf-unfurl 0.48s cubic-bezier(0.2, 0.72, 0.24, 1) var(--leaf-delay, 0s) both,
+    fv-leaf-sway 7s ease-in-out calc(var(--leaf-delay, 0s) + 0.7s) infinite alternate;
 }
 
-@keyframes fv-intro-leaf-unfurl {
-  from { opacity: 0; transform: scale(0.18, 0.5) rotate(-12deg); }
-  to { opacity: 1; transform: scale(1) rotate(0deg); }
-}
-
-.fv-intro-branches {
-  transform-box: view-box;
-  transform-origin: 450px 210px;
-  animation: fv-intro-branches-motion 6s cubic-bezier(0.34, 0.06, 0.3, 1) both;
-}
-
-@keyframes fv-intro-branches-motion {
-  0%, 47% { transform: translateY(0) rotate(0deg) scale(1); }
-  62% { transform: translateY(108px) rotate(-1.6deg) scale(0.965); }
-  79.5% { transform: translateY(108px) rotate(-1.6deg) scale(0.965); }
-  91% { transform: translateY(0) rotate(0deg) scale(1); }
-  100% { transform: translateY(0) rotate(0deg) scale(1); }
-}
-
-.fv-intro-pile {
-  transform-box: view-box;
-  transform-origin: 450px 430px;
-  opacity: 0;
-  animation: fv-intro-pile-in 6s ease both;
-}
-
-@keyframes fv-intro-pile-in {
-  0%, 44% { opacity: 0; transform: translateY(-14px) scale(0.92); }
-  61% { opacity: 1; transform: translateY(0) scale(1); }
-  87% { opacity: 1; transform: translateY(0) scale(1); }
-  96%, 100% { opacity: 0; transform: translateY(-6px) scale(0.98); }
-}
-
-.fv-intro-drift-leaf {
-  animation: fv-intro-drift 6s cubic-bezier(0.36, 0.06, 0.28, 1) both;
-}
-
-@keyframes fv-intro-drift {
-  0%, 45% {
-    opacity: 0;
-    transform: translate(var(--sx), var(--sy)) rotate(0deg);
-  }
-  49% { opacity: 0.9; }
-  62% {
-    opacity: 0.86;
-    transform: translate(var(--mx), var(--my)) rotate(var(--spin));
-  }
-  78% {
-    opacity: 0.82;
-    transform: translate(var(--mx), var(--my)) rotate(var(--spin));
-  }
-  91% {
-    opacity: 0.45;
-    transform: translate(var(--sx), var(--sy)) rotate(0deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--sx), var(--sy)) rotate(0deg);
-  }
+@keyframes fv-leaf-sway {
+  from { rotate: 0deg; }
+  to { rotate: 1deg; }
 }
 
 .fv-intro-quote {
   opacity: 0;
-  animation: fv-intro-quote 6s ease-in-out both;
+  animation: fv-intro-quote-in 0.55s ease-out 1.75s both;
 }
 
-@keyframes fv-intro-quote {
-  0%, 25.5% { opacity: 0; transform: translateY(9px); }
-  36.5% { opacity: 1; transform: translateY(0); }
-  47% { opacity: 1; transform: translateY(0); }
-  61% { opacity: 0; transform: translateY(44px) rotate(-1deg); }
-  100% { opacity: 0; transform: translateY(44px) rotate(-1deg); }
+@keyframes fv-intro-quote-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
+/* Birds: flight path, hinged wings, and small head turns while resting. */
 .fv-intro-bird-flight {
-  opacity: 0;
-  animation: fv-intro-bird-flight 6s ease-in-out var(--bird-delay, 0s) both;
+  transform-box: fill-box;
+  transform-origin: 50% 55%;
+  animation: fv-intro-bird-flight var(--bird-duration, 2.8s) linear var(--bird-delay, 0s) both;
+  will-change: transform;
 }
 
 @keyframes fv-intro-bird-flight {
-  0%, 52% {
-    opacity: 0;
+  0% {
     transform: translate(var(--from-x), var(--from-y)) rotate(var(--from-r));
+    animation-timing-function: cubic-bezier(0.22, 0.06, 0.32, 0.98);
   }
-  53.5% {
-    opacity: 1;
-    transform: translate(var(--from-x), var(--from-y)) rotate(var(--from-r));
+  12% {
+    transform: translate(var(--m1-x), var(--m1-y)) rotate(var(--m1-r));
+    animation-timing-function: cubic-bezier(0.3, 0.02, 0.4, 0.98);
   }
-  69.5% {
-    opacity: 1;
+  26% {
+    transform: translate(var(--m2-x), var(--m2-y)) rotate(var(--m2-r));
+    animation-timing-function: cubic-bezier(0.25, 0.1, 0.4, 1);
+  }
+  42% {
     transform: translate(0px, 0px) rotate(0deg);
+    animation-timing-function: linear;
   }
-  78.5% {
-    opacity: 1;
+  64% {
     transform: translate(0px, 0px) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.5);
   }
-  89% {
-    opacity: 1;
+  68% {
+    transform: translate(var(--lift-x), var(--lift-y)) rotate(var(--lift-r));
+    animation-timing-function: cubic-bezier(0.22, 0.08, 0.4, 1);
+  }
+  82% {
+    transform: translate(var(--m3-x), var(--m3-y)) rotate(var(--m3-r));
+    animation-timing-function: cubic-bezier(0.3, 0.05, 0.5, 1);
+  }
+  100% {
     transform: translate(var(--to-x), var(--to-y)) rotate(var(--to-r));
   }
-  90.5%, 100% {
-    opacity: 0;
-    transform: translate(var(--to-x), var(--to-y)) rotate(var(--to-r));
-  }
-}
-
-.fv-intro-bird-hop {
-  animation: fv-intro-bird-hop 6s ease-in-out var(--bird-delay, 0s) both;
-}
-
-@keyframes fv-intro-bird-hop {
-  0%, 69.5% { transform: translateY(0); }
-  71.5% { transform: translateY(-3.2px); }
-  74%, 100% { transform: translateY(0); }
 }
 
 .fv-intro-bird-wing {
   transform-box: fill-box;
-  transform-origin: 20% 25%;
-  animation: fv-intro-bird-wing 6s ease-in-out var(--bird-delay, 0s) both;
+  transform-origin: 100% 100%;
+  animation: fv-intro-bird-wing var(--bird-duration, 2.8s) ease-in-out var(--bird-delay, 0s) both;
+  will-change: transform;
 }
 
 @keyframes fv-intro-bird-wing {
-  0%, 52% { transform: rotate(0deg); }
-  53.5% { transform: rotate(-34deg); }
-  55% { transform: rotate(-6deg); }
-  56.5% { transform: rotate(-34deg); }
-  58% { transform: rotate(-6deg); }
-  59.5% { transform: rotate(-34deg); }
-  61% { transform: rotate(-6deg); }
-  62.5% { transform: rotate(-34deg); }
-  64% { transform: rotate(-6deg); }
-  65.5% { transform: rotate(-34deg); }
-  67% { transform: rotate(-6deg); }
-  68.5% { transform: rotate(-34deg); }
-  70% { transform: rotate(0deg); }
-  78.5% { transform: rotate(0deg); }
-  80% { transform: rotate(-34deg); }
-  81.5% { transform: rotate(-6deg); }
-  83% { transform: rotate(-34deg); }
-  84.5% { transform: rotate(-6deg); }
-  86% { transform: rotate(-34deg); }
-  87.5% { transform: rotate(-6deg); }
-  88.5% { transform: rotate(-34deg); }
-  89.5% { transform: rotate(0deg); }
-  100% { transform: rotate(0deg); }
+  0% { transform: rotate(10deg) scale(1); }
+  4.5% { transform: rotate(34deg) scale(1); }
+  9.5% { transform: rotate(-38deg) scale(1); }
+  14.5% { transform: rotate(34deg) scale(1); }
+  19% { transform: rotate(-38deg) scale(1); }
+  23% { transform: rotate(34deg) scale(1); }
+  26.5% { transform: rotate(-38deg) scale(1); }
+  30.5% { transform: rotate(-3deg) scale(1); }
+  37% { transform: rotate(-6deg) scale(0.97); }
+  42% { transform: rotate(-54deg) scale(0.78, 0.62); }
+  64% { transform: rotate(-54deg) scale(0.78, 0.62); }
+  67% { transform: rotate(18deg) scale(0.94); }
+  70% { transform: rotate(-38deg) scale(1); }
+  73.5% { transform: rotate(34deg) scale(1); }
+  77% { transform: rotate(-38deg) scale(1); }
+  80.5% { transform: rotate(34deg) scale(1); }
+  84% { transform: rotate(-38deg) scale(1); }
+  87.5% { transform: rotate(34deg) scale(1); }
+  91% { transform: rotate(-38deg) scale(1); }
+  94.5% { transform: rotate(34deg) scale(1); }
+  98% { transform: rotate(-10deg) scale(1); }
+  100% { transform: rotate(8deg) scale(1); }
 }
 
 .fv-intro-bird-head {
   transform-box: fill-box;
-  transform-origin: center;
-  animation: fv-intro-bird-head 6s ease-in-out var(--bird-delay, 0s) both;
+  transform-origin: 50% 80%;
+  animation: fv-intro-bird-head var(--bird-duration, 2.8s) ease-in-out var(--bird-delay, 0s) both;
 }
 
 @keyframes fv-intro-bird-head {
-  0%, 69% { transform: rotate(0deg); }
-  72% { transform: rotate(-7deg); }
-  75% { transform: rotate(4deg); }
-  78% { transform: rotate(0deg); }
-  100% { transform: rotate(0deg); }
+  0%, 42% { transform: rotate(0deg); }
+  46% { transform: rotate(-5deg); }
+  51% { transform: rotate(-5deg); }
+  56% { transform: rotate(4deg); }
+  61%, 100% { transform: rotate(0deg); }
 }
 
 /* Subtle fade-in for page switches & collapsible content */
@@ -1602,8 +1565,11 @@ textarea {
     transition: none !important;
   }
 
-  .fv-app-awaiting-intro {
-    animation: none !important;
+  .fv-app-content {
+    transition: none !important;
+  }
+
+  .fv-app-awaiting-intro .fv-app-content {
     opacity: 1 !important;
     pointer-events: auto !important;
   }
@@ -1614,28 +1580,29 @@ textarea {
     transition: none !important;
   }
 
-  .fv-intro-stage .fv-intro-vine,
-  .fv-intro-stage .fv-intro-letter-path {
+  .fv-intro-stage [mask] {
+    mask: none !important;
+  }
+
+  .fv-intro-stage .fv-intro-stem-mask {
     stroke-dasharray: none !important;
     stroke-dashoffset: 0 !important;
   }
 
-  .fv-intro-stage .fv-intro-letter-dot,
-  .fv-intro-stage .fv-intro-letter-leaf,
+  .fv-intro-stage .fv-intro-branch-bud,
+  .fv-intro-stage .fv-intro-branch-leaf,
   .fv-intro-stage .fv-intro-quote {
     opacity: 1 !important;
     transform: none !important;
   }
 
-  .fv-intro-stage .fv-intro-pile,
-  .fv-intro-stage .fv-intro-branches,
-  .fv-intro-stage .fv-intro-drift-leaf {
+  .fv-intro-stage .fv-intro-drop {
     opacity: 1 !important;
     transform: none !important;
   }
 
-  .fv-intro-stage .fv-intro-bird-flight {
-    opacity: 0 !important;
+  .fv-intro-stage .fv-intro-birds-svg {
+    display: none !important;
   }
 
   .animate-fade-in,
