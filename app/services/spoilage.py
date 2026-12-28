@@ -115,7 +115,50 @@ _DAIRY_EGG_TERMS = {
     "custard",
     "pudding",
     "cheesecake",
+    "butter",
+    "ghee",
+    "curd",
+    "paneer",
+    "parmesan",
+    "parmigiano",
+    "gouda",
+    "swiss",
+    "provolone",
+    "mascarpone",
+    "halloumi",
+    "camembert",
+    "roquefort",
+    "gorgonzola",
+    "pecorino",
+    "manchego",
 }
+
+# Plant-based "milk", "yogurt", "butter" and "cheese" names are not dairy or
+# eggs even when FoodKeeper groups them under "Dairy Products & Eggs".
+_NON_DAIRY_ALTERNATIVE_PHRASES = (
+    "almond milk", "almondmilk", "oat milk", "oatmilk", "soy milk", "soymilk",
+    "coconut milk", "coconutmilk", "coconut cream", "rice milk", "ricemilk",
+    "cashew milk", "cashewmilk", "hemp milk", "pea milk", "hazelnut milk",
+    "macadamia milk", "plant milk", "plant-based milk", "nondairy milk",
+    "non-dairy milk", "dairy-free milk", "vegan milk",
+    "coconut yogurt", "soy yogurt", "almond yogurt", "oat yogurt",
+    "cashew yogurt", "plant yogurt", "plant-based yogurt", "nondairy yogurt",
+    "non-dairy yogurt", "dairy-free yogurt", "vegan yogurt",
+    "peanut butter", "almond butter", "cashew butter", "walnut butter",
+    "pecan butter", "pistachio butter", "hazelnut butter", "macadamia butter",
+    "nut butter", "seed butter", "sunflower butter", "pumpkin seed butter",
+    "apple butter", "cocoa butter", "shea butter", "plant butter",
+    "plant-based butter", "nondairy butter", "non-dairy butter",
+    "dairy-free butter", "vegan butter", "margarine",
+    "butter beans", "butter bean", "butterhead lettuce", "butter lettuce",
+    "vegan cheese", "plant cheese", "plant-based cheese", "nondairy cheese",
+    "non-dairy cheese", "dairy-free cheese", "cashew cheese", "nut cheese",
+    "leche de almendra", "leche de almendras", "leche de soja",
+    "leche de coco", "leche de avena", "lait d'amande", "lait de soja",
+    "lait de coco", "lait d'avoine", "yogur de coco", "yaourt de coco",
+    "mantequilla de maní", "mantequilla de cacahuete",
+    "beurre de cacahuète", "beurre d'arachide", "椰子酸奶",
+)
 _HIGH_RISK_PREPARED_TERMS = {
     "hummus",
     "tofu",
@@ -128,7 +171,17 @@ _HIGH_RISK_PREPARED_TERMS = {
     "meal",
 }
 _CUT_PRODUCE_TERMS = {"cut", "sliced", "shredded", "diced"}
-_LOW_RISK_HINTS = {"bread", "bagel", "muffin", "cracker", "cereal", "pasta", "rice"}
+_LOW_RISK_HINTS = {
+    "bread", "bagel", "muffin", "cracker", "crackers", "cereal", "pasta",
+    "rice", "wheat", "toast", "baguette", "tortilla", "wrap",
+}
+_NON_MEAT_ALTERNATIVE_PHRASES = (
+    "veggie burger", "vegetarian burger", "plant burger", "plant-based burger",
+    "vegan burger", "impossible burger", "beyond burger", "black bean burger",
+    "veggie sausage", "vegetarian sausage", "plant-based sausage", "vegan sausage",
+    "veggie meat", "plant-based meat", "meatless", "meat substitute",
+    "meat alternative", "faux meat", "tofurky", "veggie dog", "veggie hot dog",
+)
 
 
 def _words(value: object) -> set:
@@ -136,6 +189,49 @@ def _words(value: object) -> set:
     text = re.sub(r"['’]", "", text)
     text = re.sub(r"[^a-z0-9]+", " ", text)
     return {word for word in text.split() if word}
+
+
+def _normalized_phrase_text(value: object) -> str:
+    text = str(value or "").lower().replace("’", "'")
+    text = re.sub(r"['’]", "", text)
+    text = re.sub(r"[^\w]+", " ", text, flags=re.UNICODE)
+    return f" {text.strip()} "
+
+
+def _phrase_in_text(normalized_text: str, phrase: str) -> bool:
+    cleaned = _normalized_phrase_text(phrase).strip()
+    return bool(cleaned) and f" {cleaned} " in normalized_text
+
+
+def _matches_phrase_list(text: object, phrases: tuple) -> bool:
+    normalized = _normalized_phrase_text(text)
+    compact = normalized.replace(" ", "")
+    for phrase in phrases:
+        cleaned = _normalized_phrase_text(phrase).strip()
+        if not cleaned:
+            continue
+        if f" {cleaned} " in normalized:
+            return True
+        # Handle compound spellings such as "Almondmilk".
+        if " " in cleaned and cleaned.replace(" ", "") in compact:
+            return True
+    return False
+
+
+def _is_non_dairy_alternative(text: object) -> bool:
+    return _matches_phrase_list(text, _NON_DAIRY_ALTERNATIVE_PHRASES)
+
+
+def _contains_localized_term(lowered: str, term: str) -> bool:
+    if not term:
+        return False
+    # CJK and Devanagari terms are often compounded without spaces.
+    if any(
+        "\u0900" <= ch <= "\u097f" or "\u4e00" <= ch <= "\u9fff"
+        for ch in term
+    ):
+        return term in lowered
+    return re.search(rf"(?<!\w){re.escape(term)}(?!\w)", lowered) is not None
 
 
 def _foodkeeper_category(foodkeeper_id: Optional[int], item_name: str) -> str:
@@ -193,7 +289,7 @@ def _localized_food_words(text: str) -> set:
     lowered = str(text or "").lower()
     words = set()
     for english, terms in _LOCALIZED_FOOD_TERMS:
-        if any(term in lowered for term in terms):
+        if any(_contains_localized_term(lowered, term) for term in terms):
             if english == "fish":
                 words.add("fish")
             elif english == "meat or poultry":
@@ -202,13 +298,21 @@ def _localized_food_words(text: str) -> set:
                 words.update({"leftover", "cooked"})
             elif english == "dairy or eggs":
                 words.add("milk")
+                if any(
+                    _contains_localized_term(lowered, term)
+                    for term in (
+                        "egg", "eggs", "oeuf", "œuf", "huevo", "huevos",
+                        "अंडा", "अंडे", "鸡蛋", "雞蛋", "蛋",
+                    )
+                ):
+                    words.add("egg")
     if _has_cut_term(lowered):
         words.add("cut")
     return words
 
 
 def _has_cut_term(lowered: str) -> bool:
-    return any(term in lowered for term in _CUT_PRODUCE_LOCALIZED)
+    return any(_contains_localized_term(lowered, term) for term in _CUT_PRODUCE_LOCALIZED)
 
 
 def classify_risk(
@@ -222,18 +326,22 @@ def classify_risk(
     High-risk foods include meat, poultry, seafood, leftovers/prepared foods,
     dairy/eggs, and other perishable prepared foods.
     """
+    item_text = " ".join(str(part or "") for part in (item_name, name_en))
     words = _words(item_name) | _words(name_en)
     # Normalize common non-English food words when no canonical English name exists.
-    words |= _localized_food_words(" ".join(str(part or "") for part in (item_name, name_en)))
+    words |= _localized_food_words(item_text)
     category_lower = str(category or "").strip().lower()
     fk_category = _foodkeeper_category(foodkeeper_id, item_name)
     fk_lower = fk_category.lower()
+    normalized_text = _normalized_phrase_text(item_text)
+    item_lower = str(item_name or "").lower()
 
-    # Shelf-stable condiments such as oyster sauce, fish sauce, or chicken
-    # broth are not perishable seafood/meat just because of their name.
-    if _has_cut_term(str(item_name or "").lower()):
+    # Shelf-stable condiments such as oyster sauce, fish sauce, steak sauce,
+    # or chicken broth are not perishable seafood/meat just because of a word
+    # in their name.
+    if _has_cut_term(item_lower):
         words.add("cut")
-    if category_lower == "pantry" and not (
+    if not (
         words & {"leftover", "leftovers", "cooked", "prepared", "fresh"}
     ) and (words & {
         "sauce",
@@ -244,12 +352,19 @@ def classify_risk(
         "bouillon",
         "seasoning",
         "extract",
-    } or any(term in str(item_name or "").lower() for term in _CONDIMENT_RE)):
+        "dressing",
+        "vinaigrette",
+        "gravy",
+    } or any(term in item_lower for term in _CONDIMENT_RE)):
         return False, None
 
     if words & _SEAFOOD_TERMS or fk_lower == "seafood":
         return True, t("seafood")
-    if category_lower == "meat" or fk_lower in ("meat", "poultry"):
+    # Prefer the actual food name/FoodKeeper entry over the user-selected
+    # category: broad categories (especially a default "Dairy") are unreliable.
+    if not _matches_phrase_list(item_text, _NON_MEAT_ALTERNATIVE_PHRASES) and (
+        words & _MEAT_TERMS or fk_lower in ("meat", "poultry")
+    ):
         if any(
             term in " ".join(words)
             for term in ("leftover", "cooked", "roasted", "rotisserie", "salad")
@@ -278,15 +393,19 @@ def classify_risk(
         if category_lower not in ("pantry", "bakery", "beverage"):
             if words & {"pizza"}:
                 return True, t("leftovers or prepared food")
-    if (
-        category_lower == "dairy"
-        or words & _DAIRY_EGG_TERMS
+    if not _is_non_dairy_alternative(item_text) and (
+        words & _DAIRY_EGG_TERMS
+        or _phrase_in_text(normalized_text, "half and half")
         or fk_lower == "dairy products & eggs"
     ):
         if words & {"egg", "eggs"}:
             return True, t("eggs or dairy")
         return True, t("dairy or eggs")
-    if words & _CUT_PRODUCE_TERMS and category_lower in ("produce", "other"):
+    if (
+        words & _CUT_PRODUCE_TERMS
+        and category_lower not in ("pantry", "bakery", "beverage")
+        and not (words & _LOW_RISK_HINTS)
+    ):
         # Cut/sliced/shredded produce is higher risk, while sliced bread or
         # shredded wheat in bakery/pantry stays lower risk.
         return True, t("cut produce") if category_lower == "produce" else t("other high-risk perishable")

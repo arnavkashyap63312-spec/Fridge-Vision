@@ -24,7 +24,8 @@ interface Props {
 function emptyForm(): FridgeItemPayload {
   return {
     item_name: '',
-    category: CATEGORIES[0],
+    // Default to Other; Dairy is not a safe default for risk classification.
+    category: 'Other',
     quantity: 1,
     unit: 'items',
     package_size_quantity: null,

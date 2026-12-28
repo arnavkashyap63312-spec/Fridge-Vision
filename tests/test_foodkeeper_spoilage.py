@@ -206,6 +206,52 @@ class SpoilageClassificationTests(unittest.TestCase):
             high, label = spoilage.classify_risk(name, category)
             self.assertFalse(high, f"{name}: {label}")
 
+    def test_broad_category_alone_does_not_flag_non_dairy_foods(self):
+        chia_fk = foodkeeper.match_foodkeeper("Chia seeds", "Dairy")
+        self.assertIsNotNone(chia_fk)
+        cases = (
+            ("Chia seeds", "Dairy", None),
+            ("Chia seeds", "Dairy", chia_fk.entry.id),
+            ("Chia seeds", "Meat", None),
+            ("Chia seeds", "Other", None),
+            ("chia", "Dairy", None),
+            ("Almond milk", "Dairy", None),
+            ("Coconut Yogurt", "Dairy", 33),
+            ("Brekki Oatmeal", "Dairy", None),
+            ("Peanut butter", "Pantry", None),
+            ("Apple", "Dairy", None),
+            ("Fresas", "Meat", None),
+            ("Sliced Bread", "Other", None),
+            ("Fish sauce", "Other", None),
+            ("Steak sauce", "Other", None),
+            ("Veggie burger", "Meat", None),
+        )
+        for name, category, foodkeeper_id in cases:
+            high, label = spoilage.classify_risk(name, category, foodkeeper_id)
+            self.assertFalse(high, f"{name} ({category}): {label}")
+            self.assertIsNone(label)
+
+    def test_real_dairy_egg_meat_and_seafood_flag_without_relying_on_category(self):
+        cases = (
+            ("Milk", "Other", "dairy or eggs"),
+            ("Eggs", "Other", "eggs or dairy"),
+            ("Greek Yogurt", "Other", "dairy or eggs"),
+            ("Cheddar Cheese", "Other", "dairy or eggs"),
+            ("Butter", "Other", "dairy or eggs"),
+            ("Parmesan", "Other", "dairy or eggs"),
+            ("Chicken breast", "Other", "meat or poultry"),
+            ("Salmon", "Other", "seafood"),
+            ("Pollo", "Other", "meat or poultry"),
+            ("Huevos", "Other", "eggs or dairy"),
+            ("Queso", "Other", "dairy or eggs"),
+            ("Mantequilla", "Other", "dairy or eggs"),
+        )
+        for name, category, expected_label in cases:
+            with self.subTest(name=name):
+                high, label = spoilage.classify_risk(name, category)
+                self.assertTrue(high, name)
+                self.assertEqual(label, expected_label, name)
+
 
 class InventoryApiTests(unittest.TestCase):
     @classmethod
@@ -454,6 +500,43 @@ class InventoryApiTests(unittest.TestCase):
         self.assertTrue(hummus["expiration_is_estimated"])
         self.assertEqual(milk["expiration_date"], _iso(2))
         self.assertFalse(milk["expiration_is_estimated"])
+
+    def test_check_this_chia_seeds_in_dairy_category_is_not_high_risk(self):
+        created = self._post(
+            item_name="Chia seeds",
+            category="Dairy",
+            unit="bag",
+            storage_location="pantry",
+            added_date=_iso(-5),
+            expiration_date=_iso(-1),
+        ).json()
+        self.assertTrue(created["needs_check"])
+        self.assertFalse(created["is_high_risk"])
+        self.assertIsNone(created["risk_label"])
+
+        kept = self.client.post(
+            f"/api/v1/fridge-items/{created['id']}/check-actions",
+            json={"action": "keep_for_now"},
+        )
+        self.assertEqual(kept.status_code, 200, kept.text)
+
+    def test_check_this_real_dairy_is_high_risk_even_in_other_category(self):
+        created = self._post(
+            item_name="Greek Yogurt",
+            category="Other",
+            unit="tub",
+            added_date=_iso(-10),
+            expiration_date=_iso(-1),
+        ).json()
+        self.assertTrue(created["needs_check"])
+        self.assertTrue(created["is_high_risk"])
+        self.assertEqual(created["risk_label"], "dairy or eggs")
+
+        blocked = self.client.post(
+            f"/api/v1/fridge-items/{created['id']}/check-actions",
+            json={"action": "keep_for_now"},
+        )
+        self.assertEqual(blocked.status_code, 409)
 
     def test_check_this_high_risk_blocks_keep_and_supports_undo(self):
         expired = _iso(-1)
