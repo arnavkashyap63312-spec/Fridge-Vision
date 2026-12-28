@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { useAnimatedExit } from '../hooks/useAnimatedExit'
 import { GUIDED_TOUR_SELECTOR, markHowToSeen, skipAllHowTos } from '../utils/howTo'
@@ -23,8 +24,9 @@ export default function HowToTour({
   steps,
   storageKey,
   onClose,
-  ariaLabel = 'How-to guide',
+  ariaLabel,
 }: Props) {
+  const { t } = useTranslation()
   const [stepIndex, setStepIndex] = useState(0)
   const [direction, setDirection] = useState<'forward' | 'back'>('forward')
   const { closing, dismiss } = useAnimatedExit(onClose)
@@ -110,7 +112,7 @@ export default function HowToTour({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={ariaLabel}
+          aria-label={ariaLabel ?? t('howToUi.defaultAriaLabel')}
           data-howto-tour="active"
           className="fv-howto-card relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[430px] flex-col overflow-y-auto rounded-[22px] border border-line bg-surface p-4 text-ink shadow-[var(--shadow-modal)] sm:p-6"
         >
@@ -120,14 +122,14 @@ export default function HowToTour({
               onClick={dismissAll}
               className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3 py-2 text-xs font-medium text-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
-              Skip all
+              {t('howToUi.skipAll')}
             </button>
             <button
               type="button"
               onClick={finish}
               className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-xs font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
-              Skip
+              {t('howToUi.skip')}
             </button>
           </div>
 
@@ -153,7 +155,7 @@ export default function HowToTour({
                 {safeIndex > 0 ? (
                   <Button size="sm" variant="ghost" onClick={goBack}>
                     <ArrowLeft size={15} />
-                    <span>Back</span>
+                    <span>{t('howToUi.back')}</span>
                   </Button>
                 ) : null}
               </div>
@@ -161,7 +163,7 @@ export default function HowToTour({
               <div
                 className="flex items-center justify-center gap-1.5"
                 role="status"
-                aria-label={`Step ${safeIndex + 1} of ${total}`}
+                aria-label={t('howToUi.stepOf', { current: safeIndex + 1, total })}
               >
                 {steps.map((item, index) => (
                   <span
@@ -179,11 +181,11 @@ export default function HowToTour({
                 {isLast ? (
                   <Button size="sm" variant="primary" onClick={finish}>
                     <Check size={14} />
-                    <span>Got it</span>
+                    <span>{t('howToUi.gotIt')}</span>
                   </Button>
                 ) : (
                   <Button size="sm" variant="primary" onClick={goNext}>
-                    <span>Next</span>
+                    <span>{t('howToUi.next')}</span>
                     <ArrowRight size={15} />
                   </Button>
                 )}

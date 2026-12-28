@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+
 interface Props {
   score: number | null | undefined
   size?: number
@@ -19,6 +21,7 @@ function ringColor(score: number): string {
 }
 
 export default function ConfidenceRing({ score, size = 38 }: Props) {
+  const { t } = useTranslation()
   const hasScore = typeof score === 'number' && Number.isFinite(score)
   const clamped = hasScore ? Math.max(0, Math.min(100, Math.round(score))) : 0
   const strokeWidth = 3.2
@@ -28,8 +31,8 @@ export default function ConfidenceRing({ score, size = 38 }: Props) {
   const strokeColor = hasScore ? ringColor(clamped) : 'var(--border-strong)'
 
   const title = hasScore
-    ? `AI confidence: ${clamped}% (the AI's own guess, not a guarantee)`
-    : 'AI confidence: unknown (no score returned)'
+    ? t('confidenceRing.withScore', { score: clamped })
+    : t('confidenceRing.unknown')
 
   return (
     <div

@@ -9,8 +9,23 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { CATEGORIES, type AllowedCategory } from '../api/types'
+import i18n from '../i18n'
 
 const CATEGORY_SET = new Set<string>(CATEGORIES)
+
+const CATEGORY_LABEL_KEYS: Record<AllowedCategory, string> = {
+  Dairy: 'categoriesUi.dairy',
+  Produce: 'categoriesUi.produce',
+  Meat: 'categoriesUi.meat',
+  Bakery: 'categoriesUi.bakery',
+  Pantry: 'categoriesUi.pantry',
+  Beverage: 'categoriesUi.beverage',
+  Other: 'categoriesUi.other',
+}
+
+export function getCategoryLabel(cat?: string | null): string {
+  return i18n.t(CATEGORY_LABEL_KEYS[normalizeCategory(cat)])
+}
 
 export function normalizeCategory(cat?: string | null): AllowedCategory {
   const trimmed = (cat ?? '').trim()

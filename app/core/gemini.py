@@ -13,6 +13,7 @@ from google import genai
 from google.genai import types
 
 from app.core.config import settings
+from app.core.i18n import t
 from app.core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -23,29 +24,38 @@ _KEY_HEADER_RE = re.compile(
 )
 _KEY_TOKEN_RE = re.compile(r"\b(?:AQ\.[A-Za-z0-9._-]+|AIza[A-Za-z0-9._-]+)\b")
 
-_ERROR_RESPONSES = {
-    "quota": (429, "The AI limit has been reached. Please try again later."),
-    "timeout": (504, "The AI took too long to respond. Please try again."),
-    "temporary": (
-        503,
-        "The AI is temporarily unavailable. Please try again in a moment.",
-    ),
-    "auth": (
-        502,
-        "The AI service key was rejected. Check the server configuration.",
-    ),
-    "bad_request": (
-        502,
-        "The AI couldn't process that request. Please try again.",
-    ),
+_ERROR_MESSAGES = {
+    "quota": "The AI limit has been reached. Please try again later.",
+    "timeout": "The AI took too long to respond. Please try again.",
+    "temporary": "The AI is temporarily unavailable. Please try again in a moment.",
+    "auth": "The AI service key was rejected. Check the server configuration.",
+    "bad_request": "The AI couldn't process that request. Please try again.",
     "model_unavailable": (
-        502,
-        "The configured AI models are unavailable. Check the server configuration.",
+        "The configured AI models are unavailable. Check the server configuration."
     ),
-    "unknown": (
-        502,
-        "The AI couldn't complete that request. Please try again.",
-    ),
+    "unknown": "The AI couldn't complete that request. Please try again.",
+}
+
+_ERROR_STATUS = {
+    "quota": 429,
+    "timeout": 504,
+    "temporary": 503,
+    "auth": 502,
+    "bad_request": 502,
+    "model_unavailable": 502,
+    "unknown": 502,
+}
+
+
+def _error_response(reason: str) -> Tuple[int, str]:
+    key = reason if reason in _ERROR_MESSAGES else "unknown"
+    return _ERROR_STATUS[key], t(_ERROR_MESSAGES[key])
+
+
+# Kept for callers/tests that inspect the English catalog directly.
+_ERROR_RESPONSES = {
+    reason: (_ERROR_STATUS[reason], _ERROR_MESSAGES[reason])
+    for reason in _ERROR_MESSAGES
 }
 
 
@@ -130,7 +140,7 @@ def create_gemini_client() -> genai.Client:
         logger.error("Gemini client configuration failed | status=missing_key | message=%s", message)
         raise GeminiCallError(
             http_status=502,
-            detail="The AI service key is not configured. Check the server configuration.",
+            detail=t("The AI service key is not configured. Check the server configuration."),
             reason="auth",
             status_code=None,
             message=message,
@@ -247,7 +257,7 @@ def _invoke_with_timeout(call: Any, timeout_seconds: float) -> Any:
 
 
 def _build_call_error(reason: str, exc: BaseException) -> GeminiCallError:
-    http_status, detail = _ERROR_RESPONSES.get(reason, _ERROR_RESPONSES["unknown"])
+    http_status, detail = _error_response(reason)
     status_code, message = gemini_error_details(exc)
     return GeminiCallError(
         http_status=http_status,
@@ -423,20 +433,20 @@ def gemini_error_response(exc: BaseException) -> Tuple[int, str]:
         return exc.http_status, exc.detail
 
     if isinstance(exc, (TimeoutError, socket.timeout, httpx.TimeoutException)):
-        return _ERROR_RESPONSES["timeout"]
+        return _error_response("timeout")
 
     status_code, message = gemini_error_details(exc)
     reason = _classify_gemini_error(exc)
     if reason == "temporary":
         if status_code == 504:
-            return _ERROR_RESPONSES["timeout"]
-        return _ERROR_RESPONSES["temporary"]
+            return _error_response("timeout")
+        return _error_response("temporary")
     if reason == "model_unavailable":
-        return _ERROR_RESPONSES["model_unavailable"]
+        return _error_response("model_unavailable")
     if reason == "quota":
-        return _ERROR_RESPONSES["quota"]
+        return _error_response("quota")
     if reason == "auth":
-        return _ERROR_RESPONSES["auth"]
+        return _error_response("auth")
     if reason == "bad_request":
-        return _ERROR_RESPONSES["bad_request"]
-    return _ERROR_RESPONSES["unknown"]
+        return _error_response("bad_request")
+    return _error_response("unknown")

@@ -4,7 +4,15 @@ from enum import Enum
 
 
 class RecipeIngredient(BaseModel):
-    name: str = Field(description="Use the exact fridge item name when the ingredient comes from the fridge")
+    name: str = Field(description="Ingredient name in the user's language; use the exact fridge item name when it comes from the fridge")
+    name_en: Optional[str] = Field(
+        default=None,
+        description=(
+            "Canonical English ingredient name (e.g. 'milk', 'flour'). Always provide "
+            "this even when name is in another language; it is used for fridge "
+            "matching, unit conversions, density and dietary/allergy checks."
+        ),
+    )
     quantity: Optional[float] = None
     unit: Optional[str] = None
     optional: bool = False
@@ -61,6 +69,7 @@ class RecipeRequest(BaseModel):
     meal_type: Optional[str] = None
     dietary_filters: List[str] = []
     custom_exclude: List[str] = []
+    language: Optional[str] = None
     # RECIPE TODO 1: Add the 3 fields the user can send when asking the AI for recipes.
     # All must be optional so the user can hit "Generate" with nothing filled in.
     #   user_request     free text, e.g. "something quick with chicken"

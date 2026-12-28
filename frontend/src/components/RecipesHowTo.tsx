@@ -1,19 +1,21 @@
+import { useTranslation } from 'react-i18next'
 import HowToTour, { type HowToStep } from './HowToTour'
 import { RECIPES_HOWTO_STORAGE_KEY } from '../utils/howTo'
 
 function TypeCravingIllustration() {
+  const { t } = useTranslation()
   return (
     <svg
       viewBox="0 0 400 300"
       className="h-auto w-full"
       role="img"
-      aria-label="Typing a craving into the recipe prompt and seeing suggestion chips"
+      aria-label={t('recipesHowTo.typeCravingAria')}
     >
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--navy-soft)" />
 
       <rect x="32" y="26" width="336" height="248" rx="24" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="2.2" />
       <text x="58" y="62" fontSize="14" fontWeight="600" fill="var(--navy)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-        Recipes
+        {t('recipesHowTo.titleRecipes')}
       </text>
 
       {/* Prompt field */}
@@ -23,7 +25,7 @@ function TypeCravingIllustration() {
       </clipPath>
       <g clipPath="url(#fv-rh-type-clip)">
         <text x="74" y="124" fontSize="14.5" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          cozy pasta
+          {t('recipesHowTo.examplePrompt')}
         </text>
       </g>
       <rect className="fv-rh-caret" x="154" y="108" width="2.2" height="22" rx="1.1" fill="var(--primary)" />
@@ -32,36 +34,36 @@ function TypeCravingIllustration() {
       <rect x="258" y="92" width="88" height="50" rx="14" fill="var(--primary)" />
       <path d="M277 108l2.4 5.2 5.2 2.4-5.2 2.4-2.4 5.2-2.4-5.2-5.2-2.4 5.2-2.4Z" fill="var(--primary-ink)" />
       <text x="287" y="122" fontSize="10.5" fontWeight="600" fill="var(--primary-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-        Generate
+        {t('recipesHowTo.generate')}
       </text>
 
       <text x="56" y="174" fontSize="9.5" fontWeight="600" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-        Ideas
+        {t('recipesHowTo.ideas')}
       </text>
 
       {/* Suggestion chips */}
       <g className="fv-rh-chip fv-rh-chip-1">
         <rect x="54" y="184" width="140" height="28" rx="14" fill="var(--primary-soft)" stroke="var(--primary-border)" strokeWidth="1.3" />
         <text x="124" y="201.5" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--primary-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Quick dinner
+          {t('recipesHowTo.chipQuickDinner')}
         </text>
       </g>
       <g className="fv-rh-chip fv-rh-chip-2">
         <rect x="202" y="184" width="144" height="28" rx="14" fill="var(--bg)" stroke="var(--border)" strokeWidth="1.3" />
         <text x="274" y="201.5" textAnchor="middle" fontSize="9.5" fontWeight="500" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          High protein
+          {t('recipesHowTo.chipHighProtein')}
         </text>
       </g>
       <g className="fv-rh-chip fv-rh-chip-3">
         <rect x="54" y="220" width="160" height="28" rx="14" fill="var(--bg)" stroke="var(--border)" strokeWidth="1.3" />
         <text x="134" y="237.5" textAnchor="middle" fontSize="9.5" fontWeight="500" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Use what&apos;s expiring
+          {t('recipesHowTo.chipExpiring')}
         </text>
       </g>
       <g className="fv-rh-chip fv-rh-chip-4">
         <rect x="222" y="220" width="124" height="28" rx="14" fill="var(--bg)" stroke="var(--border)" strokeWidth="1.3" />
         <text x="284" y="237.5" textAnchor="middle" fontSize="9.5" fontWeight="500" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Breakfast
+          {t('recipesHowTo.chipBreakfast')}
         </text>
       </g>
 
@@ -73,12 +75,13 @@ function TypeCravingIllustration() {
 }
 
 function RecipeCardsIllustration() {
+  const { t } = useTranslation()
   return (
     <svg
       viewBox="0 0 400 300"
       className="h-auto w-full"
       role="img"
-      aria-label="Two recipe cards with colorful dishes appearing"
+      aria-label={t('recipesHowTo.recipeCardsAria')}
     >
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--green-soft)" />
 
@@ -97,21 +100,21 @@ function RecipeCardsIllustration() {
         <path d="M121 87c2.5-2.5 5.5-2.8 8-1-2 2.5-4.8 3-8 1Z" fill="var(--food-leaf)" />
 
         <text x="58" y="175" fontSize="11.5" fontWeight="600" fill="var(--navy)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Tomato pasta
+          {t('recipesHowTo.tomatoPasta')}
         </text>
         <circle cx="64" cy="189" r="4.5" fill="none" stroke="var(--muted)" strokeWidth="1.3" />
         <path d="M64 186.5v3l2 1.2" fill="none" stroke="var(--muted)" strokeWidth="1.2" strokeLinecap="round" />
         <text x="74" y="192" fontSize="9" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          20 min
+          {t('recipesHowTo.minutes', { minutes: 20 })}
         </text>
         <text x="58" y="212" fontSize="9" fontWeight="600" fill="var(--green-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          5 have · 0 missing
+          {t('recipesHowTo.haveMissing', { have: 5, missing: 0 })}
         </text>
 
         <rect x="50" y="222" width="130" height="28" rx="10" fill="var(--bg)" stroke="var(--border-strong)" strokeWidth="1.4" />
         <path d="M62 231h9v13l-4.5-3.5-4.5 3.5Z" fill="none" stroke="var(--text)" strokeWidth="1.4" strokeLinejoin="round" />
         <text x="78" y="240" fontSize="9.5" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Save
+          {t('recipesHowTo.save')}
         </text>
       </g>
 
@@ -134,21 +137,21 @@ function RecipeCardsIllustration() {
         <rect x="300" y="102" width="8" height="4" rx="2" fill="var(--food-carrot)" transform="rotate(18 304 104)" />
 
         <text x="228" y="175" fontSize="11.5" fontWeight="600" fill="var(--navy)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Garden salad
+          {t('recipesHowTo.gardenSalad')}
         </text>
         <circle cx="234" cy="189" r="4.5" fill="none" stroke="var(--muted)" strokeWidth="1.3" />
         <path d="M234 186.5v3l2 1.2" fill="none" stroke="var(--muted)" strokeWidth="1.2" strokeLinecap="round" />
         <text x="244" y="192" fontSize="9" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          15 min
+          {t('recipesHowTo.minutes', { minutes: 15 })}
         </text>
         <text x="228" y="212" fontSize="9" fontWeight="600" fill="var(--green-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          7 have · 1 missing
+          {t('recipesHowTo.haveMissing', { have: 7, missing: 1 })}
         </text>
 
         <rect x="220" y="222" width="130" height="28" rx="10" fill="var(--bg)" stroke="var(--border-strong)" strokeWidth="1.4" />
         <path d="M232 231h9v13l-4.5-3.5-4.5 3.5Z" fill="none" stroke="var(--text)" strokeWidth="1.4" strokeLinejoin="round" />
         <text x="248" y="240" fontSize="9.5" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Save
+          {t('recipesHowTo.save')}
         </text>
       </g>
 
@@ -163,12 +166,13 @@ function RecipeCardsIllustration() {
 }
 
 function TapSaveIllustration() {
+  const { t } = useTranslation()
   return (
     <svg
       viewBox="0 0 400 300"
       className="h-auto w-full"
       role="img"
-      aria-label="A finger taps the Save button and the recipe becomes Saved"
+      aria-label={t('recipesHowTo.tapSaveAria')}
     >
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--primary-soft)" />
 
@@ -190,15 +194,15 @@ function TapSaveIllustration() {
       </g>
 
       <text x="102" y="160" fontSize="14" fontWeight="600" fill="var(--navy)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-        Tomato pasta
+        {t('recipesHowTo.tomatoPasta')}
       </text>
       <circle cx="108" cy="176" r="4.5" fill="none" stroke="var(--muted)" strokeWidth="1.3" />
       <path d="M108 173.5v3l2 1.2" fill="none" stroke="var(--muted)" strokeWidth="1.2" strokeLinecap="round" />
       <text x="118" y="179" fontSize="10" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-        20 min · dinner
+        {t('recipesHowTo.minutesMeal', { minutes: 20, meal: t('recipesHowTo.mealDinner') })}
       </text>
       <text x="102" y="198" fontSize="9.5" fontWeight="600" fill="var(--green-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-        5 have · 0 missing
+        {t('recipesHowTo.haveMissing', { have: 5, missing: 0 })}
       </text>
 
       {/* Initial Save button (fades away after tap) */}
@@ -206,7 +210,7 @@ function TapSaveIllustration() {
         <rect x="102" y="212" width="196" height="44" rx="14" fill="var(--primary)" />
         <path d="M177 226h10v15l-5-4-5 4Z" fill="none" stroke="var(--primary-ink)" strokeWidth="1.6" strokeLinejoin="round" />
         <text x="193" y="239" fontSize="12.5" fontWeight="600" fill="var(--primary-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Save
+          {t('recipesHowTo.save')}
         </text>
       </g>
 
@@ -215,7 +219,7 @@ function TapSaveIllustration() {
         <rect x="102" y="212" width="196" height="44" rx="14" fill="var(--green)" />
         <path d="M177 226h10v15l-5-4-5 4Z" fill="var(--surface)" stroke="var(--surface)" strokeWidth="1.4" strokeLinejoin="round" />
         <text x="193" y="239" fontSize="12.5" fontWeight="600" fill="var(--surface)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Saved
+          {t('recipesHowTo.saved')}
         </text>
       </g>
 
@@ -236,7 +240,7 @@ function TapSaveIllustration() {
         <circle cx="268" cy="28" r="7" fill="var(--green)" />
         <path d="M264.8 28l2.1 2.2 4.4-4.6" fill="none" stroke="var(--surface)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         <text x="280" y="32" fontSize="10" fontWeight="600" fill="var(--green-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Saved
+          {t('recipesHowTo.saved')}
         </text>
       </g>
 
@@ -247,37 +251,38 @@ function TapSaveIllustration() {
   )
 }
 
-const RECIPES_HOWTO_STEPS: HowToStep[] = [
-  {
-    id: 'craving',
-    title: 'Type what you crave',
-    body: 'Describe a craving, mood, or meal idea in the prompt.',
-    illustration: <TypeCravingIllustration />,
-  },
-  {
-    id: 'cards',
-    title: 'Recipe ideas appear',
-    body: 'Get recipe cards built around what you already have.',
-    illustration: <RecipeCardsIllustration />,
-  },
-  {
-    id: 'save',
-    title: 'Save the ones you like',
-    body: 'Tap Save to keep a recipe in your Saved tab.',
-    illustration: <TapSaveIllustration />,
-  },
-]
-
 interface Props {
   onClose: () => void
 }
 
 export default function RecipesHowToTour({ onClose }: Props) {
+  const { t } = useTranslation()
+  const steps: HowToStep[] = [
+    {
+      id: 'craving',
+      title: t('recipesHowTo.stepCravingTitle'),
+      body: t('recipesHowTo.stepCravingBody'),
+      illustration: <TypeCravingIllustration />,
+    },
+    {
+      id: 'cards',
+      title: t('recipesHowTo.stepCardsTitle'),
+      body: t('recipesHowTo.stepCardsBody'),
+      illustration: <RecipeCardsIllustration />,
+    },
+    {
+      id: 'save',
+      title: t('recipesHowTo.stepSaveTitle'),
+      body: t('recipesHowTo.stepSaveBody'),
+      illustration: <TapSaveIllustration />,
+    },
+  ]
+
   return (
     <HowToTour
-      steps={RECIPES_HOWTO_STEPS}
+      steps={steps}
       storageKey={RECIPES_HOWTO_STORAGE_KEY}
-      ariaLabel="Recipes how-to guide"
+      ariaLabel={t('recipesHowTo.tourAria')}
       onClose={onClose}
     />
   )

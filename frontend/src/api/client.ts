@@ -1,3 +1,4 @@
+import i18n from '../i18n'
 import type {
   ConsumeCalculateRequest,
   ConsumeCalculateResponse,
@@ -34,6 +35,13 @@ import type {
 
 const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api/v1`
 const REQUEST_TIMEOUT_MS = 100_000
+const SUPPORTED_LANGUAGE_CODES = ['en', 'es', 'fr', 'hi', 'zh'] as const
+
+export function currentLanguage(): string {
+  const raw = (i18n.language || 'en').toLowerCase()
+  const base = raw.split(/[-_]/)[0]
+  return (SUPPORTED_LANGUAGE_CODES as readonly string[]).includes(base) ? base : 'en'
+}
 
 function demoModeEnabled() {
   return import.meta.env.DEV && new URLSearchParams(window.location.search).has('tourDemo')
@@ -44,18 +52,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const { tourDemoResponse } = await import('./tourDemo')
     const demo = tourDemoResponse(path)
     if (demo !== undefined) return demo as T
-    throw new Error('This tour preview uses read-only demo data.')
+    throw new Error(i18n.t('apiUi.demoReadOnly'))
   }
   let res: Response
   const controller = new AbortController()
   const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  const headers = new Headers(init?.headers)
+  headers.set('X-Language', currentLanguage())
   try {
-    res = await fetch(`${BASE}${path}`, { ...init, signal: controller.signal })
+    res = await fetch(`${BASE}${path}`, { ...init, headers, signal: controller.signal })
   } catch (err) {
     if ((err as { name?: string })?.name === 'AbortError') {
-      throw new Error('The request took too long. Please try again.')
+      throw new Error(i18n.t('apiUi.timeout'))
     }
-    throw new Error('Cannot reach API. Is the backend running?')
+    throw new Error(i18n.t('apiUi.unreachable'))
   } finally {
     window.clearTimeout(timeoutId)
   }
@@ -90,27 +100,27 @@ export function aiErrorCopy(err: unknown): AiErrorCopy {
   const raw = e?.message ?? ''
   if (status === 429 || /limit has been reached|\bquota\b|resource_exhausted/i.test(raw)) {
     return {
-      message: 'You have reached the AI limit. Please try again later.',
+      message: i18n.t('apiUi.aiLimit'),
       quota: true,
       busy: false,
     }
   }
   if (status === 503 || status === 504 || /temporarily unavailable|took too long/i.test(raw)) {
     return {
-      message: 'The AI is busy or slow right now. Please try again in a moment.',
+      message: i18n.t('apiUi.aiBusy'),
       quota: false,
       busy: true,
     }
   }
   if (status === 502 || /service key|models are unavailable|couldn'?t process|couldn'?t complete/i.test(raw)) {
     return {
-      message: 'The AI service had a problem. Please try again.',
+      message: i18n.t('apiUi.aiServiceProblem'),
       quota: false,
       busy: false,
     }
   }
   return {
-    message: raw || 'Something went wrong. Please try again.',
+    message: raw || i18n.t('apiUi.genericError'),
     quota: false,
     busy: false,
   }
@@ -207,7 +217,10 @@ export const deleteRecipe = (id: string) =>
   request<{ message: string }>(`/recipes/${id}`, { method: 'DELETE' })
 
 export const generateRecipes = (payload: RecipeGenerateRequest) =>
-  request<RecipeGenerateResponse>('/recipes/generate', json('POST', payload))
+  request<RecipeGenerateResponse>(
+    '/recipes/generate',
+    json('POST', { ...payload, language: payload.language || currentLanguage() }),
+  )
 
 export const checkRecipeConflicts = (
   dietaryFilters: string[],
@@ -232,8 +245,11 @@ export const checkIngredients = (
 export const cookRecipe = (id: string, updates: RecipeCookUpdate[]) =>
   request<RecipeCookResponse>(`/recipes/${id}/cook`, json('POST', { updates }))
 
-export const previewConsume = (text: string) =>
-  request<ConsumePreviewResponse>('/consume/preview', json('POST', { text }))
+export const previewConsume = (text: string, language?: string) =>
+  request<ConsumePreviewResponse>(
+    '/consume/preview',
+    json('POST', { text, language: language || currentLanguage() }),
+  )
 
 export const calculateConsume = (payload: ConsumeCalculateRequest) =>
   request<ConsumeCalculateResponse>('/consume/calculate', json('POST', payload))
@@ -244,8 +260,11 @@ export const confirmConsume = (updates: ConsumeConfirmUpdate[]) =>
 export const undoConsume = (snapshots: ConsumeUndoSnapshot[]) =>
   request<ConsumeUndoResponse>('/consume/undo', json('POST', { snapshots }))
 
-export const estimateDish = (text: string, origin?: 'fridge' | 'elsewhere') =>
-  request<ConsumeDishEstimateResponse>('/consume/estimate-dish', json('POST', { text, origin }))
+export const estimateDish = (text: string, origin?: 'fridge' | 'elsewhere', language?: string) =>
+  request<ConsumeDishEstimateResponse>(
+    '/consume/estimate-dish',
+    json('POST', { text, origin, language: language || currentLanguage() }),
+  )
 
 export const previewEstimates = (items: EstimatePreviewItem[]) =>
   request<EstimatePreviewResponse>('/fridge-items/estimate/preview', json('POST', { items }))

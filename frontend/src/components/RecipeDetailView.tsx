@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   AlertCircle,
   ArrowLeft,
@@ -52,6 +53,7 @@ export default function RecipeDetailView({
   onUploadPhoto,
   onInventoryChanged,
 }: Props) {
+  const { t } = useTranslation()
   const { playSound } = useSoundEffects()
   const [photoPickerOpen, setPhotoPickerOpen] = useState(false)
   const [cookOpen, setCookOpen] = useState(false)
@@ -88,7 +90,7 @@ export default function RecipeDetailView({
     const parsed = Number(current.qty)
     const cleanUnit = current.unit.trim()
     if (!Number.isFinite(parsed) || parsed <= 0 || !cleanUnit) {
-      setPkgError('Enter a positive number and unit.')
+      setPkgError(t('recipeDetail.enterPositiveQtyUnit'))
       return
     }
     setSavingPkgId(itemId)
@@ -98,7 +100,7 @@ export default function RecipeDetailView({
       await onInventoryChanged?.()
       playSound('editSave')
     } catch (err) {
-      setPkgError((err as Error).message || 'Could not save package size.')
+      setPkgError((err as Error).message || t('recipeDetail.savePackageError'))
       playSound('error')
     } finally {
       setSavingPkgId(null)
@@ -121,7 +123,7 @@ export default function RecipeDetailView({
       playSound('editSave')
       await onInventoryChanged?.()
     } catch (err) {
-      setCookError((err as Error).message || 'Could not update your inventory.')
+      setCookError((err as Error).message || t('recipeDetail.updateInventoryError'))
       playSound('error')
     } finally {
       setCooking(false)
@@ -138,7 +140,7 @@ export default function RecipeDetailView({
       playSound('add')
       await onInventoryChanged?.()
     } catch (err) {
-      setUndoError((err as Error).message || 'Could not undo those changes.')
+      setUndoError((err as Error).message || t('recipeDetail.undoChangesError'))
       playSound('error')
     } finally {
       setUndoing(false)
@@ -151,7 +153,7 @@ export default function RecipeDetailView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button size="sm" variant="secondary" onClick={onBack}>
           <ArrowLeft size={15} />
-          <span>Back to Recipes</span>
+          <span>{t('recipeDetail.backToRecipes')}</span>
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -165,7 +167,7 @@ export default function RecipeDetailView({
             }}
           >
             <ChefHat size={14} />
-            <span>I cooked this</span>
+            <span>{t('recipeDetail.cookedThis')}</span>
           </Button>
           <Button
             size="sm"
@@ -175,21 +177,21 @@ export default function RecipeDetailView({
             aria-pressed={recipe.is_saved}
           >
             <Bookmark size={14} fill={recipe.is_saved ? 'currentColor' : 'none'} />
-            <span>{recipe.is_saved ? 'Saved' : 'Save recipe'}</span>
+            <span>{recipe.is_saved ? t('recipeDetail.saved') : t('recipeDetail.saveRecipe')}</span>
           </Button>
           <Button size="sm" variant="secondary" data-sound="open" onClick={() => onEdit(recipe)}>
             <Pencil size={14} />
-            <span className="hidden sm:inline">Edit</span>
+            <span className="hidden sm:inline">{t('recipeDetail.edit')}</span>
           </Button>
           <Button
             size="sm"
             variant="danger"
             data-sound="open"
             onClick={() => onRequestDelete(recipe)}
-            aria-label={`Delete ${recipe.title}`}
+            aria-label={t('recipeDetail.deleteAria', { title: recipe.title })}
           >
             <Trash2 size={14} />
-            <span className="hidden sm:inline">Delete</span>
+            <span className="hidden sm:inline">{t('recipeDetail.delete')}</span>
           </Button>
         </div>
       </div>
@@ -211,7 +213,9 @@ export default function RecipeDetailView({
                       <span className="text-muted">{c.display_before ?? `${c.quantity_before} ${c.unit}`}</span>
                       <ArrowRight size={12} className="text-muted" aria-hidden="true" />
                       <span className="font-semibold text-navy">
-                        {c.removed ? '0 (removed)' : c.display_after ?? `${c.quantity_after} ${c.unit}`}
+                        {c.removed
+                          ? t('recipeDetail.removedValue')
+                          : c.display_after ?? `${c.quantity_after} ${c.unit}`}
                       </span>
                     </li>
                   ))}
@@ -227,12 +231,12 @@ export default function RecipeDetailView({
               {undoing ? (
                 <>
                   <Loader2 size={13} className="animate-spin" />
-                  <span>Undoing…</span>
+                  <span>{t('recipeDetail.undoing')}</span>
                 </>
               ) : (
                 <>
                   <RotateCcw size={13} />
-                  <span>Undo</span>
+                  <span>{t('recipeDetail.undo')}</span>
                 </>
               )}
             </Button>
@@ -249,17 +253,17 @@ export default function RecipeDetailView({
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="font-display text-lg font-semibold text-navy">
-                Confirm you cooked {recipe.title}
+                {t('recipeDetail.confirmCookTitle', { title: recipe.title })}
               </h2>
               <p className="mt-0.5 text-xs text-muted">
-                Nothing is subtracted from your fridge until you confirm below.
+                {t('recipeDetail.confirmCookDescription')}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setCookOpen(false)}
               className="cursor-pointer rounded-[10px] p-1 text-muted hover:bg-surface-subtle hover:text-ink"
-              aria-label="Close cook confirmation"
+              aria-label={t('recipeDetail.closeCookAria')}
             >
               <X size={16} />
             </button>
@@ -267,8 +271,7 @@ export default function RecipeDetailView({
 
           {deductibleIngredients.length === 0 ? (
             <p className="text-xs text-muted">
-              No matched ingredients with exact amounts are ready to subtract yet. Check any
-              missing package sizes or amounts in the ingredient list below.
+              {t('recipeDetail.noDeductibleIngredients')}
             </p>
           ) : (
             <ul className="divide-y divide-line rounded-[12px] border border-line bg-bg/50 px-3.5">
@@ -287,7 +290,7 @@ export default function RecipeDetailView({
                     <span className="text-muted">{ing.available_display}</span>
                     <ArrowRight size={12} className="text-muted" aria-hidden="true" />
                     <span className="font-semibold text-navy">
-                      {ing.after_display} left
+                      {t('recipeDetail.leftCount', { amount: ing.after_display })}
                     </span>
                   </span>
                 </li>
@@ -304,7 +307,7 @@ export default function RecipeDetailView({
 
           <div className="flex items-center justify-end gap-2 pt-1">
             <Button size="sm" variant="secondary" disabled={cooking} onClick={() => setCookOpen(false)}>
-              Cancel
+              {t('recipeDetail.cancel')}
             </Button>
             <Button
               size="sm"
@@ -315,13 +318,13 @@ export default function RecipeDetailView({
               {cooking ? (
                 <>
                   <Loader2 size={14} className="animate-spin" />
-                  <span>Updating…</span>
+                  <span>{t('recipeDetail.updating')}</span>
                 </>
               ) : (
                 <>
                   <Check size={14} />
                   <span>
-                    Confirm & subtract ({deductibleIngredients.length})
+                    {t('recipeDetail.confirmSubtract', { count: deductibleIngredients.length })}
                   </span>
                 </>
               )}
@@ -346,7 +349,7 @@ export default function RecipeDetailView({
           className="absolute right-3 top-3 z-10 bg-surface/90 shadow-[var(--shadow-card)] backdrop-blur-sm"
         >
           <Camera size={14} />
-          <span>Change photo</span>
+          <span>{t('recipeDetail.changePhoto')}</span>
         </Button>
       </div>
 
@@ -368,7 +371,7 @@ export default function RecipeDetailView({
           {recipe.prep_minutes != null && recipe.prep_minutes > 0 && (
             <span className="inline-flex items-center gap-1.5">
               <Clock size={14} />
-              {recipe.prep_minutes} min
+              {t('recipeDetail.prepMinutes', { minutes: recipe.prep_minutes })}
             </span>
           )}
           {recipe.meal_type && recipe.meal_type !== 'string' && (
@@ -378,16 +381,22 @@ export default function RecipeDetailView({
             <span className="capitalize">{recipe.category}</span>
           )}
           <span className="text-line-strong" aria-hidden="true">·</span>
-          <span className="font-medium text-forest">{inFridgeCount} have enough</span>
+          <span className="font-medium text-forest">
+            {t('recipeDetail.haveEnoughCount', { count: inFridgeCount })}
+          </span>
           {shortCount > 0 && (
-            <span className="font-medium text-soon-soft-ink">{shortCount} short</span>
+            <span className="font-medium text-soon-soft-ink">
+              {t('recipeDetail.shortCount', { count: shortCount })}
+            </span>
           )}
           <span
             className={
               missingRequired.length > 0 ? 'font-medium text-primary-soft-ink' : 'text-muted'
             }
           >
-            {missingRequired.length === 0 ? '0 missing' : `${missingRequired.length} missing/short`}
+            {missingRequired.length === 0
+              ? t('recipeDetail.missingNone')
+              : t('recipeDetail.missingSome', { count: missingRequired.length })}
           </span>
         </div>
       </div>
@@ -397,7 +406,7 @@ export default function RecipeDetailView({
         {/* Ingredients */}
         <Card className="h-fit p-5 lg:col-span-2">
           <h2 className="text-base font-semibold text-navy">
-            Ingredients ({recipe.ingredients.length})
+            {t('recipeDetail.ingredientsHeading', { count: recipe.ingredients.length })}
           </h2>
           {pkgError && (
             <p className="mt-2 rounded-[10px] border border-urgent-border bg-urgent-soft px-3 py-2 text-xs text-urgent-soft-ink">
@@ -432,14 +441,14 @@ export default function RecipeDetailView({
                       ].join(' ')}
                       aria-label={
                         isEnough
-                          ? 'Have enough'
+                          ? t('recipeDetail.availabilityEnough')
                           : isShort
-                            ? 'Not enough'
+                            ? t('recipeDetail.availabilityShort')
                             : isNeedsPkg
-                              ? 'Needs package size'
+                              ? t('recipeDetail.availabilityNeedsPackage')
                               : isNeedsConv
-                                ? 'Needs conversion'
-                                : 'Missing'
+                                ? t('recipeDetail.availabilityNeedsConversion')
+                                : t('recipeDetail.availabilityMissing')
                       }
                     >
                       {isEnough ? (
@@ -461,11 +470,16 @@ export default function RecipeDetailView({
                           </span>
                         )}
                         {ing.optional && (
-                          <span className="ml-1.5 text-xs font-normal text-muted">(optional)</span>
+                          <span className="ml-1.5 text-xs font-normal text-muted">
+                            {t('recipeDetail.optionalSuffix')}
+                          </span>
                         )}
                       </p>
                       <p className="text-xs text-muted">
-                        {ing.status_message || (ing.in_fridge ? 'Have' : 'Missing')}
+                        {ing.status_message ||
+                          (ing.in_fridge
+                            ? t('recipeDetail.statusHave')
+                            : t('recipeDetail.statusMissing'))}
                       </p>
                     </div>
                   </div>
@@ -473,13 +487,15 @@ export default function RecipeDetailView({
                   {isNeedsPkg && ing.matched_item_id && (
                     <div className="ml-7 flex flex-wrap items-center gap-1.5 rounded-[10px] border border-soon-border bg-soon-soft px-2.5 py-2 text-[11px] text-soon-soft-ink">
                       <span className="font-medium">
-                        1 {ing.matched_item_unit || 'pack'} =
+                        {t('recipeDetail.packageEquals', {
+                          unit: ing.matched_item_unit || t('recipeDetail.unitPack'),
+                        })}
                       </span>
                       <input
                         type="number"
                         min="0.001"
                         step="any"
-                        placeholder="12"
+                        placeholder={t('recipeDetail.quantityPlaceholder')}
                         value={pkgState.qty}
                         onChange={(e) =>
                           setPkgInputs((prev) => ({
@@ -491,7 +507,7 @@ export default function RecipeDetailView({
                       />
                       <input
                         type="text"
-                        placeholder="eggs"
+                        placeholder={t('recipeDetail.unitPlaceholder')}
                         value={pkgState.unit}
                         onChange={(e) =>
                           setPkgInputs((prev) => ({
@@ -507,7 +523,9 @@ export default function RecipeDetailView({
                         disabled={savingPkgId === pkgKey}
                         onClick={() => void handleSavePkg(ing)}
                       >
-                        {savingPkgId === pkgKey ? 'Saving…' : 'Save'}
+                        {savingPkgId === pkgKey
+                          ? t('recipeDetail.saving')
+                          : t('recipeDetail.save')}
                       </Button>
                     </div>
                   )}
@@ -520,7 +538,7 @@ export default function RecipeDetailView({
         {/* Numbered Steps */}
         <Card className="p-5 lg:col-span-3">
           <h2 className="text-base font-semibold text-navy">
-            Steps ({recipe.steps.length})
+            {t('recipeDetail.stepsHeading', { count: recipe.steps.length })}
           </h2>
           <ol className="mt-3 space-y-3">
             {recipe.steps.map((step, idx) => (

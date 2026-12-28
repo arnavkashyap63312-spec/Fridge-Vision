@@ -3,17 +3,18 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.i18n import t
 from app.schemas.fridge import FridgeItemResponse
 
 
 def _required_iso_date(value: object, *, field: str) -> str:
     cleaned = str(value).strip() if value is not None else ""
     if not cleaned:
-        raise ValueError(f"{field} is required.")
+        raise ValueError(t("{field} is required.", field=field))
     try:
         return date.fromisoformat(cleaned).isoformat()
     except ValueError as exc:
-        raise ValueError(f"{field} must be in YYYY-MM-DD format.") from exc
+        raise ValueError(t("{field} must be in YYYY-MM-DD format.", field=field)) from exc
 
 
 def _optional_iso_date(value: object, *, field: str) -> Optional[str]:
@@ -25,7 +26,7 @@ def _optional_iso_date(value: object, *, field: str) -> Optional[str]:
     try:
         return date.fromisoformat(cleaned).isoformat()
     except ValueError as exc:
-        raise ValueError(f"{field} must be in YYYY-MM-DD format.") from exc
+        raise ValueError(t("{field} must be in YYYY-MM-DD format.", field=field)) from exc
 
 
 class EstimatePreviewItem(BaseModel):
@@ -37,7 +38,7 @@ class EstimatePreviewItem(BaseModel):
     def _clean_item_id(cls, value: object) -> str:
         cleaned = str(value).strip() if value is not None else ""
         if not cleaned:
-            raise ValueError("item_id is required.")
+            raise ValueError(t("item_id is required."))
         return cleaned
 
     @field_validator("added_date", mode="before")
@@ -81,7 +82,7 @@ class EstimateApplyItem(BaseModel):
     def _clean_item_id(cls, value: object) -> str:
         cleaned = str(value).strip() if value is not None else ""
         if not cleaned:
-            raise ValueError("item_id is required.")
+            raise ValueError(t("item_id is required."))
         return cleaned
 
     @field_validator("added_date", mode="before")

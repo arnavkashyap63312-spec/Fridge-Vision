@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useAnimatedExit } from '../hooks/useAnimatedExit'
 import { Button } from './ui'
 import { useSoundEffects } from '../context/useSoundEffects'
@@ -17,11 +18,12 @@ export default function ConfirmDialog({
   isOpen,
   title,
   description,
-  confirmLabel = 'Delete',
+  confirmLabel,
   busy = false,
   onConfirm,
   onCancel,
 }: Props) {
+  const { t } = useTranslation()
   const { closing, dismiss } = useAnimatedExit(onCancel, isOpen)
   const [confirmError, setConfirmError] = useState<string | null>(null)
   const { playSound } = useSoundEffects()
@@ -34,7 +36,7 @@ export default function ConfirmDialog({
       await onConfirm()
       dismiss()
     } catch (err) {
-      setConfirmError((err as Error).message || 'Could not complete this action.')
+      setConfirmError((err as Error).message || t('confirmDialog.errorFallback'))
       playSound('error')
     }
   }
@@ -61,10 +63,10 @@ export default function ConfirmDialog({
         )}
         <div className="mt-5 flex justify-end gap-2">
           <Button size="sm" variant="secondary" onClick={dismiss} disabled={busy || closing}>
-            Cancel
+            {t('confirmDialog.cancel')}
           </Button>
           <Button size="sm" variant="danger" data-sound="delete" onClick={handleConfirm} disabled={busy || closing}>
-            {busy ? 'Deleting…' : confirmLabel}
+            {busy ? t('confirmDialog.deleting') : confirmLabel ?? t('confirmDialog.defaultConfirmLabel')}
           </Button>
         </div>
       </div>

@@ -5,6 +5,7 @@ from sqlalchemy import text
 from app.api.v1.router import v1_router
 from app.core.database import Base, engine
 from app.core.config import settings
+from app.core.i18n import reset_language, set_language, t
 from app.core.logger import setup_logging, get_logger
 
 # Configure logging before anything else so every module's logger is ready
@@ -69,6 +70,9 @@ def _run_schema_migrations() -> None:
         if "package_size_unit" not in cols:
             conn.execute(text("ALTER TABLE fridge_items ADD COLUMN package_size_unit VARCHAR"))
             logger.info("Migrated fridge_items: added package_size_unit column")
+        if "name_en" not in cols:
+            conn.execute(text("ALTER TABLE fridge_items ADD COLUMN name_en VARCHAR"))
+            logger.info("Migrated fridge_items: added name_en column")
 
         recipe_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(recipe_table)")).fetchall()}
         if "is_saved" not in recipe_cols:
@@ -90,7 +94,9 @@ app = FastAPI(title=settings.PROJECT_NAME, version=settings.VERSION)
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
-    """Log one line per request: method, path, status code and duration."""
+    """Log one line per request and provide the request language context."""
+    language_header = request.headers.get("x-language") or request.headers.get("accept-language")
+    token = set_language(language_header)
     start = time.perf_counter()
     try:
         response = await call_next(request)
@@ -98,6 +104,8 @@ async def log_requests(request: Request, call_next):
         # Unhandled error: record the traceback, then let FastAPI return a 500
         logger.exception("Unhandled error on %s %s", request.method, request.url.path)
         raise
+    finally:
+        reset_language(token)
     elapsed_ms = (time.perf_counter() - start) * 1000
     logger.info("%s %s -> %d (%.0f ms)", request.method, request.url.path, response.status_code, elapsed_ms)
     return response
@@ -120,4 +128,4 @@ def _backfill_recipe_photos_on_startup() -> None:
 
 @app.get("/")
 def root():
-    return {"messages": "Welcome to Fridge-Vision API"}
+    return {"messages": t("Welcome to Fridge-Vision API")}

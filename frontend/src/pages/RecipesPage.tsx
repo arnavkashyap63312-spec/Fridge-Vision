@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { aiErrorCopy, checkIngredients, checkRecipeConflicts, generateRecipes } from '../api/client'
 import { useRecipes } from '../hooks/useRecipes'
+import { useSoundEffects } from '../context/useSoundEffects'
 import { useFlipLayout } from '../hooks/useFlipLayout'
 import RecipeCard from '../components/RecipeCard'
 import RecipeDetailView from '../components/RecipeDetailView'
@@ -25,31 +26,49 @@ import { usePageHowTo } from '../hooks/usePageHowTo'
 import { RECIPES_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import { Button, Card, selectClassName } from '../components/ui'
 import type { DietaryConflict, GeneratedRecipe, Recipe, RecipePayload } from '../api/types'
-import { useSoundEffects } from '../context/useSoundEffects'
+import { useTranslation } from 'react-i18next'
 
 type FilterTab = 'all' | 'ready' | 'missing' | 'saved'
 
 const SUGGESTION_CHIPS = [
-  { label: 'Quick dinner', prompt: 'Quick weeknight dinner under 25 minutes', meal_type: 'dinner' },
-  { label: "Use what's expiring", prompt: 'Prioritize ingredients expiring soonest so nothing goes to waste', meal_type: null },
-  { label: 'High protein', prompt: 'High-protein meal using what I have', meal_type: null },
-  { label: 'Breakfast', prompt: 'Easy comforting breakfast idea', meal_type: 'breakfast' },
-]
+  {
+    id: 'quickDinner',
+    labelKey: 'recipesPage.chipQuickDinner',
+    promptKey: 'recipesPage.chipQuickDinnerPrompt',
+    meal_type: 'dinner',
+  },
+  {
+    id: 'expiring',
+    labelKey: 'recipesPage.chipExpiring',
+    promptKey: 'recipesPage.chipExpiringPrompt',
+    meal_type: null,
+  },
+  {
+    id: 'highProtein',
+    labelKey: 'recipesPage.chipHighProtein',
+    promptKey: 'recipesPage.chipHighProteinPrompt',
+    meal_type: null,
+  },
+  {
+    id: 'breakfast',
+    labelKey: 'recipesPage.chipBreakfast',
+    promptKey: 'recipesPage.chipBreakfastPrompt',
+    meal_type: 'breakfast',
+  },
+] as const
 
-const DIETARY_FILTER_OPTIONS: { value: string; label: string }[] = [
-  { value: 'vegetarian', label: 'Vegetarian' },
-  { value: 'vegan', label: 'Vegan' },
-  { value: 'gluten-free', label: 'Gluten-free' },
-  { value: 'dairy-free', label: 'Dairy-free' },
-  { value: 'nut', label: 'Nut' },
-  { value: 'egg', label: 'Egg' },
-  { value: 'shellfish', label: 'Shellfish' },
-  { value: 'soy', label: 'Soy' },
+const DIETARY_FILTER_OPTIONS: { value: string; labelKey: string }[] = [
+  { value: 'vegetarian', labelKey: 'recipesPage.dietVegetarian' },
+  { value: 'vegan', labelKey: 'recipesPage.dietVegan' },
+  { value: 'gluten-free', labelKey: 'recipesPage.dietGlutenFree' },
+  { value: 'dairy-free', labelKey: 'recipesPage.dietDairyFree' },
+  { value: 'nut', labelKey: 'recipesPage.dietNut' },
+  { value: 'egg', labelKey: 'recipesPage.dietEgg' },
+  { value: 'shellfish', labelKey: 'recipesPage.dietShellfish' },
+  { value: 'soy', labelKey: 'recipesPage.dietSoy' },
 ]
 
 const DIETARY_PREFS_KEY = 'fridge-vision.dietary-filters.v1'
-const CHECK_LABELS_NOTE =
-  'Always check product labels — ingredient lists can change or be incomplete.'
 
 const parseCustomTerms = (raw: string): string[] =>
   raw.split(',').map((s) => s.trim()).filter(Boolean)
@@ -58,6 +77,7 @@ export default function RecipesPage() {
   const { recipes, loading, error, refresh, create, update, remove, toggleSave, choosePhoto, uploadPhoto } =
     useRecipes()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(RECIPES_HOWTO_STORAGE_KEY)
+  const { t, i18n } = useTranslation()
   const { playSound } = useSoundEffects()
 
   const [prompt, setPrompt] = useState('')
@@ -231,6 +251,7 @@ export default function RecipesPage() {
         meal_type: mealType,
         dietary_filters: dietaryFilters,
         custom_exclude: customTerms,
+        language: i18n.language,
       })
       setSuggestions(results.recipes)
       setGenReply(results.reply)
@@ -267,7 +288,7 @@ export default function RecipesPage() {
       setSavedSuggestionKeys((prev) => (prev.includes(key) ? prev : [...prev, key]))
       playSound('editSave')
     } catch (err) {
-      setSaveError((err as Error).message || 'Could not save recipe.')
+      setSaveError((err as Error).message || t('recipesPage.saveErrorFallback'))
       playSound('error')
     } finally {
       setSavingKey(null)
@@ -338,12 +359,13 @@ export default function RecipesPage() {
         />
         <ConfirmDialog
           isOpen={Boolean(pendingDelete)}
-          title="Delete recipe?"
+          title={t('recipesPage.deleteTitle')}
           description={
             pendingDelete
-              ? `Remove "${pendingDelete.title}" from your recipes? This can't be undone.`
+              ? t('recipesPage.deleteDescription', { title: pendingDelete.title })
               : ''
           }
+          confirmLabel={t('recipesPage.deleteConfirm')}
           busy={deleting}
           onConfirm={handleConfirmDelete}
           onCancel={handleDismissDelete}
@@ -358,22 +380,24 @@ export default function RecipesPage() {
       {/* Page header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">Recipes</h1>
+          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">{t('recipesPage.title')}</h1>
           <p className="mt-1 text-sm text-muted">
             {loading
-              ? 'Loading recipes…'
-              : `${recipes.length} recipe${recipes.length === 1 ? '' : 's'}`}
+              ? t('recipesPage.loadingRecipes')
+              : recipes.length === 1
+                ? t('recipesPage.recipeCountOne', { count: recipes.length })
+                : t('recipesPage.recipeCountOther', { count: recipes.length })}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Button variant="secondary" onClick={() => setIsCreateOpen(true)}>
             <Plus size={16} />
-            <span>Add Recipe</span>
+            <span>{t('recipesPage.addRecipe')}</span>
           </Button>
           <HowToHelpButton
             onClick={openHowTo}
-            label="Replay recipes how-to guide"
+            label={t('recipesPage.replayHowTo')}
           />
         </div>
       </div>
@@ -386,42 +410,54 @@ export default function RecipesPage() {
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             disabled={generating}
-            placeholder="What do you feel like eating?"
-            aria-label="What do you feel like eating?"
+            placeholder={t('recipesPage.promptPlaceholder')}
+            aria-label={t('recipesPage.promptAria')}
             className="min-w-0 flex-1 rounded-[12px] border border-line bg-bg/60 px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:border-navy focus:bg-surface focus:outline-none focus:ring-2 focus:ring-navy/15"
           />
           <Button type="submit" variant="primary" disabled={generating} data-sound="none">
             {generating ? (
               <>
                 <Loader2 size={15} className="animate-spin" />
-                <span>Generating…</span>
+                <span>{t('recipesPage.generating')}</span>
               </>
             ) : (
               <>
                 <Sparkles size={15} />
-                <span>Generate</span>
+                <span>{t('recipesPage.generate')}</span>
               </>
             )}
           </Button>
         </form>
 
+        {genReply && (
+          <div
+            role="status"
+            className="rounded-[12px] border border-primary-border bg-primary-soft px-4 py-3 text-sm text-primary-soft-ink"
+          >
+            {genReply}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2">
-          {SUGGESTION_CHIPS.map((chip) => (
-            <button
-              key={chip.label}
-              type="button"
-              data-sound="none"
-              disabled={generating}
-              onClick={() => {
-                if (generatingRef.current) return
-                setPrompt(chip.label)
-                void runGenerate(chip.prompt, chip.meal_type)
-              }}
-              className="rounded-full border border-line bg-bg/60 px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-hover cursor-pointer disabled:opacity-50"
-            >
-              {chip.label}
-            </button>
-          ))}
+          {SUGGESTION_CHIPS.map((chip) => {
+            const label = t(chip.labelKey)
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                data-sound="none"
+                disabled={generating}
+                onClick={() => {
+                  if (generatingRef.current) return
+                  setPrompt(label)
+                  void runGenerate(t(chip.promptKey), chip.meal_type)
+                }}
+                className="rounded-full border border-line bg-bg/60 px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-hover cursor-pointer disabled:opacity-50"
+              >
+                {label}
+              </button>
+            )
+          })}
         </div>
 
         {genError && (
@@ -445,7 +481,7 @@ export default function RecipesPage() {
               }}
             >
               <RefreshCw size={13} />
-              <span>Try again</span>
+              <span>{t('recipesPage.tryAgain')}</span>
             </Button>
           </div>
         )}
@@ -464,15 +500,14 @@ export default function RecipesPage() {
         <div className="space-y-3 border-t border-line pt-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-navy">Dietary & allergy filters</h2>
+              <h2 className="text-sm font-semibold text-navy">{t('recipesPage.dietaryTitle')}</h2>
               <p className="mt-0.5 text-xs text-muted">
-                Recipes are checked in code against your ingredients; saved recipes that
-                conflict are flagged. {CHECK_LABELS_NOTE}
+                {t('recipesPage.dietaryIntro')} {t('recipesPage.checkLabelsNote')}
               </p>
             </div>
             {(dietaryFilters.length > 0 || dietaryPrefs.custom) && (
               <Button variant="ghost" size="sm" onClick={clearDietaryFilters} data-sound="none">
-                Clear filters
+                {t('recipesPage.clearFilters')}
               </Button>
             )}
           </div>
@@ -493,7 +528,7 @@ export default function RecipesPage() {
                       : 'border-line bg-surface text-ink hover:bg-surface-hover',
                   ].join(' ')}
                 >
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </button>
               )
             })}
@@ -504,12 +539,14 @@ export default function RecipesPage() {
               type="text"
               value={dietaryPrefs.custom}
               onChange={(e) => setDietaryPrefs((p) => ({ ...p, custom: e.target.value }))}
-              placeholder="Custom ingredients to avoid (comma-separated, e.g. celery, olives)"
-              aria-label="Custom ingredients to avoid"
+              placeholder={t('recipesPage.customExcludePlaceholder')}
+              aria-label={t('recipesPage.customExcludeAria')}
               className="w-full rounded-[12px] border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15 sm:max-w-md"
             />
             <span className="text-[11px] text-muted sm:pl-2">
-              {customTerms.length > 0 ? `Avoiding: ${customTerms.join(', ')}` : 'No custom ingredients'}
+              {customTerms.length > 0
+                ? t('recipesPage.avoiding', { terms: customTerms.join(', ') })
+                : t('recipesPage.noCustomIngredients')}
             </span>
           </div>
         </div>
@@ -520,9 +557,9 @@ export default function RecipesPage() {
         <section className="animate-fade-in space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-navy">Ideas from your fridge</h2>
+              <h2 className="text-base font-semibold text-navy">{t('recipesPage.suggestionsTitle')}</h2>
               <p className="text-xs text-muted">
-                Save any recipe to add it to your Saved tab and fetch its photo.
+                {t('recipesPage.suggestionsSubtitle')}
               </p>
             </div>
             <button
@@ -532,20 +569,11 @@ export default function RecipesPage() {
                 setGenReply(null)
               }}
               className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
-              aria-label="Dismiss suggestions"
+              aria-label={t('recipesPage.dismissSuggestionsAria')}
             >
               <X size={16} />
             </button>
           </div>
-
-          {genReply && (
-            <div
-              role="status"
-              className="rounded-[12px] border border-primary-border bg-primary-soft px-4 py-3 text-sm text-primary-soft-ink"
-            >
-              {genReply}
-            </div>
-          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {suggestions.map((s, idx) => {
@@ -553,6 +581,27 @@ export default function RecipesPage() {
               const isSaved = savedSuggestionKeys.includes(key)
               const isSaving = savingKey === key
               const conflicts = suggestionConflicts[key] ?? s.dietary_conflicts ?? []
+              const missingItems = s.missing_ingredients
+                ? `${s.missing_ingredients.slice(0, 6).join(', ')}${
+                    s.missing_ingredients.length > 6
+                      ? ` ${t('recipesPage.moreCount', {
+                          count: s.missing_ingredients.length - 6,
+                        })}`
+                      : ''
+                  }`
+                : ''
+              const conflictItems = `${conflicts
+                .slice(0, 4)
+                .map((c) =>
+                  c.optional
+                    ? t('recipesPage.conflictItemOptional', { ingredient: c.ingredient })
+                    : c.ingredient,
+                )
+                .join(', ')}${
+                conflicts.length > 4
+                  ? ` ${t('recipesPage.moreCount', { count: conflicts.length - 4 })}`
+                  : ''
+              }`
               return (
                 <Card key={key} className="flex flex-col justify-between gap-3 p-4">
                   <div className="space-y-2">
@@ -561,36 +610,26 @@ export default function RecipesPage() {
                       {s.prep_minutes != null && s.prep_minutes > 0 && (
                         <span className="inline-flex items-center gap-1">
                           <Clock size={12} />
-                          {s.prep_minutes} min
+                          {t('recipesPage.prepMinutes', { minutes: s.prep_minutes })}
                         </span>
                       )}
                       {s.meal_type && <span className="capitalize">{s.meal_type}</span>}
                     </div>
                     <p className="text-xs text-muted leading-relaxed">
                       {s.ingredients.map((i) => i.name).slice(0, 5).join(', ')}
-                      {s.ingredients.length > 5 ? ` +${s.ingredients.length - 5} more` : ''}
+                      {s.ingredients.length > 5
+                        ? ` ${t('recipesPage.moreCount', { count: s.ingredients.length - 5 })}`
+                        : ''}
                     </p>
                     {s.missing_ingredients && s.missing_ingredients.length > 0 && (
                       <p className="text-[11px] font-medium text-soon-soft-ink">
-                        Missing: {s.missing_ingredients.slice(0, 6).join(', ')}
-                        {s.missing_ingredients.length > 6
-                          ? ` +${s.missing_ingredients.length - 6} more`
-                          : ''}
+                        {t('recipesPage.missingIngredients', { items: missingItems })}
                       </p>
                     )}
                     {conflicts.length > 0 && (
                       <p className="flex items-start gap-1 text-[11px] font-medium text-urgent-soft-ink">
                         <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                        <span>
-                          Conflicts with your filters:{' '}
-                          {conflicts
-                            .slice(0, 4)
-                            .map((c) => `${c.ingredient}${c.optional ? ' (optional)' : ''}`)
-                            .join(', ')}
-                          {conflicts.length > 4
-                            ? ` +${conflicts.length - 4} more`
-                            : ''}
-                        </span>
+                        <span>{t('recipesPage.conflictsWithFilters', { items: conflictItems })}</span>
                       </p>
                     )}
                   </div>
@@ -604,7 +643,13 @@ export default function RecipesPage() {
                     className="w-full"
                   >
                     {isSaved ? <Check size={14} /> : <Bookmark size={14} />}
-                    <span>{isSaving ? 'Saving…' : isSaved ? 'Saved' : 'Save'}</span>
+                    <span>
+                      {isSaving
+                        ? t('recipesPage.saving')
+                        : isSaved
+                          ? t('recipesPage.saved')
+                          : t('recipesPage.save')}
+                    </span>
                   </Button>
                 </Card>
               )
@@ -626,10 +671,10 @@ export default function RecipesPage() {
           <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
             {(
               [
-                { id: 'all', label: 'All', count: counts.all },
-                { id: 'ready', label: 'Ready to Cook', count: counts.ready },
-                { id: 'missing', label: 'Missing Items', count: counts.missing },
-                { id: 'saved', label: 'Saved', count: counts.saved },
+                { id: 'all', label: t('recipesPage.tabAll'), count: counts.all },
+                { id: 'ready', label: t('recipesPage.tabReady'), count: counts.ready },
+                { id: 'missing', label: t('recipesPage.tabMissing'), count: counts.missing },
+                { id: 'saved', label: t('recipesPage.tabSaved'), count: counts.saved },
               ] as const
             ).map((tab) => {
               const active = filterTab === tab.id
@@ -670,14 +715,14 @@ export default function RecipesPage() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search recipes by title, ingredients, or cuisine…"
+                placeholder={t('recipesPage.searchPlaceholder')}
                 className="w-full rounded-[12px] border border-line bg-surface py-2.5 pl-10 pr-9 text-sm text-ink placeholder:text-muted focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
+                  aria-label={t('recipesPage.clearSearchAria')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
                 >
                   <X size={15} />
@@ -690,10 +735,10 @@ export default function RecipesPage() {
                 <select
                   value={selectedMealType}
                   onChange={(e) => setSelectedMealType(e.target.value)}
-                  aria-label="Filter by meal type"
+                  aria-label={t('recipesPage.filterByMealAria')}
                   className={selectClassName}
                 >
-                  <option value="all">All meals</option>
+                  <option value="all">{t('recipesPage.allMeals')}</option>
                   {mealTypes.map((mt) => (
                     <option key={mt} value={mt} className="capitalize">
                       {mt.charAt(0).toUpperCase() + mt.slice(1)}
@@ -715,20 +760,20 @@ export default function RecipesPage() {
         </ul>
       ) : recipes.length === 0 ? (
         <Card className="p-10 text-center">
-          <h2 className="text-base font-semibold text-navy">No recipes yet</h2>
+          <h2 className="text-base font-semibold text-navy">{t('recipesPage.emptyTitle')}</h2>
           <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted">
-            Use the prompt above to generate ideas from your fridge, or add a favorite recipe manually.
+            {t('recipesPage.emptyDescription')}
           </p>
         </Card>
       ) : filteredRecipes.length === 0 ? (
         <Card className="p-8 text-center">
           <h2 className="text-base font-semibold text-navy">
-            {filterTab === 'saved' ? 'No saved recipes yet' : 'No recipes match your filters'}
+            {filterTab === 'saved' ? t('recipesPage.noSavedTitle') : t('recipesPage.noMatchTitle')}
           </h2>
           <p className="mt-1 text-sm text-muted">
             {filterTab === 'saved'
-              ? 'Click Save on any recipe card or generated idea to keep it here.'
-              : 'Try adjusting your search or meal filter.'}
+              ? t('recipesPage.noSavedDescription')
+              : t('recipesPage.noMatchDescription')}
           </p>
           <Button
             variant="secondary"
@@ -739,7 +784,7 @@ export default function RecipesPage() {
               setSelectedMealType('all')
             }}
           >
-            Show all recipes
+            {t('recipesPage.showAllRecipes')}
           </Button>
         </Card>
       ) : (
@@ -774,12 +819,13 @@ export default function RecipesPage() {
       />
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}
-        title="Delete recipe?"
+        title={t('recipesPage.deleteTitle')}
         description={
           pendingDelete
-            ? `Remove "${pendingDelete.title}" from your recipes? This can't be undone.`
+            ? t('recipesPage.deleteDescription', { title: pendingDelete.title })
             : ''
         }
+        confirmLabel={t('recipesPage.deleteConfirm')}
         busy={deleting}
         onConfirm={handleConfirmDelete}
         onCancel={handleDismissDelete}

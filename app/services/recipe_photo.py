@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from app.core.config import settings
+from app.core.i18n import t
 from app.core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -82,7 +83,7 @@ class PixabayPhotoService:
         key = (settings.PIXABAY_API_KEY or "").strip()
         if not key:
             raise PixabayNotConfiguredError(
-                "PIXABAY_API_KEY is missing from the backend environment."
+                t("PIXABAY_API_KEY is missing from the backend environment.")
             )
         return key
 
@@ -102,18 +103,18 @@ class PixabayPhotoService:
                 payload = response.read()
         except HTTPError as exc:
             logger.warning("Pixabay API returned HTTP %s", exc.code)
-            raise PixabayError("Pixabay search failed.") from exc
+            raise PixabayError(t("Pixabay search failed.")) from exc
         except (URLError, TimeoutError) as exc:
             logger.warning("Pixabay API request failed")
-            raise PixabayError("Pixabay search failed.") from exc
+            raise PixabayError(t("Pixabay search failed.")) from exc
 
         try:
             data = json.loads(payload.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             logger.warning("Pixabay API returned invalid JSON")
-            raise PixabayError("Pixabay search failed.") from exc
+            raise PixabayError(t("Pixabay search failed.")) from exc
         if not isinstance(data, dict):
-            raise PixabayError("Pixabay search failed.")
+            raise PixabayError(t("Pixabay search failed."))
         return data
 
     def search_food_photos(self, query: str, per_page: int = PER_PAGE) -> List[Dict[str, Any]]:
@@ -226,15 +227,15 @@ class PixabayPhotoService:
                 data = response.read(MAX_IMAGE_BYTES + 1)
         except HTTPError as exc:
             logger.warning("Pixabay image download returned HTTP %s", exc.code)
-            raise PixabayError("Could not download the selected photo.") from exc
+            raise PixabayError(t("Could not download the selected photo.")) from exc
         except (URLError, TimeoutError) as exc:
             logger.warning("Pixabay image download failed")
-            raise PixabayError("Could not download the selected photo.") from exc
+            raise PixabayError(t("Could not download the selected photo.")) from exc
 
         if len(data) > MAX_IMAGE_BYTES:
-            raise PixabayError("The selected photo is too large.")
+            raise PixabayError(t("The selected photo is too large."))
         if not data:
-            raise PixabayError("Pixabay returned an empty photo.")
+            raise PixabayError(t("Pixabay returned an empty photo."))
         return data, content_type
 
     def download_photo(
@@ -248,12 +249,12 @@ class PixabayPhotoService:
             or hit.get("previewURL")
         )
         if not image_url:
-            raise PixabayError("The selected photo has no downloadable image.")
+            raise PixabayError(t("The selected photo has no downloadable image."))
 
         data, content_type = self._download_bytes(str(image_url))
         ext = _detect_image_extension(data, content_type)
         if not ext:
-            raise PixabayError("Pixabay did not return a valid image.")
+            raise PixabayError(t("Pixabay did not return a valid image."))
 
         photo_id = str(hit.get("id") or "photo")
         filename = f"{_safe_recipe_id(recipe_id)}-pixabay-{photo_id}{ext}"
@@ -262,7 +263,7 @@ class PixabayPhotoService:
             dest.write_bytes(data)
         except OSError as exc:
             logger.error("Could not save recipe photo to %s", dest)
-            raise PixabayError("Could not save the selected photo.") from exc
+            raise PixabayError(t("Could not save the selected photo.")) from exc
 
         logger.info("Saved Pixabay photo for recipe %s to %s", recipe_id, filename)
         return f"/api/v1/recipe-images/{filename}", filename
@@ -274,12 +275,12 @@ class PixabayPhotoService:
         content_type: Optional[str] = None,
     ) -> Tuple[str, str]:
         if not data:
-            raise ValueError("Please choose an image file to upload.")
+            raise ValueError(t("Please choose an image file to upload."))
         if len(data) > MAX_IMAGE_BYTES:
-            raise ValueError("That image is too large. Please choose one under 20 MB.")
+            raise ValueError(t("That image is too large. Please choose one under 20 MB."))
         ext = _detect_image_extension(data, content_type)
         if not ext:
-            raise ValueError("Please upload a JPG, PNG, WEBP, or GIF image.")
+            raise ValueError(t("Please upload a JPG, PNG, WEBP, or GIF image."))
 
         filename = f"{_safe_recipe_id(recipe_id)}-upload-{uuid.uuid4().hex[:10]}{ext}"
         dest = RECIPE_IMAGES_DIR / filename
@@ -287,7 +288,7 @@ class PixabayPhotoService:
             dest.write_bytes(data)
         except OSError as exc:
             logger.error("Could not save uploaded recipe photo to %s", dest)
-            raise ValueError("Could not save that image. Please try again.") from exc
+            raise ValueError(t("Could not save that image. Please try again.")) from exc
 
         logger.info("Saved uploaded photo for recipe %s to %s", recipe_id, filename)
         return f"/api/v1/recipe-images/{filename}", filename

@@ -1,18 +1,19 @@
 import { useState } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import { AlertCircle, ArrowRight, CheckCircle2, Trash2 } from 'lucide-react'
 import { addItemsBulk } from '../api/client'
 import {
   CATEGORIES,
-  STORAGE_LOCATION_LABELS,
   STORAGE_LOCATIONS,
   type ExtractedFridgeItem,
   type FridgeItemPayload,
   type ScanPreviewResponse,
   type StorageLocation,
 } from '../api/types'
-import { normalizeCategory } from '../utils/categories'
+import { getCategoryLabel, normalizeCategory } from '../utils/categories'
 import { resolveFoodIconKey } from '../utils/foodIcons'
 import { todayIsoDate } from '../utils/expiration'
+import { getStorageLocationLabel } from '../utils/storage'
 import { SCAN_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import { usePageHowTo } from '../hooks/usePageHowTo'
 import { useFlipLayout } from '../hooks/useFlipLayout'
@@ -42,6 +43,7 @@ interface ReviewItem extends ExtractedFridgeItem {
 }
 
 export default function ScanPage({ onViewInventory }: Props) {
+  const { t } = useTranslation()
   const [scanSummary, setScanSummary] = useState<string | null>(null)
   const [reviewItems, setReviewItems] = useState<ReviewItem[] | null>(null)
   const [expandedIconId, setExpandedIconId] = useState<string | null>(null)
@@ -98,15 +100,13 @@ export default function ScanPage({ onViewInventory }: Props) {
       const cleanName = item.item_name.trim()
       const cleanUnit = item.unit.trim() || 'items'
       if (!cleanName || cleanName.toLowerCase() === 'string') {
-        setSaveError('Please fix or remove any item with a blank name before adding.')
+        setSaveError(t('scanPage.blankNameError'))
         playSound('error')
         setSavingAll(false)
         return
       }
       if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
-        setSaveError(
-          `Enter a quantity greater than 0 for ${cleanName} — empty items are not saved.`,
-        )
+        setSaveError(t('scanPage.quantityError', { name: cleanName }))
         playSound('error')
         setSavingAll(false)
         return
@@ -139,7 +139,7 @@ export default function ScanPage({ onViewInventory }: Props) {
       setScanSummary(null)
       playSound('add')
     } catch (err) {
-      setSaveError((err as Error).message || 'Could not save scanned items.')
+      setSaveError((err as Error).message || t('scanPage.saveErrorFallback'))
       playSound('error')
     } finally {
       setSavingAll(false)
@@ -150,14 +150,14 @@ export default function ScanPage({ onViewInventory }: Props) {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">Scan</h1>
-          <p className="mt-1 text-sm text-muted">
-            Upload a fridge, cart, or receipt photo. You'll review and edit every item before anything is saved.
-          </p>
+          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">
+            {t('scanPage.title')}
+          </h1>
+          <p className="mt-1 text-sm text-muted">{t('scanPage.subtitle')}</p>
         </div>
         <HowToHelpButton
           onClick={openHowTo}
-          label="Replay scan how-to guide"
+          label={t('scanPage.howToLabel')}
           className="mt-0.5"
         />
       </div>
@@ -167,11 +167,16 @@ export default function ScanPage({ onViewInventory }: Props) {
           <div className="flex items-center gap-2">
             <CheckCircle2 size={17} />
             <span>
-              Added <strong>{addedCount}</strong> item{addedCount === 1 ? '' : 's'} to your inventory.
+              <Trans
+                i18nKey="scanPage.addedItems"
+                count={addedCount}
+                values={{ count: addedCount }}
+                components={{ strong: <strong /> }}
+              />
             </span>
           </div>
           <Button variant="forest" size="sm" onClick={onViewInventory}>
-            <span>View inventory</span>
+            <span>{t('scanPage.viewInventory')}</span>
             <ArrowRight size={14} />
           </Button>
         </div>
@@ -186,16 +191,19 @@ export default function ScanPage({ onViewInventory }: Props) {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-navy">
-                {reviewItems.length === 0
-                  ? 'No items found'
-                  : `Review ${reviewItems.length} item${reviewItems.length === 1 ? '' : 's'}`}
+                {reviewItems.length === 0 ? (
+                  t('scanPage.noItemsFound')
+                ) : (
+                  <Trans
+                    i18nKey="scanPage.reviewTitle"
+                    count={reviewItems.length}
+                    values={{ count: reviewItems.length }}
+                  />
+                )}
               </h2>
               {scanSummary && <p className="mt-0.5 text-xs text-muted">{scanSummary}</p>}
               {reviewItems.length > 0 && (
-                <p className="mt-1 max-w-xl text-xs text-muted">
-                  Missing expiration dates are estimated from USDA FoodKeeper using the
-                  bought/stored date and storage spot after saving. You can edit them anytime.
-                </p>
+                <p className="mt-1 max-w-xl text-xs text-muted">{t('scanPage.helperNote')}</p>
               )}
             </div>
 
@@ -210,7 +218,7 @@ export default function ScanPage({ onViewInventory }: Props) {
                     setScanSummary(null)
                   }}
                 >
-                  Discard
+                  {t('scanPage.discard')}
                 </Button>
                 <Button
                   size="sm"
@@ -219,7 +227,9 @@ export default function ScanPage({ onViewInventory }: Props) {
                   disabled={savingAll}
                   onClick={handleAddAll}
                 >
-                  {savingAll ? 'Adding…' : `Add all (${reviewItems.length})`}
+                  {savingAll
+                    ? t('scanPage.adding')
+                    : t('scanPage.addAll', { n: reviewItems.length })}
                 </Button>
               </div>
             )}
@@ -234,12 +244,8 @@ export default function ScanPage({ onViewInventory }: Props) {
 
           {reviewItems.length === 0 ? (
             <Card className="p-6 text-center">
-              <p className="text-sm font-medium text-ink">
-                We couldn't find any food items in this image.
-              </p>
-              <p className="mt-1 text-xs text-muted">
-                Try a clearer, well-lit photo with labels facing the camera.
-              </p>
+              <p className="text-sm font-medium text-ink">{t('scanPage.noFoodTitle')}</p>
+              <p className="mt-1 text-xs text-muted">{t('scanPage.photoHint')}</p>
             </Card>
           ) : (
             <div ref={scanLayoutRef} className="space-y-3">
@@ -252,7 +258,7 @@ export default function ScanPage({ onViewInventory }: Props) {
                       <button
                         type="button"
                         onClick={() => setExpandedIconId(iconOpen ? null : item._localId)}
-                        title="Change icon"
+                        title={t('scanPage.changeIcon')}
                         className="shrink-0 rounded-[12px] transition-opacity hover:opacity-80 cursor-pointer"
                       >
                         <FoodIcon
@@ -265,7 +271,9 @@ export default function ScanPage({ onViewInventory }: Props) {
 
                       <div className="min-w-0 flex-1 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <label className="sm:col-span-2 block">
-                          <span className="mb-1 block text-[11px] font-medium text-muted">Name</span>
+                          <span className="mb-1 block text-[11px] font-medium text-muted">
+                            {t('scanPage.nameLabel')}
+                          </span>
                           <input
                             className={inputClassName}
                             value={item.item_name}
@@ -275,7 +283,9 @@ export default function ScanPage({ onViewInventory }: Props) {
 
                         <div className="grid grid-cols-2 gap-2">
                           <label className="block">
-                            <span className="mb-1 block text-[11px] font-medium text-muted">Qty</span>
+                            <span className="mb-1 block text-[11px] font-medium text-muted">
+                              {t('scanPage.qtyLabel')}
+                            </span>
                             <input
                               type="number"
                               min={0.001}
@@ -288,7 +298,9 @@ export default function ScanPage({ onViewInventory }: Props) {
                             />
                           </label>
                           <label className="block">
-                            <span className="mb-1 block text-[11px] font-medium text-muted">Unit</span>
+                            <span className="mb-1 block text-[11px] font-medium text-muted">
+                              {t('scanPage.unitLabel')}
+                            </span>
                             <input
                               className={inputClassName}
                               value={item.unit}
@@ -300,13 +312,15 @@ export default function ScanPage({ onViewInventory }: Props) {
                         <div className="sm:col-span-2 grid grid-cols-2 gap-2">
                           <label className="block">
                             <span className="mb-1 block text-[11px] font-medium text-muted">
-                              Per {item.unit || 'unit'} (optional)
+                              {t('scanPage.perUnitLabel', {
+                                unit: item.unit || t('scanPage.unitFallback'),
+                              })}
                             </span>
                             <input
                               type="number"
                               min="0.001"
                               step="any"
-                              placeholder="e.g. 12"
+                              placeholder={t('scanPage.packageQtyPlaceholder')}
                               className={inputClassName}
                               value={item.package_size_quantity ?? ''}
                               onChange={(e) =>
@@ -319,10 +333,10 @@ export default function ScanPage({ onViewInventory }: Props) {
                           </label>
                           <label className="block">
                             <span className="mb-1 block text-[11px] font-medium text-muted">
-                              Size unit (optional)
+                              {t('scanPage.sizeUnitLabel')}
                             </span>
                             <input
-                              placeholder="e.g. eggs, gallon"
+                              placeholder={t('scanPage.sizeUnitPlaceholder')}
                               className={inputClassName}
                               value={item.package_size_unit ?? ''}
                               onChange={(e) =>
@@ -335,7 +349,9 @@ export default function ScanPage({ onViewInventory }: Props) {
                         </div>
 
                         <label className="block">
-                          <span className="mb-1 block text-[11px] font-medium text-muted">Category</span>
+                          <span className="mb-1 block text-[11px] font-medium text-muted">
+                            {t('scanPage.categoryLabel')}
+                          </span>
                           <select
                             className={selectClassName}
                             value={item.category}
@@ -343,7 +359,7 @@ export default function ScanPage({ onViewInventory }: Props) {
                           >
                             {CATEGORIES.map((c) => (
                               <option key={c} value={c}>
-                                {c}
+                                {getCategoryLabel(c)}
                               </option>
                             ))}
                           </select>
@@ -351,10 +367,12 @@ export default function ScanPage({ onViewInventory }: Props) {
 
                         <label className="block">
                           <div className="mb-1 flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-medium text-muted">Expires on</span>
+                            <span className="text-[11px] font-medium text-muted">
+                              {t('scanPage.expiresOnLabel')}
+                            </span>
                             {item.expiration_date && item.expiration_is_estimated && (
                               <span className="rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10px] font-medium text-primary-soft-ink">
-                                Estimated
+                                {t('scanPage.estimated')}
                               </span>
                             )}
                           </div>
@@ -372,13 +390,15 @@ export default function ScanPage({ onViewInventory }: Props) {
                           />
                           <p className="mt-1 text-[10px] leading-snug text-muted">
                             {item.expiration_date
-                              ? 'Clear this to estimate from USDA FoodKeeper after saving.'
-                              : 'Leave blank to estimate from USDA FoodKeeper after saving.'}
+                              ? t('scanPage.expiresHelperWithDate')
+                              : t('scanPage.expiresHelperBlank')}
                           </p>
                         </label>
 
                         <label className="block">
-                          <span className="mb-1 block text-[11px] font-medium text-muted">Storage</span>
+                          <span className="mb-1 block text-[11px] font-medium text-muted">
+                            {t('scanPage.storageLabel')}
+                          </span>
                           <select
                             className={selectClassName}
                             value={item.storage_location}
@@ -390,7 +410,7 @@ export default function ScanPage({ onViewInventory }: Props) {
                           >
                             {STORAGE_LOCATIONS.map((location) => (
                               <option key={location} value={location}>
-                                {STORAGE_LOCATION_LABELS[location]}
+                                {getStorageLocationLabel(location)}
                               </option>
                             ))}
                           </select>
@@ -398,7 +418,7 @@ export default function ScanPage({ onViewInventory }: Props) {
 
                         <label className="block">
                           <span className="mb-1 block text-[11px] font-medium text-muted">
-                            Bought / stored on
+                            {t('scanPage.boughtStoredLabel')}
                           </span>
                           <input
                             type="date"
@@ -414,9 +434,11 @@ export default function ScanPage({ onViewInventory }: Props) {
 
                         <div className="flex items-center justify-between gap-3 rounded-[12px] border border-line bg-bg/50 px-3.5 py-2.5 sm:col-span-2">
                           <div>
-                            <p className="text-[11px] font-medium text-ink">Already opened?</p>
+                            <p className="text-[11px] font-medium text-ink">
+                              {t('scanPage.alreadyOpened')}
+                            </p>
                             <p className="mt-0.5 text-[10px] leading-snug text-muted">
-                              Opened food uses FoodKeeper's after-opening storage time.
+                              {t('scanPage.openedNote')}
                             </p>
                           </div>
                           <Switch
@@ -424,7 +446,7 @@ export default function ScanPage({ onViewInventory }: Props) {
                             onChange={() =>
                               updateItem(item._localId, { is_opened: !item.is_opened })
                             }
-                            label={`Mark ${item.item_name} as opened`}
+                            label={t('scanPage.markOpenedAria', { name: item.item_name })}
                           />
                         </div>
                       </div>
@@ -432,7 +454,7 @@ export default function ScanPage({ onViewInventory }: Props) {
                       <button
                         type="button"
                         onClick={() => removeItem(item._localId)}
-                        aria-label={`Remove ${item.item_name}`}
+                        aria-label={t('scanPage.removeItemAria', { name: item.item_name })}
                         className="mt-5 shrink-0 rounded-[10px] p-2 text-muted hover:bg-urgent-soft hover:text-urgent-soft-ink cursor-pointer"
                       >
                         <Trash2 size={16} />

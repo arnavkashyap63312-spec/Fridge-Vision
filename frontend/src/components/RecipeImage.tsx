@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Recipe } from '../api/types'
 import RecipePlaceholder from './RecipePlaceholder'
 
@@ -15,6 +16,7 @@ export default function RecipeImage({
   roundedClass = 'rounded-[14px]',
   showCredit = false,
 }: Props) {
+  const { t } = useTranslation()
   const imageUrl = recipe.image_url && recipe.image_url !== 'string' ? recipe.image_url : null
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null)
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
@@ -61,7 +63,7 @@ export default function RecipeImage({
           onClick={(e) => e.stopPropagation()}
           className="absolute bottom-2 right-2 z-10 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-medium leading-none text-white backdrop-blur-sm transition-colors hover:bg-black/70"
         >
-          Photo from Pixabay
+          {t('recipeImage.credit')}
         </a>
       )}
     </div>

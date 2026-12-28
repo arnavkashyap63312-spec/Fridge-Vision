@@ -1,3 +1,5 @@
+import i18n from '../i18n'
+
 const IRREGULAR_SINGULAR: Record<string, string> = {
   items: 'item',
   cartons: 'carton',
@@ -65,7 +67,7 @@ export function formatInventoryDisplay(
     const innerLabel = formatQuantityUnit(inner, packageSizeUnit)
     const containerLabel = formatQuantityUnit(quantity, unit)
     if (Math.abs(quantity - Math.round(quantity)) > 1e-3) {
-      return { primary: `${innerLabel} left`, secondary: containerLabel }
+      return { primary: i18n.t('formatUi.left', { quantity: innerLabel }), secondary: containerLabel }
     }
     return { primary: containerLabel, secondary: innerLabel }
   }
@@ -93,3 +95,39 @@ export const SUPPORTED_UNITS = [
   'cans',
   'dozens',
 ] as const
+
+const dateFormatCache = new Map<string, Intl.DateTimeFormat>()
+const numberFormatCache = new Map<string, Intl.NumberFormat>()
+
+function currentLocale(): string {
+  const lang = i18n.language || 'en'
+  if (lang === 'zh') return 'zh-CN'
+  if (lang === 'hi') return 'hi-IN'
+  if (lang === 'es') return 'es-ES'
+  if (lang === 'fr') return 'fr-FR'
+  return 'en-US'
+}
+
+export function formatDate(value: string | Date | null | undefined): string {
+  if (!value) return ''
+  const d = typeof value === 'string' ? new Date(value) : value
+  if (Number.isNaN(d.getTime())) return String(value)
+  const locale = currentLocale()
+  let fmt = dateFormatCache.get(locale)
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
+    dateFormatCache.set(locale, fmt)
+  }
+  return fmt.format(d)
+}
+
+export function formatNumber(value: number): string {
+  const locale = currentLocale()
+  let fmt = numberFormatCache.get(locale)
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(locale)
+    numberFormatCache.set(locale, fmt)
+  }
+  return fmt.format(value)
+}
+

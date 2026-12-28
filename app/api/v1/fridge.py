@@ -19,6 +19,7 @@ from app.schemas.spoilage import (
 )
 from app.models.fridge import FridgeItemModel
 from app.services import estimation, spoilage, units
+from app.core.i18n import t, apply_payload_language
 from app.core.logger import get_logger
 
 router = APIRouter()
@@ -27,6 +28,7 @@ logger = get_logger(__name__)
 
 def _apply_new_item_payload(item: FridgeItemModel, payload: FridgeItemPayload) -> None:
     item.item_name = payload.item_name
+    item.name_en = payload.name_en
     item.category = payload.category
     item.quantity = payload.quantity
     item.unit = payload.unit
@@ -113,7 +115,7 @@ def update_item(item_id: str, payload: FridgeItemPayload, db: Session = Depends(
         logger.warning("Update failed: item %s not found", item_id)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Item not found in the fridge"
+            detail=t("Item not found in the fridge")
         )
 
     old_name = db_item.item_name
@@ -164,6 +166,8 @@ def update_item(item_id: str, payload: FridgeItemPayload, db: Session = Depends(
 
     # Update editable fields from incoming payload.
     db_item.item_name = payload.item_name
+    if "name_en" in fields_set:
+        db_item.name_en = payload.name_en
     db_item.category = payload.category
     db_item.quantity = payload.quantity
     db_item.unit = payload.unit
@@ -239,7 +243,7 @@ def update_package_size(
     if not db_item:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Item not found in the fridge",
+            detail=t("Item not found in the fridge"),
         )
     db_item.package_size_quantity = float(payload.package_size_quantity)
     db_item.package_size_unit = payload.package_size_unit.strip()
@@ -274,7 +278,7 @@ def apply_spoilage_action(
     if not db_item:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Item not found in the fridge",
+            detail=t("Item not found in the fridge"),
         )
 
     before_consumed = bool(db_item.is_consumed)
@@ -284,32 +288,33 @@ def apply_spoilage_action(
         if before_consumed:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="This item is no longer in your active inventory.",
+                detail=t("This item is no longer in your active inventory."),
             )
         high_risk, label = spoilage.classify_risk(
-            db_item.item_name, db_item.category, db_item.foodkeeper_id
+            db_item.item_name, db_item.category, db_item.foodkeeper_id, db_item.name_en
         )
         if high_risk:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    f"{db_item.item_name} is a high-risk food ({label or 'perishable'}). "
-                    "Please throw it out instead of keeping it."
+                detail=t(
+                    "{name} is a high-risk food ({label}). Please throw it out instead of keeping it.",
+                    name=db_item.item_name,
+                    label=label or t("perishable"),
                 ),
             )
         db_item.check_snoozed_date = date.today().isoformat()
-        message = f"Kept {db_item.item_name} for now. We'll check again tomorrow."
+        message = t("Kept {name} for now. We'll check again tomorrow.", name=db_item.item_name)
     else:
         if before_consumed:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="This item is already marked as used or thrown out.",
+                detail=t("This item is already marked as used or thrown out."),
             )
         db_item.is_consumed = True
         if payload.action == "throw_out":
-            message = f"Marked {db_item.item_name} as thrown out."
+            message = t("Marked {name} as thrown out.", name=db_item.item_name)
         else:
-            message = f"Marked {db_item.item_name} as already used."
+            message = t("Marked {name} as already used.", name=db_item.item_name)
         db_item.check_snoozed_date = None
 
     db_item.updated_at = datetime.now().isoformat()
@@ -348,7 +353,7 @@ def undo_spoilage_action(
     if payload.item_id != item_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Undo snapshot does not match this item.",
+            detail=t("Undo snapshot does not match this item."),
         )
     db_item = db.query(FridgeItemModel).filter(
         FridgeItemModel.id == item_id
@@ -356,7 +361,7 @@ def undo_spoilage_action(
     if not db_item:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Item not found in the fridge",
+            detail=t("Item not found in the fridge"),
         )
 
     if bool(db_item.is_consumed) != bool(payload.is_consumed_after) or (
@@ -364,8 +369,9 @@ def undo_spoilage_action(
     ) != (payload.check_snoozed_date_after or None):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                f"{db_item.item_name} changed after that action, so undo is no longer available."
+            detail=t(
+                "{name} changed after that action, so undo is no longer available.",
+                name=db_item.item_name,
             ),
         )
 
@@ -378,7 +384,7 @@ def undo_spoilage_action(
     logger.info("Undid spoilage action for %s (%s)", db_item.id, db_item.item_name)
     return SpoilageUndoResponse(
         item=FridgeItemResponse.model_validate(db_item),
-        message=f"Restored {db_item.item_name}.",
+        message=t("Restored {name}.", name=db_item.item_name),
     )
 
 
@@ -396,7 +402,7 @@ def consume_item(item_id: str, db: Session = Depends(get_db)):
     if not db_item:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Item not found in the fridge"
+            detail=t("Item not found in the fridge")
         )
 
     snapshot = ConsumeUndoSnapshot(
@@ -419,7 +425,7 @@ def consume_item(item_id: str, db: Session = Depends(get_db)):
     return ItemDeleteResponse(
         item=FridgeItemResponse.model_validate(db_item),
         undo=snapshot,
-        message=f"Removed {db_item.item_name} from your fridge.",
+        message=t("Removed {name} from your fridge.", name=db_item.item_name),
     )
 
 
@@ -432,18 +438,21 @@ def undo_delete_item(item_id: str, payload: ConsumeUndoSnapshot, db: Session = D
     if payload.item_id != item_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Undo snapshot does not match this item.",
+            detail=t("Undo snapshot does not match this item."),
         )
     db_item = db.query(FridgeItemModel).filter(FridgeItemModel.id == item_id).first()
     if not db_item:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Item not found in the fridge",
+            detail=t("Item not found in the fridge"),
         )
     if not bool(db_item.is_consumed) or abs(float(db_item.quantity) - float(payload.quantity_after)) > 0.0002:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"{db_item.item_name} changed after that removal, so undo is no longer available.",
+            detail=t(
+                "{name} changed after that removal, so undo is no longer available.",
+                name=db_item.item_name,
+            ),
         )
 
     restored_quantity = max(0.0, float(payload.quantity_before))
@@ -457,5 +466,5 @@ def undo_delete_item(item_id: str, payload: ConsumeUndoSnapshot, db: Session = D
     return ItemDeleteResponse(
         item=FridgeItemResponse.model_validate(db_item),
         undo=payload,
-        message=f"Restored {db_item.item_name}.",
+        message=t("Restored {name}.", name=db_item.item_name),
     )

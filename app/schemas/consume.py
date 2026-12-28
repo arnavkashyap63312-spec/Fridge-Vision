@@ -92,7 +92,15 @@ class ConsumeAIResult(BaseModel):
 
 
 class ConsumeDishIngredientAI(BaseModel):
-    name: str = Field(description="Ingredient name, e.g. 'flour' or 'mozzarella'.")
+    name: str = Field(description="Ingredient name in the user's language, e.g. 'harina' or 'mozzarella'.")
+    name_en: Optional[str] = Field(
+        default=None,
+        description=(
+            "Canonical English ingredient name (e.g. 'flour' or 'mozzarella'). "
+            "Always provide this even when name is in another language; it is used "
+            "for fridge matching, unit conversion, density and allergy checks."
+        ),
+    )
     quantity: Optional[float] = Field(
         default=None,
         description=(
@@ -125,6 +133,7 @@ class ConsumeDishAIResult(BaseModel):
 
 class ConsumePreviewRequest(BaseModel):
     text: str
+    language: Optional[str] = None
 
 
 class ConsumePreviewEntry(BaseModel):
@@ -164,12 +173,14 @@ class ConsumePreviewResponse(BaseModel):
 class ConsumeDishEstimateRequest(BaseModel):
     text: str
     origin: Optional[str] = None  # "fridge" | "elsewhere" (how the dish was sourced)
+    language: Optional[str] = None
 
 
 class ConsumeDishIngredientRow(BaseModel):
     """One editable ingredient estimate — nothing is applied until the user confirms."""
 
     name: str
+    name_en: Optional[str] = None
     requested_quantity: Optional[float] = None
     requested_unit: Optional[str] = None
     optional: bool = False

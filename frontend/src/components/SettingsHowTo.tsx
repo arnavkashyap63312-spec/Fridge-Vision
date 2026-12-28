@@ -1,19 +1,22 @@
+import { useTranslation } from 'react-i18next'
 import HowToTour, { type HowToStep } from './HowToTour'
 import { SETTINGS_HOWTO_STORAGE_KEY } from '../utils/howTo'
+import { getCategoryLabel } from '../utils/categories'
 
 function ThemeSwitchIllustration() {
+  const { t } = useTranslation()
   return (
     <svg
       viewBox="0 0 400 300"
       className="h-auto w-full"
       role="img"
-      aria-label="The theme control switching from Light to Dark between light and dark preview cards"
+      aria-label={t('settingsHowTo.themeIllustrationAria')}
     >
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--navy-soft)" />
 
       <rect x="30" y="30" width="340" height="240" rx="24" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="2.2" />
       <text x="54" y="64" fontSize="14" fontWeight="600" fill="var(--navy)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-        Theme
+        {t('settingsHowTo.theme')}
       </text>
 
       {/* Segmented theme control */}
@@ -27,7 +30,7 @@ function ThemeSwitchIllustration() {
           <path d="M89 102v3M89 117v3M80 111h3M95 111h3M83 105l2 2M93 115l2 2M95 105l-2 2M85 115l-2 2" />
         </g>
         <text x="106" y="114.5" fontSize="10.5" fontWeight="600" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Light
+          {t('settingsHowTo.light')}
         </text>
       </g>
 
@@ -36,7 +39,7 @@ function ThemeSwitchIllustration() {
         <rect x="174" y="105" width="14" height="10" rx="2.5" fill="none" stroke="var(--muted)" strokeWidth="1.5" />
         <path d="M178 118h6M181 115v3" stroke="var(--muted)" strokeWidth="1.4" strokeLinecap="round" />
         <text x="193" y="114.5" fontSize="10.5" fontWeight="600" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          System
+          {t('settingsHowTo.system')}
         </text>
       </g>
 
@@ -44,7 +47,7 @@ function ThemeSwitchIllustration() {
       <g>
         <path d="M284 103a8 8 0 1 0 5 13 7 7 0 0 1-5-13Z" fill="var(--text)" />
         <text x="298" y="114.5" fontSize="10.5" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Dark
+          {t('settingsHowTo.dark')}
         </text>
       </g>
 
@@ -53,7 +56,7 @@ function ThemeSwitchIllustration() {
       <circle cx="78" cy="178" r="9" fill="#F5E3D9" />
       <circle cx="78" cy="178" r="3.4" fill="#AEB99A" />
       <text x="94" y="182" fontSize="10" fontWeight="600" fill="#2E332A" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-        Light
+        {t('settingsHowTo.light')}
       </text>
       <rect x="68" y="198" width="104" height="6" rx="3" fill="#D9DCD1" />
       <rect x="68" y="212" width="74" height="6" rx="3" fill="#EFECE3" />
@@ -64,7 +67,7 @@ function ThemeSwitchIllustration() {
       <circle cx="234" cy="178" r="9" fill="#343A2F" />
       <path d="M238 173a6 6 0 1 0 3.5 10.5 5 5 0 0 1-3.5-10.5Z" fill="#E5C5B5" />
       <text x="250" y="182" fontSize="10" fontWeight="600" fill="#F2EFE7" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-        Dark
+        {t('settingsHowTo.dark')}
       </text>
       <rect x="224" y="198" width="104" height="6" rx="3" fill="#343A2F" />
       <rect x="224" y="212" width="74" height="6" rx="3" fill="#2B3027" />
@@ -89,18 +92,19 @@ function ThemeSwitchIllustration() {
 }
 
 function CategorySwitchesIllustration() {
+  const { t } = useTranslation()
   return (
     <svg
       viewBox="0 0 400 300"
       className="h-auto w-full"
       role="img"
-      aria-label="Category switches toggling on for Produce and off for Bakery"
+      aria-label={t('settingsHowTo.categoriesIllustrationAria')}
     >
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--green-soft)" />
 
       <rect x="36" y="26" width="328" height="248" rx="24" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="2.2" />
       <text x="60" y="60" fontSize="12.5" fontWeight="600" fill="var(--navy)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-        Categories shown (2 of 3)
+        {t('settings.categoriesShown', { active: 2, total: 3 })}
       </text>
 
       {/* Row 1: Dairy, on */}
@@ -111,7 +115,7 @@ function CategorySwitchesIllustration() {
         <rect x="73" y="100" width="14" height="15" rx="3" fill="var(--food-milk)" stroke="var(--food-milk-shade)" strokeWidth="1.1" />
         <rect x="76.5" y="96" width="7" height="5" rx="1.5" fill="var(--food-cap)" />
         <text x="106" y="108.5" fontSize="12" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Dairy
+          {getCategoryLabel('Dairy')}
         </text>
         <text x="148" y="108.5" fontSize="9.5" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
           3
@@ -127,7 +131,7 @@ function CategorySwitchesIllustration() {
         <circle cx="80" cy="167" r="7.5" fill="var(--food-tomato)" stroke="var(--food-tomato-shade)" strokeWidth="1.1" />
         <path d="M80 159v-3M80 159c-2-1.2-4-1.2-5.2 0 2 1.2 4 1.2 5.2 0Zm0 0c2-1.2 4-1.2 5.2 0-2 1.2-4 1.2-5.2 0Z" fill="var(--food-leaf)" stroke="var(--food-leaf)" strokeWidth="0.9" strokeLinecap="round" />
         <text x="106" y="170.5" fontSize="12" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Produce
+          {getCategoryLabel('Produce')}
         </text>
         <text x="160" y="170.5" fontSize="9.5" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
           5
@@ -145,7 +149,7 @@ function CategorySwitchesIllustration() {
         <path d="M70 228c0-7 4-11 10-11s10 4 10 11v5H70Z" fill="var(--food-cheese)" stroke="var(--food-cheese-shade)" strokeWidth="1.1" strokeLinejoin="round" />
         <path d="M75 225l5-3M80 232l5-3M85 225l-4-3" stroke="var(--food-cheese-shade)" strokeWidth="1" strokeLinecap="round" opacity="0.75" />
         <text x="106" y="232.5" fontSize="12" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
-          Bakery
+          {getCategoryLabel('Bakery')}
         </text>
         <text x="154" y="232.5" fontSize="9.5" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">
           2
@@ -162,31 +166,32 @@ function CategorySwitchesIllustration() {
   )
 }
 
-const SETTINGS_HOWTO_STEPS: HowToStep[] = [
-  {
-    id: 'theme',
-    title: 'Switch light or dark',
-    body: 'Pick the theme that feels most comfortable to you.',
-    illustration: <ThemeSwitchIllustration />,
-  },
-  {
-    id: 'categories',
-    title: 'Toggle categories',
-    body: 'Turn food categories on or off to control what shows in Inventory.',
-    illustration: <CategorySwitchesIllustration />,
-  },
-]
-
 interface Props {
   onClose: () => void
 }
 
 export default function SettingsHowToTour({ onClose }: Props) {
+  const { t } = useTranslation()
+  const steps: HowToStep[] = [
+    {
+      id: 'theme',
+      title: t('settingsHowTo.themeStepTitle'),
+      body: t('settingsHowTo.themeStepBody'),
+      illustration: <ThemeSwitchIllustration />,
+    },
+    {
+      id: 'categories',
+      title: t('settingsHowTo.categoriesStepTitle'),
+      body: t('settingsHowTo.categoriesStepBody'),
+      illustration: <CategorySwitchesIllustration />,
+    },
+  ]
+
   return (
     <HowToTour
-      steps={SETTINGS_HOWTO_STEPS}
+      steps={steps}
       storageKey={SETTINGS_HOWTO_STORAGE_KEY}
-      ariaLabel="Settings how-to guide"
+      ariaLabel={t('settingsHowTo.ariaLabel')}
       onClose={onClose}
     />
   )

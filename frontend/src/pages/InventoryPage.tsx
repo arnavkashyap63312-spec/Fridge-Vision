@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   AlertCircle,
   ArrowUpDown,
@@ -30,7 +31,7 @@ import {
   type SpoilageAction,
   type SpoilageUndoSnapshot,
 } from '../api/types'
-import { getCategoryIconComponent, normalizeCategory } from '../utils/categories'
+import { getCategoryIconComponent, getCategoryLabel, normalizeCategory } from '../utils/categories'
 import {
   EXPIRATION_BUCKET_ORDER,
   EXPIRATION_BUCKETS,
@@ -45,11 +46,11 @@ interface Props {
   onNavigateToEstimate?: () => void
 }
 
-const SORT_LABELS: Record<SortOption, string> = {
-  expiration: 'Expiration',
-  name: 'Name',
-  category: 'Category',
-  date_added: 'Date added',
+const SORT_LABEL_KEYS: Record<SortOption, string> = {
+  expiration: 'inventory.sortExpiration',
+  name: 'inventory.sortName',
+  category: 'inventory.sortCategory',
+  date_added: 'inventory.sortDateAdded',
 }
 
 interface ActionNotice {
@@ -72,6 +73,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
   const { sortByCategory, isCategoryActive, setAllCategoriesEnabled } = useSettings()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(INVENTORY_HOWTO_STORAGE_KEY)
   const { playSound } = useSoundEffects()
+  const { t } = useTranslation()
 
   const [selectedBucket, setSelectedBucket] = useState<ExpirationBucket | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -169,8 +171,11 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
       setActionNotice({
         message:
           removed > 0
-            ? `Removed ${removed} used-up item${removed === 1 ? '' : 's'} with nothing left.`
-            : 'Could not remove the used-up items. Please try again.',
+            ? t('inventoryPage.removedUsedUpItems', {
+                count: removed,
+                suffix: removed === 1 ? '' : 's',
+              })
+            : t('inventoryPage.removeUsedUpError'),
         undo: undoEntries.length ? undoEntries : undefined,
       })
       playSound(removed > 0 ? 'delete' : 'error')
@@ -255,8 +260,8 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
       }
       setActionNotice({
         message: remaining.length
-          ? 'Restored what we could — some items changed in the meantime.'
-          : 'Restored the removed item(s).',
+          ? t('inventory.restoredPartial')
+          : t('inventory.restored'),
         undo: remaining.length ? remaining : undefined,
       })
       playSound('editSave')
@@ -275,18 +280,18 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
-            Inventory
+            {t('inventory.title')}
           </h1>
           <p className="mt-2.5 text-base text-muted">
             {loading ? (
-              'Loading your kitchen items…'
+              t('inventory.loadingKitchenItems')
             ) : (
-              <>
-                <span className="font-display text-lg font-semibold text-ink tabular-nums">
-                  {normalizedItems.length}
-                </span>{' '}
-                item{normalizedItems.length === 1 ? '' : 's'} inside your fridge
-              </>
+              <span className="font-display text-lg font-semibold text-ink tabular-nums">
+                {t('inventory.itemsInFridge', {
+                  count: normalizedItems.length,
+                  suffix: normalizedItems.length === 1 ? '' : 's',
+                })}
+              </span>
             )}
           </p>
         </div>
@@ -295,7 +300,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
           {onNavigateToEstimate && (
             <Button variant="secondary" onClick={onNavigateToEstimate}>
               <CalendarClock size={16} strokeWidth={1.9} />
-              <span>Estimate dates</span>
+              <span>{t('inventory.estimateDates')}</span>
               {!loading && undatedCount > 0 && (
                 <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary-soft px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-soft-ink tabular-nums">
                   {undatedCount}
@@ -306,12 +311,12 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
           {onNavigateToAdd && (
             <Button variant="primary" onClick={onNavigateToAdd}>
               <Plus size={16} strokeWidth={2} />
-              <span>Add item</span>
+              <span>{t('inventory.addItem')}</span>
             </Button>
           )}
           <HowToHelpButton
             onClick={openHowTo}
-            label="Replay inventory how-to guide"
+            label={t('inventoryPage.replayGuide')}
           />
         </div>
       </div>
@@ -342,13 +347,13 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
                 disabled={undoBusy}
                 onClick={handleUndoSpoilage}
               >
-                {undoBusy ? 'Undoing…' : 'Undo'}
+                {undoBusy ? t('common.undoing') : t('common.undo')}
               </Button>
             )}
             <button
               type="button"
               onClick={() => setActionNotice(null)}
-              aria-label="Dismiss action notice"
+              aria-label={t('inventoryPage.dismissNotice')}
               className="rounded-[10px] p-1.5 text-primary-soft-ink/75 hover:bg-surface/60 hover:text-ink cursor-pointer"
             >
               <X size={15} />
@@ -365,10 +370,13 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
               id="check-this-heading"
               className="font-display text-xl font-semibold tracking-[-0.01em] text-navy sm:text-2xl"
             >
-              Check this
+              {t('inventory.checkThis')}
             </h2>
             <p className="text-xs text-muted">
-              {checkItems.length} item{checkItems.length === 1 ? '' : 's'} past date
+              {t('inventory.pastDate', {
+                count: checkItems.length,
+                suffix: checkItems.length === 1 ? '' : 's',
+              })}
             </p>
           </div>
           <div className="grid gap-3 lg:grid-cols-2">
@@ -395,9 +403,9 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
               id="use-first-heading"
               className="font-display text-xl font-semibold tracking-[-0.01em] text-navy sm:text-2xl"
             >
-              Use these first
+              {t('inventory.useTheseFirst')}
             </h2>
-            <p className="text-xs text-muted">Closest to expiring</p>
+            <p className="text-xs text-muted">{t('inventory.closestToExpiring')}</p>
           </div>
 
           {useFirstItems.length > 0 ? (
@@ -422,12 +430,14 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
                 </span>
                 <div>
                   <p className="text-sm font-medium text-ink">
-                    {checkItems.length > 0 ? 'No upcoming expirations' : 'No expiry dates yet'}
+                    {checkItems.length > 0
+                      ? t('inventory.noUpcomingExpirations')
+                      : t('inventory.noExpiryDatesYet')}
                   </p>
                   <p className="mt-1 text-sm text-muted">
                     {checkItems.length > 0
-                      ? 'Expired items are listed under Check this above. Add dates to undated items to see what to use next.'
-                      : 'Tap any item to add a date, and the food closest to expiring will show up here.'}
+                      ? t('inventory.expiredListedAbove')
+                      : t('inventory.tapToAddDate')}
                   </p>
                 </div>
               </div>
@@ -439,7 +449,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
                   onClick={onNavigateToAdd}
                 >
                   <Plus size={14} />
-                  <span>Add item</span>
+                  <span>{t('inventory.addItem')}</span>
                 </Button>
               )}
             </div>
@@ -452,7 +462,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
         <div
           className="flex flex-wrap items-center gap-2"
           role="group"
-          aria-label="Filter by expiration"
+          aria-label={t('inventory.filterByExpiration')}
         >
           {EXPIRATION_BUCKET_ORDER.map((bucket) => {
             const meta = EXPIRATION_BUCKETS[bucket]
@@ -484,7 +494,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
               onClick={() => setSelectedBucket(null)}
               className="cursor-pointer px-2 py-1.5 text-xs font-medium text-navy hover:underline"
             >
-              Clear
+              {t('inventory.clear')}
             </button>
           )}
         </div>
@@ -502,15 +512,15 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search items, categories, or units…"
-              aria-label="Search inventory"
+              placeholder={t('inventory.searchPlaceholder')}
+              aria-label={t('inventory.searchInventory')}
               className="w-full rounded-[12px] border border-line bg-surface py-2.5 pl-10 pr-9 text-sm text-ink placeholder:text-muted transition-colors focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
+                aria-label={t('inventory.clearSearch')}
                 className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-muted hover:text-ink"
               >
                 <X size={15} />
@@ -523,12 +533,12 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              aria-label="Sort items by"
+              aria-label={t('inventoryPage.sortItemsBy')}
               className={selectClassName}
             >
-              {(Object.keys(SORT_LABELS) as SortOption[]).map((key) => (
+              {(Object.keys(SORT_LABEL_KEYS) as SortOption[]).map((key) => (
                 <option key={key} value={key}>
-                  Sort: {SORT_LABELS[key]}
+                  {t('inventory.sortBy', { label: t(SORT_LABEL_KEYS[key]) })}
                 </option>
               ))}
             </select>
@@ -546,25 +556,25 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
       ) : normalizedItems.length === 0 ? (
         <div className="fv-fridge-shelf px-6 py-12 text-center">
           <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-navy">
-            Your fridge is empty
+            {t('inventory.emptyFridge')}
           </h2>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted">
-            Add groceries manually or scan a receipt to keep track of what you have and when it expires.
+            {t('inventory.emptyFridgeDesc')}
           </p>
           {onNavigateToAdd && (
             <Button variant="primary" className="mt-5" onClick={onNavigateToAdd}>
               <Plus size={16} />
-              <span>Add your first item</span>
+              <span>{t('inventory.addFirstItem')}</span>
             </Button>
           )}
         </div>
       ) : filteredItems.length === 0 ? (
         <div className="fv-fridge-shelf px-6 py-10 text-center">
           <h2 className="font-display text-xl font-semibold tracking-[-0.01em] text-navy">
-            No items match your view
+            {t('inventory.noItemsMatch')}
           </h2>
           <p className="mt-2 text-sm text-muted">
-            Try clearing your search or expiration filter, or check your category visibility in Settings.
+            {t('inventory.noItemsMatchDesc')}
           </p>
           <Button
             variant="secondary"
@@ -575,15 +585,18 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
               setAllCategoriesEnabled([...CATEGORIES], true)
             }}
           >
-            Reset filters
+            {t('inventory.resetFilters')}
           </Button>
         </div>
       ) : (
         <div className="space-y-7">
           {hasFilters && (
             <p className="text-xs text-muted">
-              Showing {filteredItems.length} of {normalizedItems.length} item
-              {normalizedItems.length === 1 ? '' : 's'}
+              {t('inventory.showingOf', {
+                shown: filteredItems.length,
+                total: normalizedItems.length,
+                suffix: normalizedItems.length === 1 ? '' : 's',
+              })}
             </p>
           )}
 
@@ -607,7 +620,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
                     <div className="flex min-w-0 items-center gap-2.5">
                       <CatIcon size={18} strokeWidth={1.8} className="shrink-0 text-primary-soft-ink" />
                       <h2 className="truncate font-display text-xl font-semibold tracking-[-0.01em] text-navy sm:text-2xl">
-                        {category}
+                        {getCategoryLabel(category)}
                       </h2>
                       <span className="font-display text-sm font-semibold text-muted tabular-nums">
                         {catItems.length}
@@ -646,7 +659,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
           ) : (
             <section
               className="fv-fridge-shelf px-3.5 pb-8 pt-4 sm:px-4"
-              aria-label="All items"
+              aria-label={t('inventoryPage.allItems')}
             >
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {filteredItems.map((item) => (
@@ -665,16 +678,22 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
       {showZeroPrompt && (
         <ConfirmDialog
           isOpen
-          title="Remove used-up items?"
-          description={`${zeroQuantityItems.length} item${
-            zeroQuantityItems.length === 1 ? ' has' : 's have'
-          } nothing left (${zeroQuantityItems
-            .map((item) => item.item_name)
-            .join(', ')}). Empty items are no longer kept — remove ${
-            zeroQuantityItems.length === 1 ? 'it' : 'them'
-          } from your inventory? You can undo afterwards.`}
+          title={t('inventory.removeUsedUpTitle')}
+          description={t('inventory.removeUsedUpDesc', {
+            count: zeroQuantityItems.length,
+            suffix: zeroQuantityItems.length === 1 ? '' : 's',
+            verb:
+              zeroQuantityItems.length === 1
+                ? t('inventoryPage.verbHas')
+                : t('inventoryPage.verbHave'),
+            names: zeroQuantityItems.map((item) => item.item_name).join(', '),
+            pronoun:
+              zeroQuantityItems.length === 1
+                ? t('inventoryPage.pronounIt')
+                : t('inventoryPage.pronounThem'),
+          })}
           busy={removingZero}
-          confirmLabel="Remove"
+          confirmLabel={t('inventory.remove')}
           onConfirm={handleConfirmZeroRemoval}
           onCancel={() => setZeroPromptDismissed(zeroPromptKey)}
         />

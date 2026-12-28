@@ -1,9 +1,11 @@
+import { useTranslation } from 'react-i18next'
 import HowToTour, { type HowToStep } from './HowToTour'
 import { SCAN_HOWTO_STORAGE_KEY } from '../utils/howTo'
 
 function PhoneInFrontIllustration() {
+  const { t } = useTranslation()
   return (
-    <svg viewBox="0 0 400 300" className="h-auto w-full" role="img" aria-label="A phone moves in front of an open fridge and the camera flashes">
+    <svg viewBox="0 0 400 300" className="h-auto w-full" role="img" aria-label={t('scanHowTo.phoneAria')}>
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--green-soft)" />
 
       {/* Open fridge door */}
@@ -138,8 +140,9 @@ function PhoneInFrontIllustration() {
 }
 
 function ScanPassIllustration() {
+  const { t } = useTranslation()
   return (
-    <svg viewBox="0 0 400 300" className="h-auto w-full" role="img" aria-label="A scan line passes over the food and item names pop up">
+    <svg viewBox="0 0 400 300" className="h-auto w-full" role="img" aria-label={t('scanHowTo.scanPassAria')}>
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--green-soft)" />
 
       {/* Open fridge door */}
@@ -249,14 +252,14 @@ function ScanPassIllustration() {
         <path d="M290 62l4-3 4 3Z" fill="var(--food-milk)" stroke="var(--food-milk-shade)" strokeWidth="0.9" strokeLinejoin="round" />
         <rect x="290" y="62" width="8" height="15" rx="2" fill="var(--food-milk)" stroke="var(--food-milk-shade)" strokeWidth="0.9" />
         <rect x="292" y="66" width="4" height="6" rx="1" fill="var(--food-cap)" />
-        <text x="310" y="77" fontSize="11" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">Milk</text>
+        <text x="310" y="77" fontSize="11" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.milk')}</text>
       </g>
       <g className="fv-ht-label fv-ht-label-2">
         <rect x="278" y="128" width="98" height="30" rx="15" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="1.8" />
         <circle cx="294" cy="143" r="11" fill="var(--urgent-soft)" />
         <circle cx="294" cy="144" r="6" fill="var(--food-tomato)" stroke="var(--food-tomato-shade)" strokeWidth="1" />
         <path d="M294 137v-2M294 137c-1.5-1-3-1-4 0 1.5 1 3 1 4 0Zm0 0c1.5-1 3-1 4 0-1.5 1-3 1-4 0Z" fill="var(--food-leaf)" stroke="var(--food-leaf)" strokeWidth="0.8" strokeLinecap="round" />
-        <text x="310" y="147" fontSize="11" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">Tomato</text>
+        <text x="310" y="147" fontSize="11" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.tomato')}</text>
       </g>
       <g className="fv-ht-label fv-ht-label-3">
         <rect x="278" y="198" width="98" height="30" rx="15" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="1.8" />
@@ -265,7 +268,7 @@ function ScanPassIllustration() {
         <circle cx="295" cy="211" r="4.5" fill="var(--food-broccoli)" />
         <circle cx="298" cy="216" r="3.8" fill="var(--food-broccoli)" />
         <rect x="293" y="216" width="4" height="6" rx="2" fill="var(--food-broccoli-shade)" />
-        <text x="310" y="217" fontSize="11" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">Broccoli</text>
+        <text x="310" y="217" fontSize="11" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.broccoli')}</text>
       </g>
 
       <g className="fv-twinkle" opacity="0.85">
@@ -279,14 +282,15 @@ function ScanPassIllustration() {
 }
 
 function ReviewSavedIllustration() {
+  const { t } = useTranslation()
   return (
-    <svg viewBox="0 0 400 300" className="h-auto w-full" role="img" aria-label="Scanned items appear in a review list and a check mark confirms they are saved">
+    <svg viewBox="0 0 400 300" className="h-auto w-full" role="img" aria-label={t('scanHowTo.reviewSavedAria')}>
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--navy-soft)" />
 
       {/* Review card */}
       <g className="fv-ht-review-card">
         <rect x="46" y="22" width="288" height="252" rx="24" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="2.5" />
-        <text x="70" y="52" fontSize="14" fontWeight="600" fill="var(--navy)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">Review 3 items</text>
+        <text x="70" y="52" fontSize="14" fontWeight="600" fill="var(--navy)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.reviewItemsTitle', { n: 3 })}</text>
         <path d="M70 64H310" stroke="var(--border)" strokeWidth="1.5" />
 
         {/* Row 1: Milk */}
@@ -296,10 +300,10 @@ function ReviewSavedIllustration() {
           <path d="M86 82l6-5 6 5Z" fill="var(--food-milk)" stroke="var(--food-milk-shade)" strokeWidth="1" strokeLinejoin="round" />
           <rect x="86" y="82" width="12" height="23" rx="3" fill="var(--food-milk)" stroke="var(--food-milk-shade)" strokeWidth="1" />
           <rect x="89" y="89" width="6" height="9" rx="1.5" fill="var(--food-cap)" />
-          <text x="116" y="94" fontSize="12" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">Milk</text>
+          <text x="116" y="94" fontSize="12" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.milk')}</text>
           <rect x="116" y="101" width="42" height="4" rx="2" fill="var(--border)" />
           <rect x="278" y="85" width="24" height="20" rx="10" fill="var(--surface)" stroke="var(--border)" strokeWidth="1.2" />
-          <text x="290" y="99" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">1</text>
+          <text x="290" y="99" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.qtyOne')}</text>
         </g>
 
         {/* Row 2: Tomato */}
@@ -309,10 +313,10 @@ function ReviewSavedIllustration() {
           <circle cx="92" cy="144" r="8" fill="var(--food-tomato)" stroke="var(--food-tomato-shade)" strokeWidth="1.1" />
           <path d="M92 135v-3M92 135c-2-1.2-4-1.2-5.5 0 2 1.2 4 1.2 5.5 0Zm0 0c2-1.2 4-1.2 5.5 0-2 1.2-4 1.2-5.5 0Z" fill="var(--food-leaf)" stroke="var(--food-leaf)" strokeWidth="0.9" strokeLinecap="round" />
           <ellipse cx="89" cy="141" rx="1.7" ry="3" fill="var(--food-milk)" opacity="0.25" />
-          <text x="116" y="142" fontSize="12" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">Tomato</text>
+          <text x="116" y="142" fontSize="12" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.tomato')}</text>
           <rect x="116" y="149" width="54" height="4" rx="2" fill="var(--border)" />
           <rect x="278" y="133" width="24" height="20" rx="10" fill="var(--surface)" stroke="var(--border)" strokeWidth="1.2" />
-          <text x="290" y="147" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">3</text>
+          <text x="290" y="147" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.qtyThree')}</text>
         </g>
 
         {/* Row 3: Broccoli */}
@@ -324,22 +328,22 @@ function ReviewSavedIllustration() {
           <circle cx="93" cy="183" r="5.5" fill="var(--food-broccoli)" />
           <circle cx="98" cy="188" r="4.5" fill="var(--food-broccoli)" />
           <circle cx="92" cy="192" r="4.5" fill="var(--food-broccoli)" />
-          <text x="116" y="190" fontSize="12" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">Broccoli</text>
+          <text x="116" y="190" fontSize="12" fontWeight="600" fill="var(--text)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.broccoli')}</text>
           <rect x="116" y="197" width="46" height="4" rx="2" fill="var(--border)" />
           <rect x="278" y="181" width="24" height="20" rx="10" fill="var(--surface)" stroke="var(--border)" strokeWidth="1.2" />
-          <text x="290" y="195" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">1</text>
+          <text x="290" y="195" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.qtyOne')}</text>
         </g>
 
         {/* Add all button */}
         <g className="fv-ht-cta">
           <rect x="66" y="226" width="248" height="30" rx="15" fill="var(--primary)" />
-          <text x="190" y="245.5" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--primary-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">Add all (3)</text>
+          <text x="190" y="245.5" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--primary-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.addAllCount', { n: 3 })}</text>
         </g>
 
         {/* Saved chip */}
         <g className="fv-ht-chip">
           <rect x="266" y="32" width="52" height="22" rx="11" fill="var(--green-soft)" stroke="var(--green-border)" strokeWidth="1.5" />
-          <text x="292" y="46.5" textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--green-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">Saved</text>
+          <text x="292" y="46.5" textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--green-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('scanHowTo.saved')}</text>
         </g>
       </g>
 
@@ -359,37 +363,38 @@ function ReviewSavedIllustration() {
   )
 }
 
-const SCAN_HOWTO_STEPS: HowToStep[] = [
-  {
-    id: 'aim',
-    title: 'Snap an open fridge',
-    body: 'Open the fridge and snap a quick photo with your phone.',
-    illustration: <PhoneInFrontIllustration />,
-  },
-  {
-    id: 'scan',
-    title: 'Let it scan the food',
-    body: 'A scan line reads each item and names it for you.',
-    illustration: <ScanPassIllustration />,
-  },
-  {
-    id: 'save',
-    title: 'Review and save',
-    body: 'Check the list, then tap Add all to save everything to your inventory.',
-    illustration: <ReviewSavedIllustration />,
-  },
-]
-
 interface Props {
   onClose: () => void
 }
 
 export default function ScanHowToTour({ onClose }: Props) {
+  const { t } = useTranslation()
+  const steps: HowToStep[] = [
+    {
+      id: 'aim',
+      title: t('scanHowTo.snapTitle'),
+      body: t('scanHowTo.snapBody'),
+      illustration: <PhoneInFrontIllustration />,
+    },
+    {
+      id: 'scan',
+      title: t('scanHowTo.scanTitle'),
+      body: t('scanHowTo.scanBody'),
+      illustration: <ScanPassIllustration />,
+    },
+    {
+      id: 'save',
+      title: t('scanHowTo.saveTitle'),
+      body: t('scanHowTo.saveBody'),
+      illustration: <ReviewSavedIllustration />,
+    },
+  ]
+
   return (
     <HowToTour
-      steps={SCAN_HOWTO_STEPS}
+      steps={steps}
       storageKey={SCAN_HOWTO_STORAGE_KEY}
-      ariaLabel="Scan how-to guide"
+      ariaLabel={t('scanHowTo.tourAriaLabel')}
       onClose={onClose}
     />
   )

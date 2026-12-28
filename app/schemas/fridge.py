@@ -3,6 +3,8 @@ from typing import List, Optional
 from enum import Enum
 from datetime import date
 
+from app.core.i18n import t
+
 ALLOWED_CATEGORIES = (
     "Dairy",
     "Produce",
@@ -23,7 +25,7 @@ def _normalize_storage_location(value: Optional[str]) -> str:
     if not cleaned:
         return "fridge"
     if cleaned not in STORAGE_LOCATIONS:
-        raise ValueError("storage_location must be one of fridge, freezer, pantry.")
+        raise ValueError(t("storage_location must be one of fridge, freezer, pantry."))
     return cleaned
 
 
@@ -36,7 +38,7 @@ def _normalize_added_date(value: Optional[str]) -> Optional[str]:
     try:
         return date.fromisoformat(cleaned).isoformat()
     except ValueError as exc:
-        raise ValueError("added_date must be in YYYY-MM-DD format.") from exc
+        raise ValueError(t("added_date must be in YYYY-MM-DD format.")) from exc
 
 # Neutral icon keys (category fallbacks) and specific food icon keys.
 # Matches local flat SVG assets in frontend/public/icons/food/<key>.svg.
@@ -211,9 +213,9 @@ def normalize_category_or_other(value: str) -> str:
 def validate_user_category(value: str) -> str:
     cleaned = (value or "").strip()
     if not cleaned:
-        raise ValueError("Category cannot be blank.")
+        raise ValueError(t("Category cannot be blank."))
     if cleaned.lower() == "string":
-        raise ValueError("Invalid placeholder category 'string'.")
+        raise ValueError(t("Invalid placeholder category 'string'."))
     # Normalize known categories; map unfamiliar categories (e.g. 'Frozen', 'Condiments') to 'Other'.
     return _CATEGORY_LOOKUP.get(cleaned.lower(), "Other")
 
@@ -266,14 +268,22 @@ class PackageSizePayload(BaseModel):
     def _clean_pkg_unit(cls, v: str) -> str:
         cleaned = str(v).strip() if v is not None else ""
         if not cleaned or cleaned.lower() == "string":
-            raise ValueError("Package size unit cannot be blank.")
+            raise ValueError(t("Package size unit cannot be blank."))
         return cleaned
 
 
 # The FridgeItem extracted by AI vision must have name, category, quantity, unit,
 # expiration date, whether that date was estimated, and an optional icon_key.
 class ExtractedFridgeItem(BaseModel):
-    item_name: str = Field(description="Normalized food item name, e.g., 'Whole Milk'")
+    item_name: str = Field(description="Normalized food item name in the user's language, e.g., 'Leche entera'")
+    name_en: Optional[str] = Field(
+        None,
+        description=(
+            "Canonical English food name for the same item (e.g. 'Whole Milk'). "
+            "Always provide this even when item_name is in another language; it is "
+            "used for matching, unit conversion, spoilage risk and allergy checks."
+        ),
+    )
     category: str = Field(
         description=(
             "Category from: Dairy, Produce, Meat, Bakery, Pantry, Beverage, Other. "
@@ -383,18 +393,19 @@ def is_valid_quantity(value: object) -> bool:
 
 def _validate_quantity(value: object) -> float:
     if value is None or (isinstance(value, str) and not value.strip()):
-        raise ValueError("Quantity is required and must be greater than 0.")
+        raise ValueError(t("Quantity is required and must be greater than 0."))
     try:
         number = float(value)
     except (TypeError, ValueError) as exc:
-        raise ValueError("Quantity must be a number greater than 0.") from exc
+        raise ValueError(t("Quantity must be a number greater than 0.")) from exc
     if not number > 0 or number == float("inf") or number != number:
-        raise ValueError("Quantity must be greater than 0.")
+        raise ValueError(t("Quantity must be greater than 0."))
     return number
 
 
 class FridgeItemPayload(BaseModel):
     item_name: str
+    name_en: Optional[str] = None
     category: str
     quantity: float
     unit: str
@@ -414,7 +425,7 @@ class FridgeItemPayload(BaseModel):
     def _clean_item_name(cls, v: str) -> str:
         cleaned = str(v).strip() if v is not None else ""
         if not cleaned or cleaned.lower() == "string":
-            raise ValueError("Item name must be a valid non-empty food name.")
+            raise ValueError(t("Item name must be a valid non-empty food name."))
         return cleaned
 
     @field_validator("quantity", mode="before")
@@ -432,7 +443,7 @@ class FridgeItemPayload(BaseModel):
     def _clean_unit(cls, v: str) -> str:
         cleaned = str(v).strip() if v is not None else ""
         if not cleaned or cleaned.lower() == "string":
-            raise ValueError("Unit must be a valid non-empty measurement unit.")
+            raise ValueError(t("Unit must be a valid non-empty measurement unit."))
         return cleaned
 
     @field_validator("expiration_date", mode="before")
@@ -444,11 +455,11 @@ class FridgeItemPayload(BaseModel):
         if not cleaned:
             return None
         if cleaned.lower() == "string":
-            raise ValueError("Invalid expiration date 'string'.")
+            raise ValueError(t("Invalid expiration date 'string'."))
         try:
             return date.fromisoformat(cleaned).isoformat()
         except ValueError as exc:
-            raise ValueError("expiration_date must be in YYYY-MM-DD format.") from exc
+            raise ValueError(t("expiration_date must be in YYYY-MM-DD format.")) from exc
 
     @field_validator("icon_key", mode="before")
     @classmethod
@@ -491,6 +502,7 @@ class FridgeItemResponse(BaseModel):
     id: str
     user_id: str
     item_name: str
+    name_en: Optional[str] = None
     category: str
     quantity: float
     unit: str

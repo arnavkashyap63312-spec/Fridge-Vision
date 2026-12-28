@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   AlertCircle,
   CalendarClock,
@@ -61,6 +62,7 @@ function itemToPayload(
 export default function ExpirationPage({ initialMode = 'all', onViewInventory }: Props) {
   const { playSound } = useSoundEffects()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(ESTIMATE_HOWTO_STORAGE_KEY)
+  const { t } = useTranslation()
 
   const [mode, setMode] = useState<ExpirationMode>(initialMode)
   useEffect(() => {
@@ -83,11 +85,11 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
       const all = await listItems()
       setItems(all.filter((item) => !item.is_consumed))
     } catch (err) {
-      setError((err as Error).message || 'Could not load your fridge items.')
+      setError((err as Error).message || t('expirationPage.loadErrorFallback'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     void refresh()
@@ -140,12 +142,18 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
       })
       setSavedNotice(
         updated.expiration_date
-          ? `Updated ${updated.item_name} to ${updated.expiration_date}.`
-          : `Cleared expiration date for ${updated.item_name}.`,
+          ? t('expirationPage.updatedNotice', {
+              name: updated.item_name,
+              date: updated.expiration_date,
+            })
+          : t('expirationPage.clearedNotice', { name: updated.item_name }),
       )
       playSound('editSave')
     } catch (err) {
-      setError((err as Error).message || `Could not update ${item.item_name}.`)
+      setError(
+        (err as Error).message ||
+          t('expirationPage.updateErrorFallback', { name: item.item_name }),
+      )
       playSound('error')
     } finally {
       setSavingId(null)
@@ -158,33 +166,33 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
-            Expiration
+            {t('expiration.title')}
           </h1>
           <p className="mt-1.5 text-sm text-muted">
             {mode === 'all'
-              ? 'Every item sorted soonest first. Tap any date to edit it directly.'
-              : 'Add bought or stored dates for items with no expiration date. Nothing is saved until you press Save.'}
+              ? t('expirationPage.subtitleAll')
+              : t('expirationPage.subtitleEstimate')}
           </p>
         </div>
         <HowToHelpButton
           onClick={openHowTo}
-          label="Replay expiration how-to guide"
+          label={t('expirationPage.replayGuide')}
           className="mt-0.5"
         />
       </div>
 
       {/* Two-option switch styled like Scan */}
       <fieldset className="grid grid-cols-2 gap-2 rounded-[12px] border border-line bg-bg/70 p-1">
-        <legend className="sr-only">Expiration view</legend>
+        <legend className="sr-only">{t('expirationPage.viewLegend')}</legend>
         {(
           [
-            { id: 'all', label: 'All dates', icon: CalendarClock },
+            { id: 'all', label: t('expirationPage.allDates'), icon: CalendarClock },
             {
               id: 'estimate',
               label:
                 undatedCount > 0
-                  ? `Estimate expiration dates (${undatedCount})`
-                  : 'Estimate expiration dates',
+                  ? t('expirationPage.estimateDatesCount', { count: undatedCount })
+                  : t('expirationPage.estimateDates'),
               icon: Sparkles,
             },
           ] as const
@@ -230,7 +238,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
                 <span>{error}</span>
               </span>
               <Button size="sm" variant="secondary" onClick={() => void refresh()}>
-                Retry
+                {t('common.retry')}
               </Button>
             </div>
           )}
@@ -248,7 +256,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
               <button
                 type="button"
                 onClick={() => setSavedNotice(null)}
-                aria-label="Dismiss notice"
+                aria-label={t('expirationPage.dismissNotice')}
                 className="cursor-pointer rounded-[8px] p-1 hover:bg-surface/60"
               >
                 <X size={14} />
@@ -261,7 +269,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
             <div
               className="flex flex-wrap items-center gap-2"
               role="group"
-              aria-label="Filter by expiration"
+              aria-label={t('inventory.filterByExpiration')}
             >
               {EXPIRATION_BUCKET_ORDER.map((bucket) => {
                 const meta = EXPIRATION_BUCKETS[bucket]
@@ -293,7 +301,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
                   onClick={() => setSelectedBucket(null)}
                   className="cursor-pointer px-2 py-1.5 text-xs font-medium text-navy hover:underline"
                 >
-                  Clear
+                  {t('inventory.clear')}
                 </button>
               )}
             </div>
@@ -307,26 +315,30 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
             </div>
           ) : items.length === 0 ? (
             <Card className="p-8 text-center">
-              <p className="font-display text-xl font-semibold text-navy">Your fridge is empty</p>
+              <p className="font-display text-xl font-semibold text-navy">
+                {t('inventory.emptyFridge')}
+              </p>
               <p className="mt-1 text-sm text-muted">
-                Add items first to track and estimate expiration dates here.
+                {t('expirationPage.emptyDesc')}
               </p>
               {onViewInventory && (
                 <Button variant="primary" className="mt-4" onClick={onViewInventory}>
-                  View inventory
+                  {t('expirationPage.viewInventory')}
                 </Button>
               )}
             </Card>
           ) : filteredItems.length === 0 ? (
             <Card className="p-8 text-center">
-              <p className="text-sm font-medium text-ink">No items in this expiration group.</p>
+              <p className="text-sm font-medium text-ink">
+                {t('expirationPage.noGroupItems')}
+              </p>
               <Button
                 size="sm"
                 variant="secondary"
                 className="mt-3"
                 onClick={() => setSelectedBucket(null)}
               >
-                Show all dates
+                {t('expirationPage.showAllDates')}
               </Button>
             </Card>
           ) : (
@@ -363,7 +375,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
                             </p>
                             {item.expiration_date && item.expiration_is_estimated && (
                               <span className="inline-flex items-center rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10px] font-medium leading-none text-primary-soft-ink">
-                                Estimated
+                                {t('expirationPage.estimated')}
                               </span>
                             )}
                           </div>
@@ -390,7 +402,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
                         <div className="flex w-full items-center gap-2 sm:w-auto">
                           <input
                             type="date"
-                            aria-label={`Expiration date for ${item.item_name}`}
+                            aria-label={t('expirationPage.dateAria', { name: item.item_name })}
                             value={currentValue}
                             onChange={(e) =>
                               setDraftDates((prev) => ({ ...prev, [item.id]: e.target.value }))
@@ -403,6 +415,9 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
                               variant="primary"
                               data-sound="none"
                               disabled={isSaving}
+                              aria-label={
+                                isSaving ? t('expirationPage.saving') : t('common.save')
+                              }
                               onClick={() => void handleSaveDate(item, currentValue)}
                             >
                               {isSaving ? (
@@ -410,7 +425,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
                               ) : (
                                 <>
                                   <Check size={14} />
-                                  <span>Save</span>
+                                  <span>{t('common.save')}</span>
                                 </>
                               )}
                             </Button>

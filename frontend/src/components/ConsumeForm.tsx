@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { FridgeItem } from '../api/types'
 import { formatQuantityUnit } from '../utils/format'
 import { Button, inputClassName } from './ui'
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
+  const { t } = useTranslation()
   const [amountInput, setAmountInput] = useState<string>(
     item.quantity > 1 ? '1' : String(item.quantity)
   )
@@ -42,7 +44,7 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
       await onSubmit(item.quantity === 0 ? 0 : numericAmount)
       playSound(isConsumingAll ? 'delete' : 'editSave')
     } catch (err) {
-      setError((err as Error).message || 'Failed to consume item')
+      setError((err as Error).message || t('consumeForm.errorFallback'))
       playSound('error')
     } finally {
       setBusy(false)
@@ -62,10 +64,11 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
         />
         <div className="min-w-0">
           <h2 className="truncate font-display text-xl font-semibold leading-tight text-navy">
-            Consume {item.item_name}
+            {t('consumeForm.title', { name: item.item_name })}
           </h2>
           <p className="text-xs text-muted">
-            Available: <span className="font-medium text-ink">{formatQuantityUnit(item.quantity, item.unit)}</span>
+            {t('consumeForm.available')}{' '}
+            <span className="font-medium text-ink">{formatQuantityUnit(item.quantity, item.unit)}</span>
           </p>
         </div>
       </div>
@@ -74,7 +77,7 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
         {item.quantity > 0 && (
           <div>
             <label className="mb-1.5 block text-xs font-medium text-muted">
-              Amount to consume
+              {t('consumeForm.amountLabel')}
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -99,7 +102,7 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
                   variant={amountInput === '1' ? 'primary' : 'secondary'}
                   onClick={() => setAmountInput('1')}
                 >
-                  1 {item.unit}
+                  {formatQuantityUnit(1, item.unit)}
                 </Button>
               )}
               {item.quantity > 2 && (
@@ -108,7 +111,7 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
                   variant={numericAmount === half ? 'primary' : 'secondary'}
                   onClick={() => setAmountInput(String(half))}
                 >
-                  Half ({half} {item.unit})
+                  {t('consumeForm.halfButton', { quantity: formatQuantityUnit(half, item.unit) })}
                 </Button>
               )}
               <Button
@@ -116,7 +119,9 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
                 variant={numericAmount === item.quantity ? 'primary' : 'secondary'}
                 onClick={() => setAmountInput(String(item.quantity))}
               >
-                All ({item.quantity} {item.unit})
+                {t('consumeForm.allButton', {
+                  quantity: formatQuantityUnit(item.quantity, item.unit),
+                })}
               </Button>
             </div>
           </div>
@@ -124,19 +129,22 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
 
         {item.quantity > 0 && (!isNumber || !isPositive) ? (
           <p className="rounded-[12px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs font-medium text-urgent-soft-ink">
-            Please enter an amount greater than 0.
+            {t('consumeForm.positiveError')}
           </p>
         ) : item.quantity > 0 && !isWithinStock ? (
           <p className="rounded-[12px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs font-medium text-urgent-soft-ink">
-            Cannot consume more than available stock ({item.quantity} {item.unit}).
+            {t('consumeForm.overStockError', {
+              quantity: formatQuantityUnit(item.quantity, item.unit),
+            })}
           </p>
         ) : isConsumingAll ? (
           <p className="rounded-[12px] border border-primary-border bg-primary-soft px-3.5 py-2.5 text-xs font-medium text-primary-soft-ink">
-            This will mark {item.item_name} as consumed and remove it from your active inventory.
+            {t('consumeForm.consumingAllNotice', { name: item.item_name })}
           </p>
         ) : (
           <p className="rounded-[12px] border border-forest-border bg-forest-soft px-3.5 py-2.5 text-xs font-medium text-forest-soft-ink">
-            Remaining after this: <strong>{remaining} {item.unit}</strong>
+            {t('consumeForm.remainingAfter')}{' '}
+            <strong>{formatQuantityUnit(remaining, item.unit)}</strong>
           </p>
         )}
 
@@ -148,14 +156,16 @@ export default function ConsumeForm({ item, onSubmit, onCancel }: Props) {
 
         <div className="flex justify-end gap-2.5 border-t border-line pt-4">
           <Button variant="secondary" disabled={busy} onClick={onCancel}>
-            Cancel
+            {t('consumeForm.cancel')}
           </Button>
           <Button type="submit" variant="primary" disabled={busy || !isValid} data-sound="none">
             {busy
-              ? 'Consuming…'
+              ? t('consumeForm.consuming')
               : isConsumingAll
-              ? 'Consume All'
-              : `Consume ${numericAmount} ${item.unit}`}
+              ? t('consumeForm.consumeAll')
+              : t('consumeForm.consumeAmount', {
+                  amount: formatQuantityUnit(numericAmount, item.unit),
+                })}
           </Button>
         </div>
       </form>

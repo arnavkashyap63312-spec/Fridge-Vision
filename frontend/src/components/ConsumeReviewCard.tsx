@@ -14,11 +14,13 @@ import {
 } from 'lucide-react'
 import {
   SUPPORTED_UNITS,
+  formatDate,
   formatInventoryDisplay,
   formatQuantity,
   formatQuantityUnit,
   formatUnit,
 } from '../utils/format'
+import { useTranslation } from 'react-i18next'
 import FoodIcon from './FoodIcon'
 import { Button, Card, inputClassName, selectClassName } from './ui'
 
@@ -93,19 +95,6 @@ interface Props {
   onToggleIncluded: (localId: string) => void
 }
 
-function optionLabel(item: ConsumeEntryItem): string {
-  const display = formatInventoryDisplay(
-    item.quantity,
-    item.unit,
-    item.packageSizeQuantity,
-    item.packageSizeUnit,
-  )
-  const quantity = display.secondary ? `${display.primary} (${display.secondary})` : display.primary
-  return item.expirationDate
-    ? `${item.name} — ${quantity} · expires ${item.expirationDate}`
-    : `${item.name} — ${quantity}`
-}
-
 function lowerFirst(text: string): string {
   return text ? text.charAt(0).toLowerCase() + text.slice(1) : text
 }
@@ -155,7 +144,26 @@ export default function ConsumeReviewCard({
   showFridgeCheck,
   onToggleIncluded,
 }: Props) {
+  const { t } = useTranslation()
   const { entry, item } = row
+  const optionLabel = (option: ConsumeEntryItem): string => {
+    const display = formatInventoryDisplay(
+      option.quantity,
+      option.unit,
+      option.packageSizeQuantity,
+      option.packageSizeUnit,
+    )
+    const quantity = display.secondary
+      ? `${display.primary} (${display.secondary})`
+      : display.primary
+    return option.expirationDate
+      ? t('consumeReview.optionLabelWithExpiry', {
+          name: option.name,
+          quantity,
+          date: formatDate(option.expirationDate),
+        })
+      : t('consumeReview.optionLabel', { name: option.name, quantity })
+  }
   const selectId = `consume-item-${entry.localId}`
   const amountId = `consume-amount-${entry.localId}`
   const unitId = `consume-unit-${entry.localId}`
@@ -187,18 +195,24 @@ export default function ConsumeReviewCard({
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <p className="text-sm font-semibold text-navy">Not found</p>
+              <p className="text-sm font-semibold text-navy">
+                {t('consumeReview.notFound')}
+              </p>
               <span className="inline-flex items-center whitespace-nowrap rounded-full border border-neutral-border bg-neutral-soft px-2 py-0.5 text-[10.5px] font-medium text-neutral-soft-ink">
-                Not in your fridge
+                {t('consumeReview.notInYourFridge')}
               </span>
             </div>
-            <p className="mt-0.5 break-words text-xs text-muted">You said: “{entry.spokenText}”</p>
+            <p className="mt-0.5 break-words text-xs text-muted">
+              {t('consumeReview.youSaid', { text: entry.spokenText })}
+            </p>
           </div>
           <button
             type="button"
             onClick={() => onRemove(entry.localId)}
-            aria-label={`Remove “${entry.spokenText}” from this meal`}
-            title="Remove from this meal"
+            aria-label={t('consumeReview.removeFromMealAria', {
+              name: entry.spokenText,
+            })}
+            title={t('consumeReview.removeFromMeal')}
             data-sound="delete"
             className={REMOVE_BUTTON_CLASS}
           >
@@ -207,13 +221,12 @@ export default function ConsumeReviewCard({
         </div>
 
         <p className="mt-3 text-xs leading-relaxed text-muted">
-          Nothing in your fridge matched this, so it won’t be changed. If one of your items is a
-          match, pick it below to record it too.
+          {t('consumeReview.notFoundExplanation')}
         </p>
 
         <label htmlFor={selectId} className="mt-3 block">
           <span className="mb-1 block text-[11px] font-medium text-muted">
-            Pick an item instead
+            {t('consumeReview.pickItemInstead')}
           </span>
           <div className="relative">
             <select
@@ -224,7 +237,7 @@ export default function ConsumeReviewCard({
                 if (event.target.value) onPick(entry.localId, event.target.value)
               }}
             >
-              <option value="">Not in your fridge — choose an item (optional)</option>
+              <option value="">{t('consumeReview.notInFridgeOption')}</option>
               {pickerItems.map((option) => (
                 <option key={option.id} value={option.id}>
                   {optionLabel(option)}
@@ -275,11 +288,11 @@ export default function ConsumeReviewCard({
     const parsedQty = Number(pkgQtyInput)
     const cleanUnit = (pkgUnitInput || entry.suggestedPackageUnit || '').trim()
     if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
-      setPkgError('Enter a number greater than 0.')
+      setPkgError(t('consumeReview.packageErrorNumber'))
       return
     }
     if (!cleanUnit) {
-      setPkgError('Enter a unit (e.g. eggs, slices, gallon).')
+      setPkgError(t('consumeReview.packageErrorUnit'))
       return
     }
     setSavingPkg(true)
@@ -287,7 +300,9 @@ export default function ConsumeReviewCard({
     try {
       await onSavePackageSize(entry.localId, item.id, parsedQty, cleanUnit)
     } catch (err) {
-      setPkgError((err as Error).message || 'Could not save package size.')
+      setPkgError(
+        (err as Error).message || t('consumeReview.packageErrorSave'),
+      )
     } finally {
       setSavingPkg(false)
     }
@@ -304,32 +319,32 @@ export default function ConsumeReviewCard({
             {!row.included ? (
               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-neutral-border bg-neutral-soft px-2 py-0.5 text-[10.5px] font-medium text-neutral-soft-ink">
                 <Info size={11} />
-                Outside the fridge
+                {t('consumeReview.outsideTheFridge')}
               </span>
             ) : hasError ? (
               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-urgent-border bg-urgent-soft px-2 py-0.5 text-[10.5px] font-medium text-urgent-soft-ink">
                 <AlertCircle size={11} />
-                Check amount
+                {t('consumeReview.checkAmount')}
               </span>
             ) : entry.needsPackageSize ? (
               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-soon-border bg-soon-soft px-2 py-0.5 text-[10.5px] font-medium text-soon-soft-ink">
                 <Package size={11} />
-                Needs package size
+                {t('consumeReview.needsPackageSize')}
               </span>
             ) : row.ready && willRemove ? (
               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10.5px] font-medium text-primary-soft-ink">
                 <Check size={11} />
-                Uses it all
+                {t('consumeReview.usesItAll')}
               </span>
             ) : row.ready ? (
               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-forest-border bg-forest-soft px-2 py-0.5 text-[10.5px] font-medium text-forest-soft-ink">
                 <Check size={11} />
-                Ready
+                {t('consumeReview.ready')}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-soon-border bg-soon-soft px-2 py-0.5 text-[10.5px] font-medium text-soon-soft-ink">
                 <HelpCircle size={11} />
-                Needs amount
+                {t('consumeReview.needsAmount')}
               </span>
             )}
             {showFridgeCheck && (
@@ -338,19 +353,26 @@ export default function ConsumeReviewCard({
                   type="checkbox"
                   checked={row.included}
                   onChange={() => onToggleIncluded(entry.localId)}
-                  aria-label={`${item.name} came from my fridge`}
+                  aria-label={t('consumeReview.cameFromMyFridgeAria', {
+                    name: item.name,
+                  })}
                   className="h-3.5 w-3.5 cursor-pointer rounded border-line-strong accent-[var(--primary)]"
                 />
-                From my fridge
+                {t('consumeReview.fromMyFridge')}
               </label>
             )}
           </div>
           <p className="mt-0.5 break-words text-xs text-muted">
-            You said: “{entry.spokenText}”
+            {t('consumeReview.youSaid', { text: entry.spokenText })}
             {item.packageSizeQuantity && item.packageSizeUnit && (
               <span className="ml-1.5 text-[11px] opacity-80">
-                · 1 {formatUnit(1, item.unit)} ={' '}
-                {formatQuantityUnit(item.packageSizeQuantity, item.packageSizeUnit)}
+                {t('consumeReview.packageEquivalent', {
+                  unit: formatUnit(1, item.unit),
+                  package: formatQuantityUnit(
+                    item.packageSizeQuantity,
+                    item.packageSizeUnit,
+                  ),
+                })}
               </span>
             )}
           </p>
@@ -359,8 +381,8 @@ export default function ConsumeReviewCard({
         <button
           type="button"
           onClick={() => onRemove(entry.localId)}
-          aria-label={`Remove ${item.name} from this meal`}
-          title="Remove from this meal"
+          aria-label={t('consumeReview.removeItemAria', { name: item.name })}
+          title={t('consumeReview.removeFromMeal')}
           data-sound="delete"
           className={REMOVE_BUTTON_CLASS}
         >
@@ -370,7 +392,9 @@ export default function ConsumeReviewCard({
 
       <div className="mt-3 space-y-3">
         <label htmlFor={selectId} className="block">
-          <span className="mb-1 block text-[11px] font-medium text-muted">Matched item</span>
+          <span className="mb-1 block text-[11px] font-medium text-muted">
+            {t('consumeReview.matchedItem')}
+          </span>
           <div className="relative">
             <select
               id={selectId}
@@ -398,22 +422,33 @@ export default function ConsumeReviewCard({
                 <Sparkles size={13} className="shrink-0 text-primary-soft-ink" aria-hidden="true" />
                 {suggestedIsSelected ? (
                   <span>
-                    <strong className="font-semibold text-ink">{row.suggested.name}</strong> is
-                    suggested{row.suggestionReason ? ` — ${lowerFirst(row.suggestionReason)}` : ''}.
+                    {t('consumeReview.suggestionSelected', {
+                      name: row.suggested.name,
+                      reason: row.suggestionReason
+                        ? t('consumeReview.suggestionReasonSuffix', {
+                            reason: lowerFirst(row.suggestionReason),
+                          })
+                        : '',
+                    })}
                   </span>
                 ) : (
                   <>
                     <span>
-                      Suggested:{' '}
-                      <strong className="font-semibold text-ink">{row.suggested.name}</strong>
-                      {row.suggestionReason ? ` — ${lowerFirst(row.suggestionReason)}` : ''}.
+                      {t('consumeReview.suggestionLabel', {
+                        name: row.suggested.name,
+                        reason: row.suggestionReason
+                          ? t('consumeReview.suggestionReasonSuffix', {
+                              reason: lowerFirst(row.suggestionReason),
+                            })
+                          : '',
+                      })}
                     </span>
                     <button
                       type="button"
                       onClick={() => onPick(entry.localId, row.suggested!.id)}
                       className="cursor-pointer rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10.5px] font-semibold text-primary-soft-ink transition-colors hover:brightness-95"
                     >
-                      Use suggestion
+                      {t('consumeReview.useSuggestion')}
                     </button>
                   </>
                 )}
@@ -428,7 +463,9 @@ export default function ConsumeReviewCard({
                 ].join(' ')}
               >
                 <span className="text-[10.5px] font-medium uppercase tracking-[0.05em] text-muted">
-                  {row.suggested && !suggestedIsSelected ? 'Other matches' : 'Switch to'}
+                  {row.suggested && !suggestedIsSelected
+                    ? t('consumeReview.otherMatches')
+                    : t('consumeReview.switchTo')}
                 </span>
                 {row.alternatives.map((alternative) => (
                   <button
@@ -439,7 +476,9 @@ export default function ConsumeReviewCard({
                   >
                     <span>{alternative.name}</span>
                     {alternative.expirationDate && (
-                      <span className="text-[10px] text-muted">· {alternative.expirationDate}</span>
+                      <span className="text-[10px] text-muted">
+                        · {formatDate(alternative.expirationDate)}
+                      </span>
                     )}
                   </button>
                 ))}
@@ -456,16 +495,24 @@ export default function ConsumeReviewCard({
               <div className="min-w-0 flex-1 space-y-2">
                 <p className="font-medium">
                   {entry.clarification ||
-                    `How many ${entry.suggestedPackageUnit || activeUnit} are in 1 ${formatUnit(1, item.unit)} of ${item.name}?`}
+                    t('consumeReview.packagePrompt', {
+                      packageUnit: entry.suggestedPackageUnit || activeUnit,
+                      unit: formatUnit(1, item.unit),
+                      name: item.name,
+                    })}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-medium">1 {formatUnit(1, item.unit)} =</span>
+                  <span className="text-[11px] font-medium">
+                    {t('consumeReview.oneUnitEquals', {
+                      unit: formatUnit(1, item.unit),
+                    })}
+                  </span>
                   <input
                     type="number"
                     min="0.001"
                     step="any"
-                    placeholder="e.g. 12"
-                    aria-label="Package size count"
+                    placeholder={t('consumeReview.packageCountPlaceholder')}
+                    aria-label={t('consumeReview.packageCountAria')}
                     value={pkgQtyInput}
                     onChange={(e) => {
                       setPkgQtyInput(e.target.value)
@@ -475,8 +522,8 @@ export default function ConsumeReviewCard({
                   />
                   <input
                     type="text"
-                    placeholder="eggs"
-                    aria-label="Package size unit"
+                    placeholder={t('consumeReview.packageUnitPlaceholder')}
+                    aria-label={t('consumeReview.packageUnitAria')}
                     value={pkgUnitInput}
                     onChange={(e) => {
                       setPkgUnitInput(e.target.value)
@@ -494,10 +541,10 @@ export default function ConsumeReviewCard({
                     {savingPkg ? (
                       <>
                         <Loader2 size={12} className="animate-spin" />
-                        <span>Saving…</span>
+                        <span>{t('consumeReview.saving')}</span>
                       </>
                     ) : (
-                      <span>Save & apply</span>
+                      <span>{t('consumeReview.saveAndApply')}</span>
                     )}
                   </Button>
                 </div>
@@ -513,7 +560,7 @@ export default function ConsumeReviewCard({
               htmlFor={amountId}
               className="mb-1 block text-[11px] font-medium text-muted"
             >
-              Amount eaten
+              {t('consumeReview.amountEaten')}
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -522,7 +569,7 @@ export default function ConsumeReviewCard({
                 inputMode="decimal"
                 min="0"
                 step="any"
-                placeholder="e.g. 2"
+                placeholder={t('consumeReview.amountPlaceholder')}
                 value={entry.amountInput}
                 onChange={(event) => onAmount(entry.localId, event.target.value)}
                 disabled={!row.included}
@@ -532,7 +579,7 @@ export default function ConsumeReviewCard({
               <div className="relative shrink-0">
                 <select
                   id={unitId}
-                  aria-label={`Unit for ${item.name}`}
+                  aria-label={t('consumeReview.unitAria', { name: item.name })}
                   value={activeUnit}
                   onChange={(event) => onUnitChange(entry.localId, event.target.value)}
                   disabled={!row.included}
@@ -578,7 +625,9 @@ export default function ConsumeReviewCard({
                     onAmount(entry.localId, formatQuantity(half))
                   }}
                 >
-                  Half ({formatQuantityUnit(half, item.unit)})
+                  {t('consumeReview.halfQuick', {
+                    amount: formatQuantityUnit(half, item.unit),
+                  })}
                 </QuickAmountButton>
               )}
               <QuickAmountButton
@@ -593,7 +642,7 @@ export default function ConsumeReviewCard({
                   onAmount(entry.localId, formatQuantity(item.quantity))
                 }}
               >
-                All ({fallbackBeforeLabel})
+                {t('consumeReview.allQuick', { amount: fallbackBeforeLabel })}
               </QuickAmountButton>
             </div>
           </div>
@@ -604,14 +653,14 @@ export default function ConsumeReviewCard({
           >
             <div>
               <span className="block text-[10px] font-medium uppercase tracking-[0.06em] text-muted">
-                Before
+                {t('consumeReview.before')}
               </span>
               <span className="block text-sm font-medium tabular-nums text-ink">{beforeLabel}</span>
             </div>
             <ArrowRight size={15} className="shrink-0 text-muted" aria-hidden="true" />
             <div>
               <span className="block text-[10px] font-medium uppercase tracking-[0.06em] text-muted">
-                After
+                {t('consumeReview.after')}
               </span>
               <span
                 className={[
@@ -623,7 +672,9 @@ export default function ConsumeReviewCard({
                     : 'text-muted',
                 ].join(' ')}
               >
-                {row.ready && !willRemove ? `${afterLabel} left` : afterLabel}
+                {row.ready && !willRemove
+                  ? t('consumeReview.afterLeft', { amount: afterLabel })
+                  : afterLabel}
               </span>
             </div>
           </div>
@@ -641,11 +692,9 @@ export default function ConsumeReviewCard({
           <div className="flex items-start gap-2 rounded-[12px] border border-neutral-border bg-neutral-soft px-3.5 py-2.5 text-xs text-neutral-soft-ink">
             <Info size={15} className="mt-0.5 shrink-0" />
             <div>
-              <p className="font-medium">
-                Outside the fridge — this ingredient won’t be subtracted.
-              </p>
+              <p className="font-medium">{t('consumeReview.outsideFridgeNote')}</p>
               <p className="mt-0.5 opacity-80">
-                Tick “From my fridge” if some of it came from your fridge.
+                {t('consumeReview.outsideFridgeTick')}
               </p>
             </div>
           </div>
@@ -654,12 +703,14 @@ export default function ConsumeReviewCard({
             <HelpCircle size={15} className="mt-0.5 shrink-0" />
             <div>
               <p className="font-medium">{row.question}</p>
-              <p className="mt-0.5 opacity-80">Enter the amount above, or remove this item.</p>
+              <p className="mt-0.5 opacity-80">
+                {t('consumeReview.enterAmountOrRemove')}
+              </p>
             </div>
           </div>
         ) : willRemove ? (
           <p className="rounded-[12px] border border-primary-border bg-primary-soft px-3.5 py-2.5 text-xs font-medium text-primary-soft-ink">
-            Using all of it will mark {item.name} as consumed and remove it from your inventory.
+            {t('consumeReview.usingAllWarning', { name: item.name })}
           </p>
         ) : null}
       </div>

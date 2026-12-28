@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
 import ItemForm from '../components/ItemForm'
 import HowToHelpButton from '../components/HowToHelpButton'
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export default function AddItemPage({ onViewInventory }: Props) {
+  const { t } = useTranslation()
   const { add } = useInventory()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(ADD_HOWTO_STORAGE_KEY)
   const [successItem, setSuccessItem] = useState<string | null>(null)
@@ -21,21 +23,18 @@ export default function AddItemPage({ onViewInventory }: Props) {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">Add item</h1>
-          <p className="mt-1 text-sm text-muted">
-            Add groceries manually. The food icon updates automatically as you type.
-          </p>
+          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">
+            {t('addItemPage.title')}
+          </h1>
+          <p className="mt-1 text-sm text-muted">{t('addItemPage.subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" onClick={onViewInventory}>
             <ArrowLeft size={15} />
-            <span>Inventory</span>
+            <span>{t('addItemPage.inventory')}</span>
           </Button>
-          <HowToHelpButton
-            onClick={openHowTo}
-            label="Replay add item how-to guide"
-          />
+          <HowToHelpButton onClick={openHowTo} label={t('addItemPage.howToLabel')} />
         </div>
       </div>
 
@@ -44,18 +43,22 @@ export default function AddItemPage({ onViewInventory }: Props) {
           <div className="flex items-center gap-2">
             <CheckCircle2 size={17} />
             <span>
-              Added <strong>{successItem}</strong> to your inventory.
+              <Trans
+                i18nKey="addItemPage.addedToInventory"
+                values={{ item: successItem }}
+                components={{ strong: <strong /> }}
+              />
             </span>
           </div>
           <Button variant="forest" size="sm" onClick={onViewInventory}>
-            View inventory
+            {t('addItemPage.viewInventory')}
           </Button>
         </div>
       )}
 
       <Card className="p-5 sm:p-6">
         <ItemForm
-          submitLabel="Add to Inventory"
+          submitLabel={t('addItemPage.addToInventory')}
           onSubmit={async (payload) => {
             await add(payload)
             setSuccessItem(payload.item_name)

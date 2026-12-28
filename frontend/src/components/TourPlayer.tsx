@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX, X } from 'lucide-react'
 import { useAnimatedExit } from '../hooks/useAnimatedExit'
 
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export default function TourPlayer({ open, onClose }: Props) {
+  const { t } = useTranslation()
   const videoRef = useRef<HTMLVideoElement>(null)
   const playerRef = useRef<HTMLElement>(null)
   const [playing, setPlaying] = useState(false)
@@ -114,10 +116,10 @@ export default function TourPlayer({ open, onClose }: Props) {
       >
         <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
           <div>
-            <h2 id="tour-title" className="font-display text-lg font-semibold text-navy">Fridge Vision app tour</h2>
-            <p className="text-xs text-muted">A quick look around your kitchen companion</p>
+            <h2 id="tour-title" className="font-display text-lg font-semibold text-navy">{t('tourPlayer.title')}</h2>
+            <p className="text-xs text-muted">{t('tourPlayer.subtitle')}</p>
           </div>
-          <button type="button" onClick={closeTour} aria-label="Close tour" className="rounded-full p-2 text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
+          <button type="button" onClick={closeTour} aria-label={t('tourPlayer.closeTour')} className="rounded-full p-2 text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
             <X size={19} />
           </button>
         </header>
@@ -141,7 +143,7 @@ export default function TourPlayer({ open, onClose }: Props) {
           />
           <div className="px-3 pb-3 pt-2 sm:px-5 sm:pb-4 sm:pt-3">
             <input
-              aria-label="Tour position"
+              aria-label={t('tourPlayer.tourPosition')}
               type="range"
               min={0}
               max={duration || 1}
@@ -151,15 +153,15 @@ export default function TourPlayer({ open, onClose }: Props) {
               className="h-2 w-full cursor-pointer accent-[#AEB99A]"
             />
             <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#F3F1E8] sm:gap-3">
-              <button type="button" onClick={() => void togglePlayback()} aria-label={playing ? 'Pause tour' : 'Play tour'} className="rounded-full p-2 hover:bg-white/10">
+              <button type="button" onClick={() => void togglePlayback()} aria-label={playing ? t('tourPlayer.pauseTour') : t('tourPlayer.playTour')} className="rounded-full p-2 hover:bg-white/10">
                 {playing ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}
               </button>
               <span className="min-w-[4.5rem] text-xs tabular-nums text-[#D1D5C9]">{formatTime(currentTime)} / {formatTime(duration)}</span>
-              <button type="button" onClick={() => setMuted((value) => !value)} aria-label={muted ? 'Unmute tour' : 'Mute tour'} className="rounded-full p-2 hover:bg-white/10">
+              <button type="button" onClick={() => setMuted((value) => !value)} aria-label={muted ? t('tourPlayer.unmuteTour') : t('tourPlayer.muteTour')} className="rounded-full p-2 hover:bg-white/10">
                 {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
               </button>
               <input
-                aria-label="Tour volume"
+                aria-label={t('tourPlayer.tourVolume')}
                 type="range"
                 min={0}
                 max={1}
@@ -169,9 +171,9 @@ export default function TourPlayer({ open, onClose }: Props) {
                 className="h-2 w-20 cursor-pointer accent-[#AEB99A] sm:w-24"
               />
               <button type="button" onClick={() => seek(Math.min(duration || 0, currentTime + 12))} className="ml-auto rounded-full px-3 py-2 text-xs font-medium text-[#E1E5D7] hover:bg-white/10">
-                Skip 12s
+                {t('tourPlayer.skip12s')}
               </button>
-              <button type="button" onClick={() => void toggleFullscreen()} aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'} className="rounded-full p-2 hover:bg-white/10">
+              <button type="button" onClick={() => void toggleFullscreen()} aria-label={fullscreen ? t('tourPlayer.exitFullscreen') : t('tourPlayer.enterFullscreen')} className="rounded-full p-2 hover:bg-white/10">
                 {fullscreen ? <Minimize size={19} /> : <Maximize size={19} />}
               </button>
             </div>

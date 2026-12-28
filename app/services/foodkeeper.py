@@ -25,6 +25,7 @@ from app.core.gemini import (
     generate_gemini_content,
     log_gemini_failure,
 )
+from app.core.i18n import t
 from app.core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -476,7 +477,7 @@ def normalize_storage_location(value: object) -> str:
 
 
 def storage_label(location: str) -> str:
-    return _STORAGE_LABELS.get(normalize_storage_location(location), "Fridge")
+    return t(_STORAGE_LABELS.get(normalize_storage_location(location), "Fridge"))
 
 
 def _category_score(category: str, entry: FoodKeeperEntry) -> float:
@@ -733,7 +734,8 @@ def resolve_with_ai(
     schema_str = json.dumps(_AIChoice.model_json_schema(), indent=2)
     system_instruction = (
         "You match a user's food item name to one entry from a fixed USDA "
-        "FoodKeeper candidate list. Choose only an id from the provided list, "
+        "FoodKeeper candidate list. The item name may be in any language; use "
+        "its meaning, not the literal words. Choose only an id from the provided list, "
         "or null if no candidate clearly matches. Never invent an id, a storage "
         "duration, or an expiration date. Output valid JSON matching this schema:\n"
         f"{schema_str}"
@@ -767,6 +769,23 @@ def _ai_choice_config(system_instruction: str):
 
 
 def match_foodkeeper(
+    item_name: str,
+    category: str = "Other",
+    *,
+    allow_ai: bool = False,
+    name_en: Optional[str] = None,
+) -> Optional[FoodKeeperMatch]:
+    canonical = (name_en or "").strip()
+    if canonical and canonical.lower() != (item_name or "").strip().lower():
+        english_match = _match_foodkeeper_name(
+            canonical, category, allow_ai=allow_ai
+        )
+        if english_match is not None:
+            return english_match
+    return _match_foodkeeper_name(item_name, category, allow_ai=allow_ai)
+
+
+def _match_foodkeeper_name(
     item_name: str,
     category: str = "Other",
     *,
@@ -876,7 +895,7 @@ def compute_storage_estimate(
             "expiration_date": None,
             "expiration_is_estimated": False,
             "duration": None,
-            "storage_note": "Add a valid bought or stored date to estimate an expiration date.",
+            "storage_note": t("Add a valid bought or stored date to estimate an expiration date."),
         }
 
     timing = entry.numeric_duration(location, is_opened)
@@ -885,14 +904,17 @@ def compute_storage_estimate(
     min_value = timing.get("min")
     max_value = timing.get("max")
 
-    state = "opened" if is_opened else "unopened"
+    state = t("opened") if is_opened else t("unopened")
     where = f"{storage_label(location)}, {state}"
 
     if metric_lower in _NON_NUMERIC_METRICS or not metric:
-        reason = metric or "no storage time listed"
-        note = (
-            f"USDA FoodKeeper: {entry.display_name} · {where} · {reason} "
-            "(no numeric shelf life, so no date estimated)."
+        reason = metric or t("no storage time listed")
+        reason = t(metric) if metric else reason
+        note = t(
+            "USDA FoodKeeper: {entry} · {where} · {reason} (no numeric shelf life, so no date estimated).",
+            entry=entry.display_name,
+            where=where,
+            reason=reason,
         )
         return {
             "expiration_date": None,
@@ -903,9 +925,11 @@ def compute_storage_estimate(
 
     values = [v for v in (min_value, max_value) if v is not None]
     if not values:
-        note = (
-            f"USDA FoodKeeper: {entry.display_name} · {where} · {metric} "
-            "(no numeric shelf life, so no date estimated)."
+        note = t(
+            "USDA FoodKeeper: {entry} · {where} · {reason} (no numeric shelf life, so no date estimated).",
+            entry=entry.display_name,
+            where=where,
+            reason=t(metric) if metric else metric,
         )
         return {
             "expiration_date": None,
@@ -930,9 +954,11 @@ def compute_storage_estimate(
         "year",
         "years",
     ):
-        note = (
-            f"USDA FoodKeeper: {entry.display_name} · {where} · {metric} "
-            "(no fixed shelf life, so no date estimated)."
+        note = t(
+            "USDA FoodKeeper: {entry} · {where} · {reason} (no fixed shelf life, so no date estimated).",
+            entry=entry.display_name,
+            where=where,
+            reason=t(metric),
         )
         return {
             "expiration_date": None,
@@ -946,9 +972,11 @@ def compute_storage_estimate(
     except (OverflowError, ValueError):
         estimated = None
     if estimated is None:
-        note = (
-            f"USDA FoodKeeper: {entry.display_name} · {where} · {metric} "
-            "(date is out of range, so no date estimated)."
+        note = t(
+            "USDA FoodKeeper: {entry} · {where} · {reason} (date is out of range, so no date estimated).",
+            entry=entry.display_name,
+            where=where,
+            reason=t(metric),
         )
         return {
             "expiration_date": None,
@@ -959,13 +987,19 @@ def compute_storage_estimate(
 
     duration_text = _duration_label(shorter, metric)
     if min_value is not None and max_value is not None and min_value != max_value:
-        range_text = (
-            f"shorter end of {_duration_label(min_value, metric)}–"
-            f"{_duration_label(max_value, metric)}"
+        range_text = t(
+            "shorter end of {min}–{max}",
+            min=_duration_label(min_value, metric),
+            max=_duration_label(max_value, metric),
         )
     else:
         range_text = duration_text
-    note = f"USDA FoodKeeper: {entry.display_name} · {where} · {range_text}."
+    note = t(
+        "USDA FoodKeeper: {entry} · {where} · {duration}.",
+        entry=entry.display_name,
+        where=where,
+        duration=range_text,
+    )
     return {
         "expiration_date": estimated.isoformat(),
         "expiration_is_estimated": True,

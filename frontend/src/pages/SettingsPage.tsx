@@ -4,19 +4,21 @@ import { useSettings } from '../context/useSettings'
 import { useInventory } from '../hooks/useInventory'
 import { usePageHowTo } from '../hooks/usePageHowTo'
 import { CATEGORIES } from '../api/types'
-import { normalizeCategory } from '../utils/categories'
+import { getCategoryLabel, normalizeCategory } from '../utils/categories'
 import { EXPIRATION_BUCKET_ORDER, EXPIRATION_BUCKETS } from '../utils/expiration'
 import { resetAllHowTos, SETTINGS_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import { Card, Button, Switch } from '../components/ui'
 import HowToHelpButton from '../components/HowToHelpButton'
 import SettingsHowToTour from '../components/SettingsHowTo'
 import type { ThemeMode } from '../context/context'
+import { useTranslation } from 'react-i18next'
+import { SUPPORTED_LANGUAGES } from '../i18n'
 import { useSoundEffects } from '../context/useSoundEffects'
 
-const THEME_OPTIONS: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
-  { id: 'light', label: 'Light', icon: Sun },
-  { id: 'dark', label: 'Dark', icon: Moon },
-  { id: 'system', label: 'System', icon: Monitor },
+const THEME_OPTIONS: { id: ThemeMode; labelKey: string; icon: typeof Sun }[] = [
+  { id: 'light', labelKey: 'settings.themeLight', icon: Sun },
+  { id: 'dark', labelKey: 'settings.themeDark', icon: Moon },
+  { id: 'system', labelKey: 'settings.themeSystem', icon: Monitor },
 ]
 
 interface Props {
@@ -25,6 +27,7 @@ interface Props {
 }
 
 export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
+  const { t, i18n } = useTranslation()
   const {
     theme,
     setTheme,
@@ -64,14 +67,14 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">Settings</h1>
+          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">{t('settings.title')}</h1>
           <p className="mt-1 text-sm text-muted">
-            Appearance and inventory preferences.
+            {t('settings.subtitle')}
           </p>
         </div>
         <HowToHelpButton
           onClick={openHowTo}
-          label="Replay settings how-to guide"
+          label={t('settings.replaySettingsGuide')}
           className="mt-0.5"
         />
       </div>
@@ -79,22 +82,22 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
       {/* Appearance */}
       <section className="space-y-2">
         <h2 className="px-1 text-[13px] font-semibold text-muted">
-          Appearance
+          {t('settings.appearance')}
         </h2>
         <Card className="divide-y divide-line overflow-hidden">
           <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm font-medium text-ink">Theme</p>
+              <p className="text-sm font-medium text-ink">{t('settings.theme')}</p>
               <p className="text-xs text-muted">
-                Light is the default for new visitors.
+                {t('settings.themeLightDefault')}
               </p>
             </div>
             <div
               className="inline-grid grid-cols-3 rounded-[10px] border border-line bg-bg/80 p-1"
               role="radiogroup"
-              aria-label="Theme mode"
+              aria-label={t('settingsExtra.themeMode')}
             >
-              {THEME_OPTIONS.map(({ id, label, icon: Icon }) => {
+              {THEME_OPTIONS.map(({ id, labelKey, icon: Icon }) => {
                 const active = theme === id
                 return (
                   <button
@@ -111,7 +114,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
                     ].join(' ')}
                   >
                     <Icon size={13} strokeWidth={1.9} />
-                    <span>{label}</span>
+                    <span>{t(labelKey)}</span>
                   </button>
                 )
               })}
@@ -120,24 +123,53 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
         </Card>
       </section>
 
-      {/* Sounds */}
+      {/* Language */}
       <section className="space-y-2">
-        <h2 className="px-1 text-[13px] font-semibold text-muted">Sounds</h2>
+        <h2 className="px-1 text-[13px] font-semibold text-muted">
+          {t('settings.language')}
+        </h2>
+        <Card className="divide-y divide-line overflow-hidden">
+          <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-medium text-ink">{t('settings.languageLabel')}</p>
+              <p className="text-xs text-muted">{t('settings.languageDesc')}</p>
+            </div>
+            <select
+              value={i18n.language}
+              onChange={(e) => {
+                const next = e.target.value
+                i18n.changeLanguage(next)
+                localStorage.setItem('fv_language', next)
+              }}
+              aria-label={t('settings.languageLabel')}
+              className="rounded-[12px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+            >
+              {SUPPORTED_LANGUAGES.map((lang) => (
+                <option key={lang.code} value={lang.code}>
+                  {lang.native}
+                </option>
+              ))}
+            </select>
+          </div>
+        </Card>
+      </section>
+      <section className="space-y-2">
+        <h2 className="px-1 text-[13px] font-semibold text-muted">{t('settings.sounds')}</h2>
         <Card className="divide-y divide-line overflow-hidden">
           <div className="flex items-center justify-between gap-4 px-4 py-3.5">
             <div className="flex items-center gap-2.5">
               {soundsEnabled ? <Volume2 size={16} className="text-forest-soft-ink" /> : <VolumeX size={16} className="text-muted" />}
               <div>
-                <p className="text-sm font-medium text-ink">Sound effects</p>
-                <p className="text-xs text-muted">Soft, original kitchen and garden sounds.</p>
+                <p className="text-sm font-medium text-ink">{t('settings.soundEffects')}</p>
+                <p className="text-xs text-muted">{t('settings.soundEffectsDesc')}</p>
               </div>
             </div>
-            <Switch checked={soundsEnabled} onChange={() => setSoundsEnabled(!soundsEnabled)} label="App sound effects" />
+            <Switch checked={soundsEnabled} onChange={() => setSoundsEnabled(!soundsEnabled)} label={t('settingsExtra.soundEffectsSwitch')} />
           </div>
           <label className="flex items-center gap-4 px-4 py-3.5">
-            <span className="w-14 shrink-0 text-xs font-medium text-muted">Volume</span>
+            <span className="w-14 shrink-0 text-xs font-medium text-muted">{t('settings.volume')}</span>
             <input
-              aria-label="Sound volume"
+              aria-label={t('settingsExtra.soundVolume')}
               type="range"
               min="0"
               max="1"
@@ -155,45 +187,45 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
       {/* Getting started */}
       <section className="space-y-2">
         <h2 className="px-1 text-[13px] font-semibold text-muted">
-          Getting started
+          {t('settings.gettingStarted')}
         </h2>
         <Card className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-medium text-ink">App tour</p>
+            <p className="text-sm font-medium text-ink">{t('settings.appTour')}</p>
             <p className="text-xs text-muted">
-              Watch a quick walkthrough of Fridge Vision.
+              {t('settings.appTourDesc')}
             </p>
           </div>
           <Button variant="secondary" size="sm" data-sound="none" onClick={onWatchTour}>
             <Play size={14} fill="currentColor" />
-            Watch app tour
+            {t('settings.watchAppTour')}
           </Button>
         </Card>
         <Card className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-medium text-ink">Onboarding tour</p>
+            <p className="text-sm font-medium text-ink">{t('settings.onboardingTour')}</p>
             <p className="text-xs text-muted">
-              Replay the welcome screen and three quick tips.
+              {t('settings.onboardingTourDesc')}
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={onShowOnboarding}>
-            Show onboarding
+            {t('settings.showOnboarding')}
           </Button>
         </Card>
         <Card className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-medium text-ink">Page how-tos</p>
+            <p className="text-sm font-medium text-ink">{t('settings.pageHowTos')}</p>
             <p className="text-xs text-muted">
-              Show each page's quick guide again on your next visit.
+              {t('settings.pageHowTosDesc')}
             </p>
             {howTosReset && (
               <p className="mt-1 text-xs font-medium text-forest-soft-ink">
-                All how-tos reset.
+                {t('settings.allHowTosReset')}
               </p>
             )}
           </div>
           <Button variant="secondary" size="sm" onClick={handleResetHowTos}>
-            Reset all how-tos
+            {t('settings.resetAllHowTos')}
           </Button>
         </Card>
       </section>
@@ -201,26 +233,26 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
       {/* Inventory */}
       <section className="space-y-2">
         <h2 className="px-1 text-[13px] font-semibold text-muted">
-          Inventory
+          {t('settings.inventory')}
         </h2>
         <Card className="divide-y divide-line overflow-hidden">
           <div className="flex items-center justify-between gap-4 px-4 py-3.5">
             <div>
-              <p className="text-sm font-medium text-ink">Group by category</p>
+              <p className="text-sm font-medium text-ink">{t('settings.groupByCategory')}</p>
               <p className="text-xs text-muted">
-                Organize items into collapsible category sections.
+                {t('settings.groupByCategoryDesc')}
               </p>
             </div>
             <Switch
               checked={sortByCategory}
               onChange={toggleSortByCategory}
-              label="Group items by category"
+              label={t('settingsExtra.groupItemsByCategory')}
             />
           </div>
 
           <div className="flex items-center justify-between gap-3 px-4 py-3 bg-bg/40">
             <p className="text-xs font-medium text-muted">
-              Categories shown ({activeCount} of {CATEGORIES.length})
+              {t('settings.categoriesShown', { active: activeCount, total: CATEGORIES.length })}
             </p>
             <div className="flex items-center gap-3 text-xs">
               <button
@@ -230,7 +262,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
                 onClick={() => setAllCategoriesEnabled([...CATEGORIES], true)}
                 className="font-medium text-navy hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
               >
-                All on
+                {t('settings.allOn')}
               </button>
               <span className="text-line-strong" aria-hidden="true">·</span>
               <button
@@ -240,7 +272,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
                 onClick={() => setAllCategoriesEnabled([...CATEGORIES], false)}
                 className="font-medium text-muted hover:text-ink hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
               >
-                All off
+                {t('settings.allOff')}
               </button>
             </div>
           </div>
@@ -259,14 +291,14 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
                       enabled ? 'text-ink' : 'text-muted'
                     }`}
                   >
-                    {category}
+                    {getCategoryLabel(category)}
                   </span>
                   <span className="text-xs text-muted tabular-nums">{count}</span>
                 </div>
                 <Switch
                   checked={enabled}
                   onChange={() => toggleCategory(category)}
-                  label={`Show ${category}`}
+                  label={t('settingsExtra.showCategory', { category: getCategoryLabel(category) })}
                 />
               </div>
             )
@@ -277,7 +309,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
       {/* Compact expiration color legend */}
       <section className="space-y-2">
         <h2 className="px-1 text-[13px] font-semibold text-muted">
-          Expiration colors
+          {t('settings.expirationColors')}
         </h2>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 pt-0.5 text-xs text-muted">
           {EXPIRATION_BUCKET_ORDER.map((bucket) => {

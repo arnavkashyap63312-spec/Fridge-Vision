@@ -20,6 +20,7 @@ import {
   undoConsume,
   updatePackageSize,
 } from '../api/client'
+import { useSoundEffects } from '../context/useSoundEffects'
 import type {
   ConsumeDishIngredientRow,
   ConsumePreviewEntry,
@@ -36,7 +37,7 @@ import ConsumeHowToTour from '../components/ConsumeHowTo'
 import FoodIcon from '../components/FoodIcon'
 import HowToHelpButton from '../components/HowToHelpButton'
 import { Button, Card, inputClassName } from '../components/ui'
-import { useSoundEffects } from '../context/useSoundEffects'
+import { useTranslation } from 'react-i18next'
 import { usePageHowTo } from '../hooks/usePageHowTo'
 import { normalizeCategory } from '../utils/categories'
 import { formatInventoryDisplay, formatQuantityUnit } from '../utils/format'
@@ -70,7 +71,6 @@ interface ConfirmedState {
 }
 
 const LAST_CONFIRMATION_KEY = 'fv_consume_last_confirmation_v1'
-const EXAMPLE_TEXT = 'I had 2 eggs, some cheese and half the milk'
 const MAX_TEXT_LENGTH = 600
 
 function roundAmount(value: number): number {
@@ -198,7 +198,11 @@ function writeLastConfirmation(state: ConfirmedState | null): void {
   }
 }
 
-function mapPreviewEntry(entry: ConsumePreviewEntry, index: number): ConsumeReviewEntry {
+function mapPreviewEntry(
+  entry: ConsumePreviewEntry,
+  index: number,
+  fallbackSpokenText: string,
+): ConsumeReviewEntry {
   const hasItem =
     Boolean(entry.item_id) &&
     Boolean(entry.item_name) &&
@@ -232,7 +236,7 @@ function mapPreviewEntry(entry: ConsumePreviewEntry, index: number): ConsumeRevi
 
   return {
     localId: `consume-${Date.now()}-${index}`,
-    spokenText: entry.spoken_text || 'that food',
+    spokenText: entry.spoken_text || fallbackSpokenText,
     itemId: fallbackItem ? fallbackItem.id : null,
     fallbackItem,
     amountInput: requestedAmount,
@@ -317,6 +321,8 @@ function PillToggle({
 }
 
 export default function ConsumePage({ onNavigateToAdd }: Props) {
+  const { t, i18n } = useTranslation()
+  const exampleText = t('consumePage.exampleText')
   const { playSound } = useSoundEffects()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(CONSUME_HOWTO_STORAGE_KEY)
 
@@ -352,11 +358,13 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
       setInventory(items.filter((item) => !item.is_consumed))
       setInventoryError(null)
     } catch (err) {
-      setInventoryError((err as Error).message || 'Could not load your fridge items.')
+      setInventoryError(
+        (err as Error).message || t('consumePage.inventoryLoadError'),
+      )
     } finally {
       setInventoryLoaded(true)
     }
-  }, [])
+  }, [t])
 
   const resetReview = useCallback((keepText = true) => {
     setEntries(null)
@@ -439,13 +447,16 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
 
       if (item && entry.amountInput.trim() !== '') {
         if (amount === null || amount <= 0) {
-          amountError = 'Enter an amount greater than 0.'
+          amountError = t('consumePage.amountGreaterThanZero')
         } else if (entry.needsPackageSize) {
           individualReady = false
         } else if (convertedAmount !== null) {
           if (convertedAmount > item.quantity + 1e-4) {
             const avail = entry.displayBefore ?? formatQuantityUnit(item.quantity, item.unit)
-            amountError = `You only have ${avail} of ${item.name} left.`
+            amountError = t('consumePage.onlyHave', {
+              available: avail,
+              name: item.name,
+            })
           } else {
             individualReady = true
           }
@@ -499,7 +510,11 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
       const total = totals.get(item.id) ?? 0
       const overflowError =
         individualReady && total > item.quantity + 1e-4
-          ? `Together, your ${item.name} amounts add up to ${formatQuantityUnit(total, item.unit)}, more than the ${formatQuantityUnit(item.quantity, item.unit)} you have.`
+          ? t('consumePage.togetherAddUp', {
+              name: item.name,
+              total: formatQuantityUnit(total, item.unit),
+              available: formatQuantityUnit(item.quantity, item.unit),
+            })
           : null
       const ready = included && individualReady && !overflowError
       const rawRemaining = ready ? Math.max(0, Math.round((item.quantity - total) * 1e6) / 1e6) : null
@@ -513,7 +528,10 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
       const question =
         !ready && !amountError && !overflowError
           ? entry.clarification?.trim() ||
-            `How much ${item.name} did you eat? You have ${invDisp.primary}.`
+            t('consumePage.howMuchEaten', {
+              name: item.name,
+              available: invDisp.primary,
+            })
           : null
 
       const lookup = (id: string | null): ConsumeEntryItem | null => {
@@ -556,7 +574,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
         alternatives,
       }
     })
-  }, [entries, pickerItems, outsideFridge, uncheckIds])
+  }, [entries, pickerItems, outsideFridge, uncheckIds, t])
 
   const activeRows = rows.filter((row) => row.item !== null)
   const includedRows = activeRows.filter((row) => row.included)
@@ -593,13 +611,18 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
 
     try {
       if (dishMode) {
-        const response = await estimateDish(cleaned, outsideFridge ? 'elsewhere' : 'fridge')
+        const response = await estimateDish(cleaned, outsideFridge ? 'elsewhere' : 'fridge', i18n.language)
         setSubmittedText(`${response.dish_name} — ${cleaned}`)
         setEntries(response.ingredients.map(mapDishEstimateEntry))
       } else {
-        const response = await previewConsume(cleaned)
+        const response = await previewConsume(cleaned, i18n.language)
         setSubmittedText(cleaned)
-        setEntries(response.entries.map(mapPreviewEntry))
+        const fallbackSpokenText = t('consumePage.thatFood')
+        setEntries(
+          response.entries.map((entry, index) =>
+            mapPreviewEntry(entry, index, fallbackSpokenText),
+          ),
+        )
       }
       playSound('scanDone')
       void refreshInventory()
@@ -809,7 +832,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
       ...(prev ?? []),
       ...rows.map((row, index) => ({
         localId: `dish-${stamp}-${index}`,
-        spokenText: `${row.name} (from dish)`,
+        spokenText: t('consumePage.fromDish', { name: row.name }),
         itemId: row.itemId,
         fallbackItem: null,
         amountInput: String(row.amount),
@@ -871,7 +894,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
         )
         return {
           itemId: snapshot.item_id,
-          name: item?.item_name ?? 'Item',
+          name: item?.item_name ?? t('consumePage.itemFallback'),
           category: normalizeCategory(item?.category ?? 'Other'),
           iconKey: item?.icon_key ?? null,
           unit: item?.unit ?? '',
@@ -900,7 +923,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
       void refreshInventory()
     } catch (err) {
       setConfirmError(
-        (err as Error).message || 'Could not update your inventory. Nothing was changed.',
+        (err as Error).message || t('consumePage.confirmErrorFallback'),
       )
       playSound('error')
       void refreshInventory()
@@ -925,9 +948,9 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
       setSubmittedText(backupText || null)
       setText(backupText)
       setEntries(backupEntries)
-      setUndoneNotice('Undone — your fridge is back to how it was before that meal.')
+      setUndoneNotice(t('consumePage.undoneNotice'))
     } catch (err) {
-      setUndoError((err as Error).message || 'Could not undo that confirmation.')
+      setUndoError((err as Error).message || t('consumePage.undoErrorFallback'))
       playSound('error')
       void refreshInventory()
     } finally {
@@ -957,17 +980,17 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">
-            Consume
+            {t('consumePage.title')}
           </h1>
           <p className="mt-1 text-sm text-muted">
             {dishMode
-              ? 'Name the dish and we’ll estimate its ingredients from your fridge — nothing changes until you confirm.'
-              : 'Tell us what you ate. We’ll match it to your fridge — nothing changes until you confirm.'}
+              ? t('consumePage.subtitleDish')
+              : t('consumePage.subtitle')}
           </p>
         </div>
         <HowToHelpButton
           onClick={openHowTo}
-          label="Replay consume how-to guide"
+          label={t('consumePage.replayHowTo')}
           className="mt-0.5"
         />
       </div>
@@ -976,14 +999,16 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
         <div className="animate-fade-in flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-soon-border bg-soon-soft px-4 py-3 text-xs text-soon-soft-ink">
           <span className="flex items-start gap-2">
             <AlertCircle size={15} className="mt-0.5 shrink-0" />
-            <span>Could not refresh your fridge list: {inventoryError}</span>
+            <span>
+              {t('consumePage.inventoryRefreshError', { error: inventoryError })}
+            </span>
           </span>
           <button
             type="button"
             onClick={() => void refreshInventory()}
             className="cursor-pointer rounded-full border border-soon-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-soon-soft-ink transition-colors hover:brightness-95"
           >
-            Retry
+            {t('consumePage.retry')}
           </button>
         </div>
       )}
@@ -997,10 +1022,10 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
               </span>
               <div>
                 <h2 className="font-display text-xl font-semibold tracking-[-0.01em] text-navy">
-                  Meal recorded
+                  {t('consumePage.mealRecorded')}
                 </h2>
                 <p className="mt-1 text-sm text-muted">
-                  Your fridge has been updated. Nothing else changed.
+                  {t('consumePage.fridgeUpdated')}
                 </p>
               </div>
             </div>
@@ -1024,12 +1049,16 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                         {change.name}
                         {change.removed && (
                           <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-[0.05em] text-forest-soft-ink">
-                            · Removed
+                            {t('consumePage.removedBadge')}
                           </span>
                         )}
                       </p>
                       <p className="mt-0.5 text-[11px] text-muted">
-                        Eaten: {change.displayEaten ?? formatQuantityUnit(eaten, change.unit)}
+                        {t('consumePage.eatenLabel', {
+                          amount:
+                            change.displayEaten ??
+                            formatQuantityUnit(eaten, change.unit),
+                        })}
                       </p>
                     </div>
                     <div className="shrink-0 text-right text-xs tabular-nums">
@@ -1061,7 +1090,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
               >
                 <AlertCircle size={15} className="mt-0.5 shrink-0" />
                 <div>
-                  <p className="font-semibold">Couldn’t undo</p>
+                  <p className="font-semibold">{t('consumePage.undoErrorTitle')}</p>
                   <p className="mt-0.5">{undoError}</p>
                 </div>
               </div>
@@ -1077,22 +1106,22 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                 {undoing ? (
                   <>
                     <Loader2 size={15} className="animate-spin" />
-                    <span>Undoing…</span>
+                    <span>{t('consumePage.undoing')}</span>
                   </>
                 ) : (
                   <>
                     <RotateCcw size={15} />
-                    <span>Undo</span>
+                    <span>{t('consumePage.undo')}</span>
                   </>
                 )}
               </Button>
               <Button variant="primary" data-sound="open" onClick={handleLogAnother}>
                 <Plus size={16} />
-                <span>Log another meal</span>
+                <span>{t('consumePage.logAnotherMeal')}</span>
               </Button>
             </div>
             <p className="text-[11px] text-muted">
-              Undo stays available while these items haven’t changed since you confirmed.
+              {t('consumePage.undoHint')}
             </p>
           </div>
         </Card>
@@ -1102,16 +1131,15 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
             <Sparkles size={20} />
           </span>
           <h2 className="mt-3 font-display text-xl font-semibold tracking-[-0.01em] text-navy">
-            Your fridge is empty
+            {t('consumePage.fridgeEmptyTitle')}
           </h2>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
-            Add items to your fridge first, then come back to tell us what you ate and we’ll
-            match it to your stock.
+            {t('consumePage.fridgeEmptyDesc')}
           </p>
           {onNavigateToAdd && (
             <Button variant="primary" className="mt-4" onClick={onNavigateToAdd}>
               <Plus size={16} />
-              <span>Add an item</span>
+              <span>{t('consumePage.addItem')}</span>
             </Button>
           )}
         </Card>
@@ -1124,11 +1152,10 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                   htmlFor="consume-text"
                   className="block font-display text-lg font-semibold tracking-[-0.01em] text-navy"
                 >
-                  What did you eat?
+                  {t('consumePage.whatDidYouEat')}
                 </label>
                 <p id="consume-hint" className="mt-0.5 text-xs text-muted">
-                  A sentence is enough — food names, rough amounts, and words like “half”,
-                  “some”, or “all”.
+                  {t('consumePage.whatDidYouEatHint')}
                 </p>
               </div>
 
@@ -1137,7 +1164,9 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                 id="consume-text"
                 rows={3}
                 maxLength={MAX_TEXT_LENGTH}
-                placeholder={dishMode ? 'I ate 2 slices of pizza' : EXAMPLE_TEXT}
+                placeholder={
+                  dishMode ? t('consumePage.dishPlaceholder') : exampleText
+                }
                 aria-describedby="consume-hint"
                 disabled={matching}
                 value={text}
@@ -1157,19 +1186,19 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <PillToggle
                   active={dishMode}
-                  label="I ate a dish"
+                  label={t('consumePage.ateADish')}
                   onClick={() => updateDishMode(!dishMode)}
                 />
                 {dishMode && (
                   <PillToggle
                     active={outsideFridge}
-                    label="Some came from outside my fridge"
+                    label={t('consumePage.someCameFromOutside')}
                     onClick={() => setOutsideFridge(!outsideFridge)}
                   />
                 )}
                 {outsideFridge && (
                   <p className="mt-0.5 text-[11px] text-muted">
-                    You can uncheck those after estimating.
+                    {t('consumePage.youCanUncheck')}
                   </p>
                 )}
               </div>
@@ -1180,19 +1209,20 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                     type="button"
                     disabled={matching}
                     onClick={() => {
-                      setText(EXAMPLE_TEXT)
+                      setText(exampleText)
                       setMatchError(null)
                       textareaRef.current?.focus()
                     }}
                     className="cursor-pointer rounded-full border border-dashed border-line-strong bg-bg px-2.5 py-1 text-left text-[11px] font-medium text-muted transition-colors hover:border-primary-border hover:bg-primary-soft hover:text-primary-soft-ink disabled:opacity-50"
                   >
-                    Try an example: “{EXAMPLE_TEXT}”
+                    {t('consumePage.tryExample', { example: exampleText })}
                   </button>
                 ) : (
                   <span className="text-[11px] text-muted">
-                    Press <kbd className="rounded border border-line bg-bg px-1">⌘</kbd>/
-                    <kbd className="rounded border border-line bg-bg px-1">Ctrl</kbd> + Enter
-                    to match
+                    {t('consumePage.pressEnterPrefix')}{' '}
+                    <kbd className="rounded border border-line bg-bg px-1">⌘</kbd>/
+                    <kbd className="rounded border border-line bg-bg px-1">Ctrl</kbd>{' '}
+                    {t('consumePage.pressEnterSuffix')}
                   </span>
                 )}
                 <span className="ml-auto text-[11px] tabular-nums text-muted">
@@ -1207,7 +1237,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                 >
                   <AlertCircle size={15} className="mt-0.5 shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold">Couldn’t match that meal</p>
+                    <p className="font-semibold">{t('consumePage.matchErrorTitle')}</p>
                     <p className="mt-0.5">{matchError}</p>
                     <Button
                       type="button"
@@ -1218,7 +1248,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                       className="mt-2"
                     >
                       <RotateCcw size={13} />
-                      <span>Try again</span>
+                      <span>{t('consumePage.tryAgain')}</span>
                     </Button>
                   </div>
                 </div>
@@ -1226,7 +1256,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                 <p className="text-xs text-muted">
-                  Gemini only suggests matches. Your fridge changes after you confirm.
+                  {t('consumePage.aiDisclaimer')}
                 </p>
                 <Button
                   type="submit"
@@ -1238,12 +1268,16 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                   {matching ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      <span>Matching…</span>
+                      <span>{t('consumePage.matching')}</span>
                     </>
                   ) : (
                     <>
                       <Sparkles size={16} />
-                      <span>{dishMode ? 'Estimate ingredients' : 'Match with AI'}</span>
+                      <span>
+                        {dishMode
+                          ? t('consumePage.estimateIngredients')
+                          : t('consumePage.matchWithAI')}
+                      </span>
                     </>
                   )}
                 </Button>
@@ -1255,7 +1289,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
             <Card className="animate-fade-in mt-4 space-y-3 p-5" aria-live="polite">
               <div className="flex items-center gap-2 text-sm font-medium text-navy">
                 <Loader2 size={16} className="animate-spin" />
-                <span>Matching your meal to your fridge…</span>
+                <span>{t('consumePage.matchingLoading')}</span>
               </div>
               {[0, 1].map((line) => (
                 <div key={line} className="flex items-center gap-3">
@@ -1281,12 +1315,17 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
             <div className="min-w-0">
               <h2 className="font-display text-xl font-semibold tracking-[-0.01em] text-navy">
                 {rows.length === 0
-                  ? 'Nothing to review'
-                  : `Review ${rows.length} item${rows.length === 1 ? '' : 's'}`}
+                  ? t('consumePage.nothingToReview')
+                  : t(
+                      rows.length === 1
+                        ? 'consumePage.reviewOne'
+                        : 'consumePage.reviewMany',
+                      { count: rows.length },
+                    )}
               </h2>
               {submittedText && (
                 <p className="mt-1 break-words text-sm text-muted">
-                  You said: <span className="text-ink">“{submittedText}”</span>
+                  {t('consumePage.youSaid', { text: submittedText })}
                 </p>
               )}
             </div>
@@ -1298,7 +1337,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
               onClick={handleCancelReview}
             >
               <PencilLine size={14} />
-              <span>Edit text</span>
+              <span>{t('consumePage.editText')}</span>
             </Button>
           </div>
 
@@ -1315,11 +1354,10 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
           {rows.length === 0 ? (
             <Card className="animate-fade-in p-6 text-center sm:p-8">
               <p className="text-sm font-medium text-ink">
-                We couldn’t match anything in that description.
+                {t('consumePage.nothingMatchedTitle')}
               </p>
               <p className="mx-auto mt-1 max-w-sm text-xs text-muted">
-                Try naming the foods and rough amounts, like “2 eggs, some cheese and half
-                the milk”.
+                {t('consumePage.nothingMatchedHint')}
               </p>
               <Button
                 size="sm"
@@ -1329,7 +1367,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                 onClick={handleCancelReview}
               >
                 <PencilLine size={14} />
-                <span>Edit text</span>
+                <span>{t('consumePage.editText')}</span>
               </Button>
             </Card>
           ) : (
@@ -1339,12 +1377,14 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                   {notFoundRows.length > 0 && (
                     <div>
                       <h3 className="font-display text-base font-semibold tracking-[-0.01em] text-navy">
-                        {dishMode ? 'Ingredients from your dish' : 'Matched to your fridge'}
+                        {dishMode
+                          ? t('consumePage.ingredientsFromDish')
+                          : t('consumePage.matchedToFridge')}
                       </h3>
                       <p className="text-xs text-muted">
                         {dishMode
-                          ? 'These are the fridge items in the estimate. Check the item and amount before confirming.'
-                          : 'Check the item and amount. You can switch items or change amounts before confirming.'}
+                          ? t('consumePage.ingredientsCheckHint')
+                          : t('consumePage.matchedCheckHint')}
                       </p>
                     </div>
                   )}
@@ -1369,12 +1409,14 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                 <div className="space-y-3">
                   <div>
                     <h3 className="font-display text-base font-semibold tracking-[-0.01em] text-navy">
-                      {dishMode ? 'Not in your fridge' : 'Not found in your fridge'}
+                      {dishMode
+                        ? t('consumePage.notInYourFridgeTitle')
+                        : t('consumePage.notFoundInFridgeTitle')}
                     </h3>
                     <p className="text-xs text-muted">
                       {dishMode
-                        ? 'These ingredients aren’t in your fridge and won’t be subtracted. Pick an item if one of yours is a match, or remove them.'
-                        : 'These won’t be changed. Pick an item if one of yours is a match, or remove them.'}
+                        ? t('consumePage.notInFridgeDishHint')
+                        : t('consumePage.notFoundHint')}
                     </p>
                   </div>
                   {notFoundRows.map((row) => (
@@ -1411,7 +1453,9 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                       >
                         <AlertCircle size={15} className="mt-0.5 shrink-0" />
                         <div>
-                          <p className="font-semibold">Couldn’t update your inventory</p>
+                          <p className="font-semibold">
+                            {t('consumePage.confirmErrorTitle')}
+                          </p>
                           <p className="mt-0.5">{confirmError}</p>
                         </div>
                       </div>
@@ -1421,9 +1465,11 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                       <p className="flex items-start gap-2 text-xs font-medium text-soon-soft-ink">
                         <AlertCircle size={14} className="mt-0.5 shrink-0" />
                         <span>
-                          Answer or remove the highlighted{' '}
-                          {pendingRows.length === 1 ? 'item' : `${pendingRows.length} items`}{' '}
-                          above to confirm.
+                          {pendingRows.length === 1
+                            ? t('consumePage.answerOrRemoveOne')
+                            : t('consumePage.answerOrRemoveMany', {
+                                count: pendingRows.length,
+                              })}
                         </span>
                       </p>
                     )}
@@ -1432,43 +1478,43 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                       <p className="flex items-start gap-2 text-xs text-muted">
                         <Info size={14} className="mt-0.5 shrink-0" />
                         <span>
-                          {excludedRows.length}{' '}
-                          {excludedRows.length === 1 ? 'ingredient is' : 'ingredients are'}{' '}
-                          marked outside the fridge and won’t be subtracted.
+                          {excludedRows.length === 1
+                            ? t('consumePage.excludedOne', {
+                                count: excludedRows.length,
+                              })
+                            : t('consumePage.excludedMany', {
+                                count: excludedRows.length,
+                              })}
                         </span>
                       </p>
                     )}
 
                     {readyRows.length === 0 && pendingRows.length === 0 && (
                       <p className="text-xs text-muted">
-                        Nothing to update yet. Pick an item for one of the unmatched foods
-                        above, or try a different description.
+                        {t('consumePage.nothingToUpdateYet')}
                       </p>
                     )}
 
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <p className="text-xs text-muted">
-                        {readyRows.length > 0 ? (
-                          <>
-                            Confirming will update{' '}
-                            <strong className="font-semibold text-ink">
-                              {readyItemIds.size} item{readyItemIds.size === 1 ? '' : 's'}
-                            </strong>
-                            {removedItemIds.size > 0 && (
-                              <>
-                                {' '}
-                                and remove{' '}
-                                <strong className="font-semibold text-ink">
-                                  {removedItemIds.size}
-                                </strong>{' '}
-                                from your inventory
-                              </>
-                            )}
-                            .
-                          </>
-                        ) : (
-                          'Nothing is saved until you confirm.'
-                        )}
+                        {readyRows.length > 0
+                          ? removedItemIds.size > 0
+                            ? t(
+                                readyItemIds.size === 1
+                                  ? 'consumePage.confirmingWillUpdateAndRemoveOne'
+                                  : 'consumePage.confirmingWillUpdateAndRemoveMany',
+                                {
+                                  count: readyItemIds.size,
+                                  removed: removedItemIds.size,
+                                },
+                              )
+                            : t(
+                                readyItemIds.size === 1
+                                  ? 'consumePage.confirmingWillUpdateOne'
+                                  : 'consumePage.confirmingWillUpdateMany',
+                                { count: readyItemIds.size },
+                              )
+                          : t('consumePage.nothingSavedUntilConfirm')}
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
                         <Button
@@ -1476,7 +1522,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                           disabled={confirming}
                           onClick={handleCancelReview}
                         >
-                          Cancel
+                          {t('consumePage.cancel')}
                         </Button>
                         <Button
                           variant="primary"
@@ -1487,16 +1533,20 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                           {confirming ? (
                             <>
                               <Loader2 size={16} className="animate-spin" />
-                              <span>Confirming…</span>
+                              <span>{t('consumePage.confirming')}</span>
                             </>
                           ) : (
                             <>
                               <Check size={16} />
                               <span>
-                                Confirm
                                 {readyRows.length > 0
-                                  ? ` ${readyItemIds.size} item${readyItemIds.size === 1 ? '' : 's'}`
-                                  : ''}
+                                  ? t(
+                                      readyItemIds.size === 1
+                                        ? 'consumePage.confirmOne'
+                                        : 'consumePage.confirmMany',
+                                      { count: readyItemIds.size },
+                                    )
+                                  : t('consumePage.confirm')}
                               </span>
                             </>
                           )}
@@ -1507,7 +1557,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                 </Card>
               ) : (
                 <Card className="p-4 text-center text-xs text-muted">
-                  Pick an item above to record it, or edit your text to try different words.
+                  {t('consumePage.pickItemOrEdit')}
                 </Card>
               )}
             </>

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AlertCircle, X } from 'lucide-react'
 import type { FridgeItem, FridgeItemPayload, SpoilageAction } from '../api/types'
 import FoodIcon from './FoodIcon'
@@ -12,8 +13,8 @@ interface Props {
   onUpdate: (id: string, payload: FridgeItemPayload) => Promise<void>
 }
 
-function riskLabelText(label: string | null): string {
-  if (!label) return 'High-risk perishable'
+function riskLabelText(label: string | null, fallback: string): string {
+  if (!label) return fallback
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
@@ -25,8 +26,13 @@ export default function CheckThisCard({
 }: Props) {
   const editDialog = useRef<HTMLDialogElement>(null)
   const [editError, setEditError] = useState<string | null>(null)
+  const { t } = useTranslation()
 
   const busy = busyAction !== null
+  const riskLabel = riskLabelText(
+    item.risk_label,
+    t('checkThis.defaultRiskLabel'),
+  )
 
   const handleAction = async (action: SpoilageAction) => {
     await onAction(item, action)
@@ -48,11 +54,11 @@ export default function CheckThisCard({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-urgent-soft-ink">
-                Check this
+                {t('checkThis.label')}
               </p>
               {item.is_high_risk && (
                 <Badge className="border-urgent-border bg-urgent-soft text-urgent-soft-ink">
-                  High risk · {riskLabelText(item.risk_label)}
+                  {t('checkThis.highRiskBadge', { label: riskLabel })}
                 </Badge>
               )}
             </div>
@@ -60,26 +66,29 @@ export default function CheckThisCard({
               {item.item_name}
             </h3>
             <p className="mt-1 text-xs text-muted">
-              Recorded expiration date: <span className="font-medium text-ink">{item.expiration_date ?? 'No date'}</span>
-              {item.expiration_is_estimated ? ' · Estimated from USDA FoodKeeper' : ''}
+              {t('checkThis.recordedExpiration')}{' '}
+              <span className="font-medium text-ink">
+                {item.expiration_date ?? t('checkThis.noDate')}
+              </span>
+              {item.expiration_is_estimated
+                ? ` · ${t('checkThis.estimatedSuffix')}`
+                : ''}
             </p>
           </div>
         </div>
 
         <p className="mt-3 text-sm leading-relaxed text-ink">
-          {item.check_reason || 'This food is past its recorded expiration date and may have gone bad.'}
+          {item.check_reason || t('checkThis.defaultCheckReason')}
         </p>
 
         {item.is_high_risk && (
           <div className="mt-3 rounded-[12px] border border-urgent-border bg-urgent-soft px-3.5 py-2.5 text-xs font-medium leading-relaxed text-urgent-soft-ink">
-            High-risk food ({riskLabelText(item.risk_label).toLowerCase()}): please throw this out.
-            “Keep for now” isn’t offered for high-risk foods.
+            {t('checkThis.highRiskNote', { label: riskLabel.toLowerCase() })}
           </div>
         )}
 
         <div className="mt-3 rounded-[12px] border border-line bg-surface/85 px-3.5 py-2.5 text-xs leading-relaxed text-muted">
-          Looking at or smelling food cannot prove it is safe. When in doubt, throw it out.
-          Do not taste food to check whether it is spoiled.
+          {t('checkThis.safetyNote')}
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -90,7 +99,7 @@ export default function CheckThisCard({
             disabled={busy}
             onClick={() => handleAction('throw_out')}
           >
-            {busyAction === 'throw_out' ? 'Marking…' : 'Throw out'}
+            {busyAction === 'throw_out' ? t('checkThis.marking') : t('checkThis.throwOut')}
           </Button>
           <Button
             variant="secondary"
@@ -99,7 +108,7 @@ export default function CheckThisCard({
             disabled={busy}
             onClick={() => handleAction('already_used')}
           >
-            {busyAction === 'already_used' ? 'Saving…' : 'Already used it'}
+            {busyAction === 'already_used' ? t('checkThis.saving') : t('checkThis.alreadyUsed')}
           </Button>
           <Button
             variant="secondary"
@@ -111,7 +120,7 @@ export default function CheckThisCard({
               editDialog.current?.showModal()
             }}
           >
-            The date or details are wrong
+            {t('checkThis.dateOrDetailsWrong')}
           </Button>
           {!item.is_high_risk && (
             <Button
@@ -121,7 +130,7 @@ export default function CheckThisCard({
               disabled={busy}
               onClick={() => handleAction('keep_for_now')}
             >
-              {busyAction === 'keep_for_now' ? 'Keeping…' : 'Keep for now'}
+              {busyAction === 'keep_for_now' ? t('checkThis.keeping') : t('checkThis.keepForNow')}
             </Button>
           )}
         </div>
@@ -136,17 +145,17 @@ export default function CheckThisCard({
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-xl font-semibold leading-tight text-navy">
-                Fix date or details
+                {t('checkThis.fixDateTitle')}
               </h2>
               <p className="mt-0.5 text-sm text-muted">
-                Update the printed date, bought date, storage spot, or opened state.
+                {t('checkThis.fixDateDesc')}
               </p>
             </div>
             <button
               type="button"
               onClick={() => editDialog.current?.close()}
               className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
-              aria-label="Close edit dialog"
+              aria-label={t('checkThis.closeEditDialog')}
             >
               <X size={18} />
             </button>
@@ -159,14 +168,14 @@ export default function CheckThisCard({
           <ItemForm
             key={`check-edit-${item.id}-${item.updated_at}`}
             initial={item}
-            submitLabel="Save changes"
+            submitLabel={t('common.saveChanges')}
             onCancel={() => editDialog.current?.close()}
             onSubmit={async (payload) => {
               try {
                 await onUpdate(item.id, payload)
                 editDialog.current?.close()
               } catch (err) {
-                setEditError((err as Error).message || 'Could not save changes.')
+                setEditError((err as Error).message || t('checkThis.saveErrorFallback'))
                 throw err
               }
             }}

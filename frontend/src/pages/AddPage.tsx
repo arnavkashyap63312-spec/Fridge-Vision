@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import {
   AlertCircle,
   ArrowRight,
@@ -12,7 +13,6 @@ import {
 import { addItemsBulk } from '../api/client'
 import {
   CATEGORIES,
-  STORAGE_LOCATION_LABELS,
   STORAGE_LOCATIONS,
   type ExtractedFridgeItem,
   type FridgeItemPayload,
@@ -24,8 +24,9 @@ import { useSoundEffects } from '../context/useSoundEffects'
 import { useFlipLayout } from '../hooks/useFlipLayout'
 import { useInventory } from '../hooks/useInventory'
 import { usePageHowTo } from '../hooks/usePageHowTo'
-import { normalizeCategory } from '../utils/categories'
+import { getCategoryLabel, normalizeCategory } from '../utils/categories'
 import { todayIsoDate } from '../utils/expiration'
+import { getStorageLocationLabel } from '../utils/storage'
 import { formatInventoryDisplay } from '../utils/format'
 import { resolveFoodIconKey } from '../utils/foodIcons'
 import { ADD_HOWTO_STORAGE_KEY } from '../utils/howTo'
@@ -59,6 +60,7 @@ interface ReviewItem extends ExtractedFridgeItem {
 }
 
 export default function AddPage({ initialMode = 'fridge_photo', onViewInventory }: Props) {
+  const { t } = useTranslation()
   const { add } = useInventory()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(ADD_HOWTO_STORAGE_KEY)
   const { playSound } = useSoundEffects()
@@ -137,14 +139,16 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
       const cleanName = item.item_name.trim()
       const cleanUnit = item.unit.trim() || 'items'
       if (!cleanName || cleanName.toLowerCase() === 'string') {
-        setSaveError('Please fix or remove any item with a blank name before adding.')
+        setSaveError(t('addPage.blankNameError'))
         playSound('error')
         setSavingAll(false)
         return
       }
       if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
         setSaveError(
-          `Enter a quantity greater than 0 for ${cleanName || 'every item'} — empty items are not saved.`,
+          t('addPage.quantityError', {
+            name: cleanName || t('addPage.everyItem'),
+          }),
         )
         playSound('error')
         setSavingAll(false)
@@ -178,7 +182,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
       setScanSummary(null)
       playSound('add')
     } catch (err) {
-      setSaveError((err as Error).message || 'Could not save scanned items.')
+      setSaveError((err as Error).message || t('addPage.saveErrorFallback'))
       playSound('error')
     } finally {
       setSavingAll(false)
@@ -187,35 +191,35 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
 
   const subtitle =
     mode === 'manual'
-      ? 'Add groceries manually. The food icon updates automatically as you type.'
+      ? t('addPage.subtitleManual')
       : mode === 'receipt'
-        ? "Upload a receipt photo. You'll review and edit every item before anything is saved."
-        : "Upload a fridge or cart photo. You'll review and edit every item before anything is saved."
+        ? t('addPage.subtitleReceipt')
+        : t('addPage.subtitleFridge')
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">
-            Add
+            {t('addPage.title')}
           </h1>
           <p className="mt-1 text-sm text-muted">{subtitle}</p>
         </div>
         <HowToHelpButton
           onClick={openHowTo}
-          label="Replay add items how-to guide"
+          label={t('addPage.howToLabel')}
           className="mt-0.5"
         />
       </div>
 
       {/* Three-option switch styled like Scan */}
       <fieldset className="grid grid-cols-3 gap-1.5 rounded-[12px] border border-line bg-bg/70 p-1">
-        <legend className="sr-only">Add method</legend>
+        <legend className="sr-only">{t('addPage.methodLegend')}</legend>
         {(
           [
-            { id: 'fridge_photo', label: 'Fridge / Cart', icon: Camera },
-            { id: 'receipt', label: 'Receipt', icon: ReceiptText },
-            { id: 'manual', label: 'Manual', icon: PencilLine },
+            { id: 'fridge_photo', label: t('addPage.methodFridgeCart'), icon: Camera },
+            { id: 'receipt', label: t('addPage.methodReceipt'), icon: ReceiptText },
+            { id: 'manual', label: t('addPage.methodManual'), icon: PencilLine },
           ] as const
         ).map(({ id, label, icon: Icon }) => {
           const active = mode === id
@@ -249,18 +253,22 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
               <div className="flex items-center gap-2">
                 <CheckCircle2 size={17} />
                 <span>
-                  Added <strong>{manualSuccessItem}</strong> to your inventory.
+                  <Trans
+                    i18nKey="addPage.addedToInventory"
+                    values={{ item: manualSuccessItem }}
+                    components={{ strong: <strong /> }}
+                  />
                 </span>
               </div>
               <Button variant="forest" size="sm" onClick={onViewInventory}>
-                View inventory
+                {t('addPage.viewInventory')}
               </Button>
             </div>
           )}
 
           <Card className="p-5 sm:p-6">
             <ItemForm
-              submitLabel="Add to Inventory"
+              submitLabel={t('addPage.addToInventory')}
               onSubmit={async (payload) => {
                 await add(payload)
                 setManualSuccessItem(payload.item_name)
@@ -275,12 +283,16 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
               <div className="flex items-center gap-2">
                 <CheckCircle2 size={17} />
                 <span>
-                  Added <strong>{addedCount}</strong> item{addedCount === 1 ? '' : 's'} to your
-                  inventory.
+                  <Trans
+                    i18nKey="addPage.addedItems"
+                    count={addedCount}
+                    values={{ count: addedCount }}
+                    components={{ strong: <strong /> }}
+                  />
                 </span>
               </div>
               <Button variant="forest" size="sm" onClick={onViewInventory}>
-                <span>View inventory</span>
+                <span>{t('addPage.viewInventory')}</span>
                 <ArrowRight size={14} />
               </Button>
             </div>
@@ -301,14 +313,20 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="text-base font-semibold text-navy sm:text-lg">
-                      {reviewItems.length === 0
-                        ? 'No items found'
-                        : `Review ${reviewItems.length} item${reviewItems.length === 1 ? '' : 's'}`}
+                      {reviewItems.length === 0 ? (
+                        t('addPage.noItemsFound')
+                      ) : (
+                        <Trans
+                          i18nKey="addPage.reviewTitle"
+                          count={reviewItems.length}
+                          values={{ count: reviewItems.length }}
+                        />
+                      )}
                     </h2>
                     <p className="mt-0.5 text-[11px] text-muted">
                       {reviewItems.length > 0
-                        ? 'Sorted by AI confidence (the AI’s own guess, not a guarantee). Tap a row to edit details.'
-                        : scanSummary || 'Try a clearer, well-lit photo with labels facing the camera.'}
+                        ? t('addPage.sortedHint')
+                        : scanSummary || t('addPage.photoHint')}
                     </p>
                   </div>
 
@@ -325,7 +343,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                           setExpandedIconId(null)
                         }}
                       >
-                        Discard
+                        {t('addPage.discard')}
                       </Button>
                       <Button
                         size="sm"
@@ -334,7 +352,9 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                         disabled={savingAll}
                         onClick={handleAddAll}
                       >
-                        {savingAll ? 'Adding…' : `Add all (${reviewItems.length})`}
+                        {savingAll
+                          ? t('addPage.adding')
+                          : t('addPage.addAll', { n: reviewItems.length })}
                       </Button>
                     </div>
                   )}
@@ -350,12 +370,8 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
 
               {reviewItems.length === 0 ? (
                 <Card className="p-6 text-center">
-                  <p className="text-sm font-medium text-ink">
-                    We couldn&apos;t find any food items in this image.
-                  </p>
-                  <p className="mt-1 text-xs text-muted">
-                    Try a clearer, well-lit photo with labels facing the camera.
-                  </p>
+                  <p className="text-sm font-medium text-ink">{t('addPage.noFoodTitle')}</p>
+                  <p className="mt-1 text-xs text-muted">{t('addPage.photoHint')}</p>
                 </Card>
               ) : (
                 <div ref={scanLayoutRef} className="space-y-2.5">
@@ -405,7 +421,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                   </p>
                                   {lowConfidence && (
                                     <span className="inline-flex items-center whitespace-nowrap rounded-full border border-soon-border bg-soon-soft px-2 py-0.5 text-[10px] font-semibold leading-none text-soon-soft-ink">
-                                      Check this
+                                      {t('addPage.checkThis')}
                                     </span>
                                   )}
                                 </div>
@@ -430,7 +446,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                             <button
                               type="button"
                               onClick={() => removeItem(item._localId)}
-                              aria-label={`Remove ${item.item_name}`}
+                              aria-label={t('addPage.removeItemAria', { name: item.item_name })}
                               className="shrink-0 cursor-pointer rounded-[10px] p-2 text-muted hover:bg-urgent-soft hover:text-urgent-soft-ink"
                             >
                               <Trash2 size={15} />
@@ -443,7 +459,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                                 <label className="md:col-span-2 block">
                                   <span className="mb-1 block text-[11px] font-medium text-muted">
-                                    Name
+                                    {t('addPage.nameLabel')}
                                   </span>
                                   <input
                                     className={inputClassName}
@@ -457,7 +473,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                 <div className="grid grid-cols-2 gap-2">
                                   <label className="block">
                                     <span className="mb-1 block text-[11px] font-medium text-muted">
-                                      Qty
+                                      {t('addPage.qtyLabel')}
                                     </span>
                                     <input
                                       type="number"
@@ -474,7 +490,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                   </label>
                                   <label className="block">
                                     <span className="mb-1 block text-[11px] font-medium text-muted">
-                                      Unit
+                                      {t('addPage.unitLabel')}
                                     </span>
                                     <input
                                       className={inputClassName}
@@ -488,7 +504,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
 
                                 <label className="block">
                                   <span className="mb-1 block text-[11px] font-medium text-muted">
-                                    Category
+                                    {t('addPage.categoryLabel')}
                                   </span>
                                   <select
                                     className={selectClassName}
@@ -499,7 +515,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                   >
                                     {CATEGORIES.map((c) => (
                                       <option key={c} value={c}>
-                                        {c}
+                                        {getCategoryLabel(c)}
                                       </option>
                                     ))}
                                   </select>
@@ -508,13 +524,15 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                 <div className="md:col-span-2 grid grid-cols-2 gap-2">
                                   <label className="block">
                                     <span className="mb-1 block text-[11px] font-medium text-muted">
-                                      Per {item.unit || 'unit'} (optional)
+                                      {t('addPage.perUnitLabel', {
+                                        unit: item.unit || t('addPage.unitFallback'),
+                                      })}
                                     </span>
                                     <input
                                       type="number"
                                       min="0.001"
                                       step="any"
-                                      placeholder="e.g. 12"
+                                      placeholder={t('addPage.packageQtyPlaceholder')}
                                       className={inputClassName}
                                       value={item.package_size_quantity ?? ''}
                                       onChange={(e) =>
@@ -529,10 +547,10 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                   </label>
                                   <label className="block">
                                     <span className="mb-1 block text-[11px] font-medium text-muted">
-                                      Size unit (optional)
+                                      {t('addPage.sizeUnitLabel')}
                                     </span>
                                     <input
-                                      placeholder="e.g. eggs, gallon"
+                                      placeholder={t('addPage.sizeUnitPlaceholder')}
                                       className={inputClassName}
                                       value={item.package_size_unit ?? ''}
                                       onChange={(e) =>
@@ -547,11 +565,11 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                 <label className="block">
                                   <div className="mb-1 flex items-center justify-between gap-2">
                                     <span className="text-[11px] font-medium text-muted">
-                                      Expires on
+                                      {t('addPage.expiresOnLabel')}
                                     </span>
                                     {item.expiration_date && item.expiration_is_estimated && (
                                       <span className="rounded-full border border-primary-border bg-primary-soft px-2 py-0.5 text-[10px] font-medium text-primary-soft-ink">
-                                        Estimated
+                                        {t('addPage.estimated')}
                                       </span>
                                     )}
                                   </div>
@@ -570,7 +588,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
 
                                 <label className="block">
                                   <span className="mb-1 block text-[11px] font-medium text-muted">
-                                    Bought / stored on
+                                    {t('addPage.boughtStoredLabel')}
                                   </span>
                                   <input
                                     type="date"
@@ -586,7 +604,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
 
                                 <label className="block">
                                   <span className="mb-1 block text-[11px] font-medium text-muted">
-                                    Storage
+                                    {t('addPage.storageLabel')}
                                   </span>
                                   <select
                                     className={selectClassName}
@@ -599,7 +617,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                   >
                                     {STORAGE_LOCATIONS.map((location) => (
                                       <option key={location} value={location}>
-                                        {STORAGE_LOCATION_LABELS[location]}
+                                        {getStorageLocationLabel(location)}
                                       </option>
                                     ))}
                                   </select>
@@ -608,10 +626,10 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                 <div className="flex items-center justify-between gap-3 rounded-[12px] border border-line bg-surface px-3.5 py-2.5">
                                   <div>
                                     <p className="text-[11px] font-medium text-ink">
-                                      Already opened?
+                                      {t('addPage.alreadyOpened')}
                                     </p>
                                     <p className="mt-0.5 text-[10px] leading-snug text-muted">
-                                      Uses after-opening shelf life.
+                                      {t('addPage.openedShelfLife')}
                                     </p>
                                   </div>
                                   <Switch
@@ -619,7 +637,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                     onChange={() =>
                                       updateItem(item._localId, { is_opened: !item.is_opened })
                                     }
-                                    label={`Mark ${item.item_name} as opened`}
+                                    label={t('addPage.markOpenedAria', { name: item.item_name })}
                                   />
                                 </div>
                               </div>
@@ -632,14 +650,22 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
                                   }
                                   className="cursor-pointer text-xs font-medium text-navy hover:underline"
                                 >
-                                  {iconOpen ? 'Hide icon picker' : 'Change icon'}
+                                  {iconOpen
+                                    ? t('addPage.hideIconPicker')
+                                    : t('addPage.changeIcon')}
                                 </button>
                                 <span className="text-[11px] text-muted">
-                                  AI confidence:{' '}
-                                  <strong className="font-semibold text-ink">
-                                    {hasScore ? `${Math.round(item.confidence as number)}%` : 'unknown'}
-                                  </strong>{' '}
-                                  (estimate, not a guarantee)
+                                  <Trans
+                                    i18nKey="addPage.aiConfidence"
+                                    values={{
+                                      value: hasScore
+                                        ? `${Math.round(item.confidence as number)}%`
+                                        : t('addPage.unknown'),
+                                    }}
+                                    components={{
+                                      strong: <strong className="font-semibold text-ink" />,
+                                    }}
+                                  />
                                 </span>
                               </div>
 

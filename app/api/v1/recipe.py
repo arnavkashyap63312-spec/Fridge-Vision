@@ -1,6 +1,6 @@
 from pathlib import Path
 from types import SimpleNamespace
-from typing import List, Set
+from typing import List, Optional, Set
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, status, Depends, File, UploadFile
@@ -44,6 +44,7 @@ from app.core.gemini import (
     gemini_error_response,
     log_gemini_failure,
 )
+from app.core.i18n import apply_payload_language, t
 from app.core.logger import get_logger
 from app.services import spoilage, units
 
@@ -52,25 +53,68 @@ logger = get_logger(__name__)
 ai_service = AIRecipeService()
 
 
-def _annotate_recipe(recipe: RecipeModel, fridge_items: List[FridgeItemModel]) -> dict:
+def _fold_name(value: object) -> str:
+    import unicodedata
+
+    raw = unicodedata.normalize("NFKD", str(value or "").lower())
+    return "".join(ch for ch in raw if not unicodedata.combining(ch)).strip()
+
+
+def _prefer_sooner(existing: FridgeItemModel, candidate: FridgeItemModel) -> FridgeItemModel:
+    e_exp = existing.expiration_date or "9999-12-31"
+    i_exp = candidate.expiration_date or "9999-12-31"
+    return candidate if i_exp < e_exp else existing
+
+
+def _build_fridge_name_index(fridge_items: List[FridgeItemModel]) -> dict:
     by_name = {}
     for item in fridge_items:
-        key = item.item_name.strip().lower()
-        existing = by_name.get(key)
-        if existing is None:
-            by_name[key] = item
-        else:
-            # Prefer soonest-expiring item
-            e_exp = existing.expiration_date or "9999-12-31"
-            i_exp = item.expiration_date or "9999-12-31"
-            if i_exp < e_exp:
-                by_name[key] = item
+        keys = {_fold_name(item.item_name)}
+        canonical = getattr(item, "name_en", None)
+        if canonical:
+            keys.add(_fold_name(canonical))
+        for key in keys:
+            if not key:
+                continue
+            existing = by_name.get(key)
+            by_name[key] = item if existing is None else _prefer_sooner(existing, item)
+    return by_name
+
+
+def _lookup_fridge_item(
+    ing: dict, by_name: dict, fridge_items: List[FridgeItemModel]
+) -> Optional[FridgeItemModel]:
+    keys = [_fold_name(ing.get("name")), _fold_name(ing.get("name_en"))]
+    for key in keys:
+        if key and key in by_name:
+            return by_name[key]
+    # Token overlap fallback in either language, independent of word order.
+    query_tokens = set()
+    for key in keys:
+        if key:
+            query_tokens |= {tok for tok in key.replace("-", " ").split() if len(tok) >= 3}
+    if not query_tokens:
+        return None
+    best = None
+    best_score = 0
+    for item in fridge_items:
+        item_tokens = set()
+        for candidate in (item.item_name, getattr(item, "name_en", None)):
+            folded = _fold_name(candidate)
+            item_tokens |= {tok for tok in folded.replace("-", " ").split() if len(tok) >= 3}
+        score = len(item_tokens & query_tokens)
+        if score > best_score:
+            best, best_score = item, score
+    return best
+
+
+def _annotate_recipe(recipe: RecipeModel, fridge_items: List[FridgeItemModel]) -> dict:
+    by_name = _build_fridge_name_index(fridge_items)
 
     ingredients = []
     for raw_ing in recipe.ingredients:
         ing = dict(raw_ing)
-        name_key = str(ing.get("name") or "").strip().lower()
-        matched = by_name.get(name_key)
+        matched = _lookup_fridge_item(ing, by_name, fridge_items)
         if matched is None:
             ingredients.append(
                 {
@@ -91,7 +135,7 @@ def _annotate_recipe(recipe: RecipeModel, fridge_items: List[FridgeItemModel]) -
                     "needs_package_size": False,
                     "needs_conversion": False,
                     "suggested_package_unit": None,
-                    "status_message": "Not in your fridge",
+                    "status_message": t("Not in your fridge"),
                 }
             )
             continue
@@ -128,7 +172,7 @@ def _annotate_recipe(recipe: RecipeModel, fridge_items: List[FridgeItemModel]) -
                     "needs_package_size": False,
                     "needs_conversion": False,
                     "suggested_package_unit": None,
-                    "status_message": f"Have {avail_display}",
+                    "status_message": t("Have {amount}", amount=avail_display),
                 }
             )
             continue
@@ -138,7 +182,7 @@ def _annotate_recipe(recipe: RecipeModel, fridge_items: List[FridgeItemModel]) -
             requested_unit=ing_unit or matched.unit,
             item_qty=float(matched.quantity),
             item_unit=matched.unit,
-            item_name=matched.item_name,
+            item_name=matched.name_en or matched.item_name,
             package_size_qty=matched.package_size_quantity,
             package_size_unit=matched.package_size_unit,
             check_stock=True,
@@ -164,7 +208,11 @@ def _annotate_recipe(recipe: RecipeModel, fridge_items: List[FridgeItemModel]) -
                     "needs_package_size": False,
                     "needs_conversion": False,
                     "suggested_package_unit": None,
-                    "status_message": f"Have enough ({conv.display_before or avail_display} → {conv.display_after} left)",
+                    "status_message": t(
+                        "Have enough ({before} → {after} left)",
+                        before=conv.display_before or avail_display,
+                        after=conv.display_after,
+                    ),
                 }
             )
         elif conv.status == units.ConversionStatus.EXCEEDS_STOCK:
@@ -187,7 +235,12 @@ def _annotate_recipe(recipe: RecipeModel, fridge_items: List[FridgeItemModel]) -
                     "needs_package_size": False,
                     "needs_conversion": False,
                     "suggested_package_unit": None,
-                    "status_message": conv.message or f"Not enough ({avail_display}, need {needed_label})",
+                    "status_message": conv.message
+                    or t(
+                        "Not enough ({available}, need {needed})",
+                        available=avail_display,
+                        needed=needed_label,
+                    ),
                 }
             )
         elif conv.status == units.ConversionStatus.NEEDS_PACKAGE_SIZE:
@@ -273,32 +326,36 @@ def _build_generation_reply(
 ) -> str:
     """Compose the 1-2 sentence reply shown after every generation."""
     if not recipes:
-        return "No recipes were generated — try describing what you feel like eating."
+        return t("No recipes were generated — try describing what you feel like eating.")
     missing: List[str] = []
     titles_ready = 0
     for recipe in recipes:
         missing.extend(recipe.get("missing_ingredients") or [])
         if recipe.get("can_make"):
             titles_ready += 1
-    plural = "recipe" if len(recipes) == 1 else "recipes"
-    first = (
-        f"{len(recipes)} {plural} from your {fridge_count} fridge item"
-        f"{'' if fridge_count == 1 else 's'}"
+    plural = t("recipe") if len(recipes) == 1 else t("recipes")
+    item_word = t("item") if fridge_count == 1 else t("items")
+    first = t(
+        "{count} {recipe_word} from your {fridge_count} fridge {item_word}",
+        count=len(recipes),
+        recipe_word=plural,
+        fridge_count=fridge_count,
+        item_word=item_word,
     )
     if titles_ready:
-        first += f"; {titles_ready} use only what you already have"
+        first += t("; {count} use only what you already have", count=titles_ready)
     if missing:
-        seen: Set[str] = []
+        seen: List[str] = []
         for name in missing:
             if name not in seen:
                 seen.append(name)
-        first += (
-            f". Missing ingredients across these ideas: {', '.join(seen[:8])}"
-            + (" and more" if len(seen) > 8 else "")
-            + "."
+        first += t(
+            ". Missing ingredients across these ideas: {names}{more}.",
+            names=", ".join(seen[:8]),
+            more=t(" and more") if len(seen) > 8 else "",
         )
     else:
-        first += ", with no missing ingredients."
+        first += t(", with no missing ingredients.")
     return first
 
 
@@ -422,7 +479,7 @@ def get_recipe(recipe_id: str, db: Session = Depends(get_db)):
         logger.warning("Get failed: Recipe %s not found", recipe_id)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Recipe not found in database",
+            detail=t("Recipe not found in database"),
         )
     return _annotate_recipe(db_recipe, _active_fridge_items(db))
 
@@ -452,7 +509,7 @@ def update_recipe(recipe_id: str, payload: RecipePayload, db: Session = Depends(
         logger.warning("Update failed: Recipe %s not found", recipe_id)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Recipe not found in database",
+            detail=t("Recipe not found in database"),
         )
 
     old_image_url = db_recipe.image_url
@@ -485,7 +542,7 @@ def toggle_save_recipe(
     if not db_recipe:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Recipe not found in database",
+            detail=t("Recipe not found in database"),
         )
     db_recipe.is_saved = payload.is_saved
     db_recipe.updated_at = datetime.now().isoformat()
@@ -506,7 +563,7 @@ def get_recipe_photo_options(recipe_id: str, db: Session = Depends(get_db)):
     if not db_recipe:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Recipe not found in database",
+            detail=t("Recipe not found in database"),
         )
 
     try:
@@ -544,7 +601,7 @@ def choose_recipe_photo(
     if not db_recipe:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Recipe not found in database",
+            detail=t("Recipe not found in database"),
         )
 
     try:
@@ -562,7 +619,7 @@ def choose_recipe_photo(
     if not hit:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Photo not found on Pixabay.",
+            detail=t("Photo not found on Pixabay."),
         )
 
     try:
@@ -593,7 +650,7 @@ def upload_recipe_photo(
     if not db_recipe:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Recipe not found in database",
+            detail=t("Recipe not found in database"),
         )
 
     try:
@@ -619,7 +676,7 @@ def upload_recipe_photo(
     db.refresh(db_recipe)
     if old_image_url and old_image_url != image_url:
         remove_local_recipe_image(old_image_url)
-    return _annotate_recipe(db_recipe, _active_fridge_names(db))
+    return _annotate_recipe(db_recipe, _active_fridge_items(db))
 
 
 # ---------------------------------------------------------------------
@@ -630,10 +687,10 @@ def upload_recipe_photo(
 def get_recipe_image(filename: str):
     safe_name = Path(filename).name
     if safe_name != filename or ".." in safe_name:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid filename")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=t("Invalid filename"))
     path = (RECIPE_IMAGES_DIR / safe_name).resolve()
     if path.parent != RECIPE_IMAGES_DIR.resolve() or not path.is_file():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=t("Image not found"))
     return FileResponse(path)
 
 
@@ -647,7 +704,7 @@ def delete_recipe(recipe_id: str, db: Session = Depends(get_db)):
         logger.warning("Delete failed: Recipe %s not found", recipe_id)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Recipe not found in database",
+            detail=t("Recipe not found in database"),
         )
 
     # Clean up a locally stored recipe photo if one exists.
@@ -656,7 +713,7 @@ def delete_recipe(recipe_id: str, db: Session = Depends(get_db)):
     db.delete(db_recipe)
     db.commit()
     logger.info("Deleted recipe %s (%s)", recipe_id, db_recipe.title)
-    return {"message": f"Successfully deleted {db_recipe.title}!"}
+    return {"message": t("Successfully deleted {title}!", title=db_recipe.title)}
 
 
 # ---------------------------------------------------------------------
@@ -664,6 +721,7 @@ def delete_recipe(recipe_id: str, db: Session = Depends(get_db)):
 # ---------------------------------------------------------------------
 @router.post("/recipes/generate", response_model=RecipeGenerateResponse)
 def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
+    apply_payload_language(getattr(request, "language", None))
     fridge_items = _active_fridge_items(db)
 
     if not fridge_items:
@@ -674,10 +732,11 @@ def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
         )
         logger.warning("Recipe generation failed: no usable, non-expired items.")
         detail = (
-            "All active items are past their expiration date, so they were excluded "
-            "from recipe suggestions. Add fresh items or update their details."
+            t(
+                "All active items are past their expiration date, so they were excluded from recipe suggestions. Add fresh items or update their details."
+            )
             if active_count
-            else "Your fridge is empty, please add items before generating recipes."
+            else t("Your fridge is empty, please add items before generating recipes.")
         )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -687,7 +746,10 @@ def generate_recipes(request: RecipeRequest, db: Session = Depends(get_db)):
     names = []
     for item in fridge_items:
         exp_note = f", expires {item.expiration_date}" if item.expiration_date else ""
-        names.append(f"{item.item_name} ({item.quantity:g} {item.unit}{exp_note})")
+        english = ""
+        if getattr(item, "name_en", None) and item.name_en.strip().lower() != item.item_name.strip().lower():
+            english = f" [English: {item.name_en}]"
+        names.append(f"{item.item_name} ({item.quantity:g} {item.unit}{exp_note}){english}")
 
     try:
         recipes = ai_service.generate_recipes(names, request)
@@ -766,13 +828,13 @@ def cook_recipe(
     if not db_recipe:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Recipe not found in database",
+            detail=t("Recipe not found in database"),
         )
 
     if not payload.updates:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No ingredients to subtract.",
+            detail=t("No ingredients to subtract."),
         )
 
     totals = {}
@@ -790,7 +852,7 @@ def cook_recipe(
     if not order:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No valid ingredient amounts to subtract.",
+            detail=t("No valid ingredient amounts to subtract."),
         )
 
     items = (
@@ -806,7 +868,7 @@ def cook_recipe(
     if missing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Some ingredients are no longer in your fridge. Refresh and try again.",
+            detail=t("Some ingredients are no longer in your fridge. Refresh and try again."),
         )
 
     changes: List[RecipeCookChange] = []
@@ -818,9 +880,10 @@ def cook_recipe(
         if amount > before + 1e-4:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    f"You only have {units.fmt_quantity_unit(before, item.unit)} of "
-                    f"{item.item_name} left."
+                detail=t(
+                    "You only have {amount} of {name} left.",
+                    amount=units.fmt_quantity_unit(before, item.unit),
+                    name=item.item_name,
                 ),
             )
         amount = min(amount, before)
@@ -869,12 +932,17 @@ def cook_recipe(
         logger.error("Recipe cook failed to commit", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Could not update your inventory. Nothing was changed.",
+            detail=t("Could not update your inventory. Nothing was changed."),
         )
 
     logger.info("Cooked recipe %s (%s): updated %d items", db_recipe.id, db_recipe.title, len(changes))
     return RecipeCookResponse(
-        message=f"Updated {len(changes)} item{'s' if len(changes) == 1 else ''} for {db_recipe.title}.",
+        message=t(
+            "Updated {count} {item_word} for {title}.",
+            count=len(changes),
+            item_word=t("item") if len(changes) == 1 else t("items"),
+            title=db_recipe.title,
+        ),
         changes=changes,
         undo=snapshots,
     )

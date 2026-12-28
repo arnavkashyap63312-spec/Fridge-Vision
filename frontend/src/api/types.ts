@@ -46,6 +46,7 @@ export interface SpoilageUndoResponse {
 
 export interface FridgeItemPayload {
   item_name: string
+  name_en?: string | null
   category: string
   quantity: number
   unit: string
@@ -85,6 +86,7 @@ export interface FridgeItem extends FridgeItemPayload {
 
 export interface RecipeIngredient {
   name: string
+  name_en?: string | null
   quantity?: number | null
   unit?: string | null
   optional?: boolean
@@ -186,6 +188,7 @@ export interface RecipeGenerateRequest {
   meal_type?: string | null
   dietary_filters?: string[]
   custom_exclude?: string[]
+  language?: string
 }
 
 export interface DietaryConflict {

@@ -4,6 +4,7 @@ from typing import List, Optional
 from datetime import date
 
 from app.core.database import get_db
+from app.core.i18n import get_language, normalize_language, t
 from app.core.gemini import (
     GeminiCallError,
     gemini_error_response,
@@ -33,20 +34,24 @@ async def preview_scan(
         ..., description="Select scan mode: 'fridge_photo' or 'receipt'"
     ),
     file: UploadFile = File(..., description="Image file (JPG/PNG/WEBP)"),
+    language: Optional[str] = Form(None, description="Reply language code (en/es/fr/hi/zh)"),
 ):
     """Parse a fridge photo or receipt and return editable items without saving."""
     if file.content_type not in ["image/jpeg", "image/png", "image/webp"]:
         logger.warning("Rejected scan preview %s: unsupported type %s", file.filename, file.content_type)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid file type. Only JPEG, PNG, and WEBP images are allowed.",
+            detail=t("Invalid file type. Only JPEG, PNG, and WEBP images are allowed."),
         )
 
     image_bytes = await file.read()
     logger.info("Scan preview received: type=%s file=%s size=%d bytes", scan_type.value, file.filename, len(image_bytes))
     try:
         scan_result: VisionScanResult = ai_service.process_scan(
-            image_bytes=image_bytes, mime_type=file.content_type, scan_type=scan_type
+            image_bytes=image_bytes,
+            mime_type=file.content_type,
+            scan_type=scan_type,
+            language=normalize_language(language) or get_language(),
         )
     except GeminiCallError as exc:
         raise HTTPException(status_code=exc.http_status, detail=exc.detail) from exc
@@ -90,6 +95,7 @@ async def upload_and_process_scan(
         ..., description="Select scan mode: 'fridge_photo' or 'receipt'"
     ),
     file: UploadFile = File(..., description="Image file (JPG/PNG/WEBP)"),
+    language: Optional[str] = Form(None, description="Reply language code (en/es/fr/hi/zh)"),
     added_date: Optional[str] = Form(
         None, description="Date bought/stored in YYYY-MM-DD; defaults to today"
     ),
@@ -105,7 +111,7 @@ async def upload_and_process_scan(
         # Hint: logger.warning("Rejected scan upload %s: unsupported type %s", file.filename, file.content_type)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid file type. Only JPEG, PNG, and WEBP images are allowed.",
+            detail=t("Invalid file type. Only JPEG, PNG, and WEBP images are allowed."),
         )
     # This checks if file content is jpeg, png, or webp and if it isn't it raises an HTTP exception of 400 saying bad request and sends back bad file type message.
 
@@ -116,7 +122,10 @@ async def upload_and_process_scan(
     logger.info("Scan received: type=%s file=%s size=%d bytes", scan_type.value, file.filename, len(image_bytes))
     try:
         scan_result: VisionScanResult = ai_service.process_scan(
-            image_bytes=image_bytes, mime_type=file.content_type, scan_type=scan_type
+            image_bytes=image_bytes,
+            mime_type=file.content_type,
+            scan_type=scan_type,
+            language=normalize_language(language) or get_language(),
         )
     # Tells our AI to look at the photo and find the different food.
     # Then redefines everything and saves teh final list into scan result.
@@ -131,7 +140,7 @@ async def upload_and_process_scan(
     if clean_location not in STORAGE_LOCATIONS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="storage_location must be one of fridge, freezer, pantry.",
+            detail=t("storage_location must be one of fridge, freezer, pantry."),
         )
     if added_date:
         try:
@@ -139,7 +148,7 @@ async def upload_and_process_scan(
         except ValueError as exc:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="added_date must be in YYYY-MM-DD format.",
+                detail=t("added_date must be in YYYY-MM-DD format."),
             ) from exc
     else:
         clean_added_date = date.today().isoformat()
@@ -155,6 +164,7 @@ async def upload_and_process_scan(
             continue
         db_item = FridgeItemModel(
             item_name=item.item_name,
+            name_en=item.name_en,
             category=item.category,
             quantity=item.quantity,
             unit=item.unit,

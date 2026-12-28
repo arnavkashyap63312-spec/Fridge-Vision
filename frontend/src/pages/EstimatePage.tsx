@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   AlertCircle,
   CalendarCheck,
@@ -24,6 +25,7 @@ import { usePageHowTo } from '../hooks/usePageHowTo'
 import { todayIsoDate } from '../utils/expiration'
 import { formatInventoryDisplay } from '../utils/format'
 import { ESTIMATE_HOWTO_STORAGE_KEY } from '../utils/howTo'
+import { getStorageLocationLabel } from '../utils/storage'
 
 interface Props {
   onViewInventory?: () => void
@@ -55,6 +57,7 @@ function draftFromPreview(result: EstimatePreviewResult): DraftEstimate {
 export default function EstimatePage({ onViewInventory, embedded = false }: Props) {
   const { playSound } = useSoundEffects()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(ESTIMATE_HOWTO_STORAGE_KEY)
+  const { t } = useTranslation()
 
   const [items, setItems] = useState<FridgeItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -105,11 +108,11 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
         return next
       })
     } catch (err) {
-      setLoadError((err as Error).message || 'Could not load your fridge items.')
+      setLoadError((err as Error).message || t('estimatePage.loadErrorFallback'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     void refresh()
@@ -186,7 +189,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
     })
 
     if (targets.length === 0) {
-      setEstimateError('Add a bought or stored date for at least one item first.')
+      setEstimateError(t('estimatePage.needDateError'))
       playSound('error')
       return
     }
@@ -299,7 +302,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
       playSound('editSave')
       await refresh()
     } catch (err) {
-      setSaveError((err as Error).message || 'Could not save estimated dates.')
+      setSaveError((err as Error).message || t('estimatePage.saveErrorFallback'))
       playSound('error')
     } finally {
       setSaving(false)
@@ -317,16 +320,15 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
         <div className="flex items-start justify-between gap-3">
           <div>
             <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
-              Estimate
+              {t('estimatePage.title')}
             </h1>
             <p className="mt-1.5 text-sm text-muted">
-              Add bought or stored dates for items with no expiration date. Nothing is calculated
-              until you press Estimate, and nothing changes until you press Save.
+              {t('estimatePage.subtitle')}
             </p>
           </div>
           <HowToHelpButton
             onClick={openHowTo}
-            label="Replay estimate how-to guide"
+            label={t('estimatePage.replayGuide')}
             className="mt-0.5"
           />
         </div>
@@ -339,7 +341,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
             <span>{loadError}</span>
           </span>
           <Button size="sm" variant="secondary" onClick={() => void refresh()}>
-            Retry
+            {t('common.retry')}
           </Button>
         </div>
       )}
@@ -356,7 +358,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
           </span>
           {onViewInventory && (
             <Button size="sm" variant="forest" onClick={onViewInventory}>
-              View inventory
+              {t('estimatePage.viewInventory')}
             </Button>
           )}
         </div>
@@ -374,14 +376,14 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
             <CalendarCheck size={22} />
           </span>
           <h2 className="mt-3 font-display text-xl font-semibold text-navy">
-            All caught up
+            {t('estimatePage.allCaughtUp')}
           </h2>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
-            Every active item in your fridge already has an expiration date.
+            {t('estimatePage.allCaughtUpDesc')}
           </p>
           {onViewInventory && (
             <Button variant="primary" className="mt-4" onClick={onViewInventory}>
-              Back to inventory
+              {t('estimatePage.backToInventory')}
             </Button>
           )}
         </Card>
@@ -399,15 +401,18 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                 />
                 <span>
                   {selectedIds.length > 0
-                    ? `${selectedIds.length} of ${items.length} selected`
-                    : `Select all (${items.length})`}
+                    ? t('estimatePage.selectedCount', {
+                        selected: selectedIds.length,
+                        total: items.length,
+                      })
+                    : t('estimatePage.selectAll', { count: items.length })}
                 </span>
               </label>
 
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="date"
-                  aria-label="Date to apply to selected items"
+                  aria-label={t('estimatePage.bulkDateAria')}
                   value={bulkDate}
                   onChange={(e) => setBulkDate(e.target.value)}
                   className={`${inputClassName} w-[150px] py-1.5 text-xs`}
@@ -422,7 +427,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                     applyBulkDate(today)
                   }}
                 >
-                  Today
+                  {t('estimatePage.today')}
                 </Button>
                 <Button
                   size="sm"
@@ -430,7 +435,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                   disabled={selectedIds.length === 0 || !bulkDate.trim()}
                   onClick={() => applyBulkDate(bulkDate)}
                 >
-                  Apply to selected
+                  {t('estimatePage.applyToSelected')}
                 </Button>
               </div>
             </div>
@@ -448,8 +453,11 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
               <p className="text-xs text-muted">
                 {draftCount > 0
-                  ? `${draftCount} preview${draftCount === 1 ? '' : 's'} ready to review. Edit or clear any date before saving.`
-                  : 'Set to today. Change it if you got this earlier.'}
+                  ? t('estimatePage.previewReady', {
+                      count: draftCount,
+                      suffix: draftCount === 1 ? '' : 's',
+                    })
+                  : t('estimatePage.setToToday')}
               </p>
               <Button
                 variant="primary"
@@ -461,13 +469,15 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                 {estimating ? (
                   <>
                     <Loader2 size={14} className="animate-spin" />
-                    <span>Estimating…</span>
+                    <span>{t('estimatePage.estimating')}</span>
                   </>
                 ) : (
                   <>
                     <Sparkles size={14} />
                     <span>
-                      Estimate{targetCount > 0 ? ` (${targetCount})` : ''}
+                      {targetCount > 0
+                        ? t('estimatePage.estimateCount', { count: targetCount })
+                        : t('estimatePage.estimate')}
                     </span>
                   </>
                 )}
@@ -499,7 +509,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                       <input
                         type="checkbox"
                         checked={checked}
-                        aria-label={`Select ${item.item_name}`}
+                        aria-label={t('estimatePage.selectItem', { name: item.item_name })}
                         onChange={() => toggleSelect(item.id)}
                         className="mt-2 h-4 w-4 shrink-0 rounded border-line-strong accent-[var(--primary)] cursor-pointer sm:mt-0"
                       />
@@ -517,19 +527,21 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                           {qtyDisplay.primary}
                           {qtyDisplay.secondary ? ` · ${qtyDisplay.secondary}` : ''}
                           {' · '}
-                          <span className="capitalize">{item.storage_location || 'fridge'}</span>
-                          {item.is_opened ? ' · opened' : ''}
+                          <span>{getStorageLocationLabel(item.storage_location)}</span>
+                          {item.is_opened ? ` · ${t('estimatePage.opened')}` : ''}
                         </p>
                       </div>
 
                       <div className="flex w-full items-center gap-2 sm:w-auto">
                         <label className="min-w-0 flex-1 sm:w-[155px] sm:flex-none">
                           <span className="mb-1 block text-[10.5px] font-medium text-muted">
-                            Bought / stored
+                            {t('estimatePage.boughtStored')}
                           </span>
                           <input
                             type="date"
-                            aria-label={`Bought or stored date for ${item.item_name}`}
+                            aria-label={t('estimatePage.boughtStoredAria', {
+                              name: item.item_name,
+                            })}
                             className={`${inputClassName} py-1.5 text-xs`}
                             value={addedDates[item.id] ?? todayIsoDate()}
                             onChange={(e) => handleAddedDateChange(item.id, e.target.value)}
@@ -541,7 +553,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                           className="mt-5 shrink-0"
                           onClick={() => handleAddedDateChange(item.id, todayIsoDate())}
                         >
-                          Today
+                          {t('estimatePage.today')}
                         </Button>
                       </div>
                     </div>
@@ -561,11 +573,13 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                                 ].join(' ')}
                               >
                                 <CalendarPlus size={11} />
-                                {draft.isEstimated ? 'Estimated' : 'Edited'}
+                                {draft.isEstimated
+                                  ? t('estimatePage.estimated')
+                                  : t('estimatePage.edited')}
                               </span>
                             ) : (
                               <span className="inline-flex items-center rounded-full border border-neutral-border bg-neutral-soft px-2 py-0.5 text-[10.5px] font-medium text-neutral-soft-ink">
-                                No date
+                                {t('estimatePage.noDate')}
                               </span>
                             )}
                             {draft.foodkeeperName && (
@@ -579,7 +593,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                           )}
                           {draft.noMatch && !draft.storageNote && (
                             <p className="mt-1 text-[11px] text-muted">
-                              No confident FoodKeeper match — stays as “No date” unless you enter one.
+                              {t('estimatePage.noMatch')}
                             </p>
                           )}
                         </div>
@@ -587,7 +601,9 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                         <div className="flex items-center gap-2">
                           <input
                             type="date"
-                            aria-label={`Estimated expiration date for ${item.item_name}`}
+                            aria-label={t('estimatePage.draftDateAria', {
+                              name: item.item_name,
+                            })}
                             value={draft.expirationDate}
                             onChange={(e) => handleDraftDateEdit(item.id, e.target.value)}
                             className={`${inputClassName} w-[148px] py-1.5 text-xs`}
@@ -596,8 +612,10 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                             <button
                               type="button"
                               onClick={() => handleClearDraftDate(item.id)}
-                              title="Clear date (leave as No date)"
-                              aria-label={`Clear estimated date for ${item.item_name}`}
+                              title={t('estimatePage.clearDateTitle')}
+                              aria-label={t('estimatePage.clearDateAria', {
+                                name: item.item_name,
+                              })}
                               className="cursor-pointer rounded-[10px] p-1.5 text-muted transition-colors hover:bg-urgent-soft hover:text-urgent-soft-ink"
                             >
                               <X size={15} />
@@ -626,9 +644,10 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
               )}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-muted">
-                  Ready to save{' '}
-                  <strong className="font-semibold text-ink">{savableIds.length}</strong> item
-                  {savableIds.length === 1 ? '' : 's'}. Existing dates are never overwritten.
+                  {t('estimatePage.readyToSave', {
+                    count: savableIds.length,
+                    suffix: savableIds.length === 1 ? '' : 's',
+                  })}
                 </p>
                 <div className="flex items-center gap-2">
                   <Button
@@ -640,7 +659,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                       estimateCacheRef.current = null
                     }}
                   >
-                    Clear previews
+                    {t('estimatePage.clearPreviews')}
                   </Button>
                   <Button
                     variant="primary"
@@ -652,12 +671,12 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
                     {saving ? (
                       <>
                         <Loader2 size={14} className="animate-spin" />
-                        <span>Saving…</span>
+                        <span>{t('estimatePage.saving')}</span>
                       </>
                     ) : (
                       <>
                         <Check size={14} />
-                        <span>Save ({savableIds.length})</span>
+                        <span>{t('estimatePage.saveCount', { count: savableIds.length })}</span>
                       </>
                     )}
                   </Button>

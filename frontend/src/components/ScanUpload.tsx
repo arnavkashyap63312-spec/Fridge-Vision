@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AlertCircle, Camera, Loader2, ReceiptText, RefreshCw, Upload, X } from 'lucide-react'
 import { previewScan } from '../api/client'
 import type { ScanPreviewResponse, ScanType } from '../api/types'
@@ -14,6 +15,7 @@ interface Props {
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 export default function ScanUpload({ onPreview, scanType: controlledScanType, hideToggle = false }: Props) {
+  const { t } = useTranslation()
   const [internalScanType, setInternalScanType] = useState<ScanType>('fridge_photo')
   const scanType = controlledScanType ?? internalScanType
   const setScanType = setInternalScanType
@@ -41,7 +43,7 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
       return
     }
     if (!ACCEPTED_TYPES.includes(candidate.type)) {
-      setError('Please choose a JPEG, PNG, or WEBP image.')
+      setError(t('scanUpload.invalidImageType'))
       playSound('error')
       return
     }
@@ -68,7 +70,7 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
       const result = await previewScan(scanType, file)
       onPreview(result)
     } catch (err) {
-      setError((err as Error).message || 'The AI is temporarily unavailable. Please try again.')
+      setError((err as Error).message || t('scanUpload.aiUnavailableFallback'))
       playSound('error')
     } finally {
       busyRef.current = false
@@ -86,11 +88,11 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
       {/* Fridge / Cart or Receipt toggle */}
       {!hideToggle && (
       <fieldset className="grid grid-cols-2 gap-2 rounded-[12px] border border-line bg-bg/70 p-1">
-        <legend className="sr-only">Scan type</legend>
+        <legend className="sr-only">{t('scanUpload.scanType')}</legend>
         {(
           [
-            { id: 'fridge_photo', label: 'Fridge / Cart', icon: Camera },
-            { id: 'receipt', label: 'Receipt', icon: ReceiptText },
+            { id: 'fridge_photo', label: t('scanUpload.fridgeCart'), icon: Camera },
+            { id: 'receipt', label: t('scanUpload.receipt'), icon: ReceiptText },
           ] as const
         ).map(({ id, label, icon: Icon }) => {
           const active = scanType === id
@@ -158,9 +160,9 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
             <Upload size={20} strokeWidth={1.75} />
           </span>
           <p className="text-sm font-medium text-ink">
-            {dragging ? 'Drop your image here' : 'Drag and drop a photo, or click to browse'}
+            {dragging ? t('scanUpload.dropImage') : t('scanUpload.dragAndDrop')}
           </p>
-          <p className="mt-1 text-xs text-muted">JPEG, PNG, or WEBP</p>
+          <p className="mt-1 text-xs text-muted">{t('scanUpload.formats')}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Button
               size="sm"
@@ -171,7 +173,7 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
               }}
             >
               <Upload size={14} />
-              <span>Choose file</span>
+              <span>{t('scanUpload.chooseFile')}</span>
             </Button>
             <Button
               size="sm"
@@ -182,7 +184,7 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
               }}
             >
               <Camera size={14} />
-              <span>Take photo</span>
+              <span>{t('scanUpload.takePhoto')}</span>
             </Button>
           </div>
         </div>
@@ -192,7 +194,7 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
             {previewUrl && (
               <img
                 src={previewUrl}
-                alt="Selected scan preview"
+                alt={t('scanUpload.previewAlt')}
                 className="mx-auto max-h-72 w-auto rounded-[10px] object-contain"
               />
             )}
@@ -200,7 +202,7 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
               type="button"
               disabled={busy}
               onClick={() => selectFile(null)}
-              aria-label="Remove selected image"
+              aria-label={t('scanUpload.removeSelectedImage')}
               className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/95 text-ink shadow-[var(--shadow-card)] hover:bg-surface-hover cursor-pointer disabled:opacity-50"
             >
               <X size={15} />
@@ -214,7 +216,7 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
               onClick={() => fileInputRef.current?.click()}
               className="shrink-0 font-medium text-navy hover:underline cursor-pointer disabled:opacity-50"
             >
-              Replace image
+              {t('scanUpload.replaceImage')}
             </button>
           </div>
         </div>
@@ -225,10 +227,10 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
           <Loader2 size={17} className="shrink-0 animate-spin text-navy" />
           <div>
             <p className="font-medium">
-              {scanType === 'receipt' ? 'Reading your receipt…' : 'Looking for groceries…'}
+              {scanType === 'receipt' ? t('scanUpload.readingReceipt') : t('scanUpload.lookingForGroceries')}
             </p>
             <p className="text-xs text-muted">
-              This usually takes a few seconds. Nothing is saved until you review.
+              {t('scanUpload.busyHint')}
             </p>
           </div>
         </div>
@@ -241,7 +243,7 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
         >
           <AlertCircle size={16} className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">Couldn't scan this image</p>
+            <p className="font-semibold">{t('scanUpload.errorTitle')}</p>
             <p className="mt-0.5 opacity-90">{error}</p>
             <button
               type="button"
@@ -250,7 +252,7 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
               className="mt-2 inline-flex items-center gap-1.5 rounded-[10px] border border-urgent-border bg-surface px-3 py-1.5 text-[11px] font-semibold text-urgent-soft-ink transition-colors hover:bg-surface-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RefreshCw size={12} />
-              <span>Try again</span>
+              <span>{t('scanUpload.tryAgain')}</span>
             </button>
           </div>
         </div>
@@ -260,10 +262,10 @@ export default function ScanUpload({ onPreview, scanType: controlledScanType, hi
         {busy ? (
           <>
             <Loader2 size={16} className="animate-spin" />
-            <span>Analyzing…</span>
+            <span>{t('scanUpload.analyzing')}</span>
           </>
         ) : (
-          <span>Analyze with AI</span>
+          <span>{t('scanUpload.analyzeWithAi')}</span>
         )}
       </Button>
     </form>

@@ -3,6 +3,7 @@ from typing import List
 from google.genai import types
 from app.core.gemini import create_gemini_client, generate_gemini_content
 from app.schemas.recipe import RecipeRequest, GeneratedRecipe, GeneratedRecipeList
+from app.core.i18n import get_language, get_language_name, normalize_language
 from app.core.logger import get_logger
 
 
@@ -14,6 +15,8 @@ You are a practical home cook helping a user cook with what is already in their 
 Suggest exactly 3 different recipes.
 For each recipe:
 - When an ingredient comes from the fridge, use the fridge item name exactly as listed, without the quantity in parentheses.
+- For every ingredient always provide `name` in the reply language and `name_en` as the canonical English ingredient name (e.g. "flour", "milk"), even when the name is already English.
+- Write recipe titles and steps in the requested reply language.
 - Basic staples (salt, pepper, oil, water) are fine. Mark garnishes and nice-to-have extras as optional.
 - Keep steps short, one action per step, in order.
 - Do NOT use more of an item than the fridge currently has. (e.g. Making a recipe for six eggs whilst the fridge only contains two.)
@@ -40,8 +43,16 @@ class AIRecipeService:
     def generate_recipes(
         self, fridge_items: List[str], request: RecipeRequest
     ) -> List[GeneratedRecipe]:
+        language_name = get_language_name(
+            normalize_language(getattr(request, "language", None)) or get_language()
+        )
         schema_str = json.dumps(GeneratedRecipeList.model_json_schema(), indent=2)
-        system_instruction = f"{RECIPE_PROMPT}\n\nOutput your response strictly as valid JSON matching this exact schema:\n{schema_str}"
+        system_instruction = (
+            f"{RECIPE_PROMPT}\n\nRespond in {language_name}. Every ingredient must include "
+            f"`name_en` with the canonical English ingredient name so matching, units and "
+            f"allergy checks work in every language.\n\nOutput your response strictly as valid "
+            f"JSON matching this exact schema:\n{schema_str}"
+        )
 
         # print(fridge_items)
 

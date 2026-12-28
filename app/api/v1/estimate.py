@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.i18n import t
 from app.core.logger import get_logger
 from app.models.fridge import FridgeItemModel
 from app.schemas.estimation import (
@@ -30,9 +31,9 @@ logger = get_logger(__name__)
 
 
 def _describe_overwrite(item: FridgeItemModel) -> str:
-    return (
-        f"{item.item_name} already has an expiration date saved. "
-        "Estimate dates never overwrite a saved date."
+    return t(
+        "{name} already has an expiration date saved. Estimate dates never overwrite a saved date.",
+        name=item.item_name,
     )
 
 
@@ -42,7 +43,7 @@ def _load_active_items_for_estimate(
     if len(set(spec_ids)) != len(spec_ids):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Each item can only appear once in an estimate request.",
+            detail=t("Each item can only appear once in an estimate request."),
         )
 
     rows = (
@@ -57,7 +58,7 @@ def _load_active_items_for_estimate(
         if item is None or item.is_consumed:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Item not found in your active inventory.",
+                detail=t("Item not found in your active inventory."),
             )
         if item.expiration_date:
             raise HTTPException(
@@ -94,6 +95,7 @@ def preview_estimates(
 
         result = estimation.estimate_expiration(
             item_name=item.item_name,
+            name_en=getattr(item, "name_en", None),
             category=item.category,
             added_date=added_date,
             storage_location=item.storage_location or "fridge",
@@ -142,18 +144,17 @@ def apply_estimates(
             if not spec.expiration_date or spec.foodkeeper_id is None:
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail=(
-                        f"An estimated date for {item.item_name} needs a USDA "
-                        "FoodKeeper match. Press Estimate again."
+                    detail=t(
+                        "An estimated date for {name} needs a USDA FoodKeeper match. Press Estimate again.",
+                        name=item.item_name,
                     ),
                 )
             entry = foodkeeper.entries_by_id().get(spec.foodkeeper_id)
             if entry is None:
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail=(
-                        "That USDA FoodKeeper entry could not be found. "
-                        "Press Estimate again."
+                    detail=t(
+                        "That USDA FoodKeeper entry could not be found. Press Estimate again."
                     ),
                 )
             method = "ai" if spec.foodkeeper_match_method == "ai" else "local"
@@ -170,9 +171,9 @@ def apply_estimates(
             ):
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail=(
-                        f"The estimated date for {item.item_name} is out of date. "
-                        "Press Estimate again."
+                    detail=t(
+                        "The estimated date for {name} is out of date. Press Estimate again.",
+                        name=item.item_name,
                     ),
                 )
             fields = {
@@ -195,7 +196,10 @@ def apply_estimates(
                 # never used on save; this only reads the bundled dataset.
                 has_match = (
                     foodkeeper.match_foodkeeper(
-                        item.item_name, item.category, allow_ai=False
+                        item.item_name,
+                        item.category,
+                        allow_ai=False,
+                        name_en=getattr(item, "name_en", None),
                     )
                     is not None
                 )
@@ -229,11 +233,14 @@ def apply_estimates(
     no_date_count = sum(
         1 for _, _, fields in prepared if not fields["expiration_date"]
     )
-    message = f"Saved dates for {saved_count} item{'s' if saved_count != 1 else ''}."
+    item_word = t("item") if saved_count == 1 else t("items")
+    message = t("Saved dates for {count} {item_word}.", count=saved_count, item_word=item_word)
     if estimated_count:
-        message += f" {estimated_count} estimated from USDA FoodKeeper."
+        message += " " + t(
+            "{count} estimated from USDA FoodKeeper.", count=estimated_count
+        )
     if no_date_count:
-        message += f" {no_date_count} left with no date."
+        message += " " + t("{count} left with no date.", count=no_date_count)
 
     logger.info(
         "Saved Estimate tab dates for %d item(s) (%d estimated, %d no date)",

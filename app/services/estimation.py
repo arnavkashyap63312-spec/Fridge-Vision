@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Dict, Iterable, Optional
 
+from app.core.i18n import t
 from app.core.logger import get_logger
 from app.services.foodkeeper import (
     FoodKeeperEntry,
@@ -68,11 +69,7 @@ def estimate_for_entry(
     clean_added_date = _date_text(added_date)
     base = _base_estimate()
     if not clean_added_date:
-        note = (
-            INVALID_ADDED_DATE_NOTE
-            if added_date is not None and str(added_date).strip()
-            else NO_ADDED_DATE_NOTE
-        )
+        note = t(INVALID_ADDED_DATE_NOTE) if added_date is not None and str(added_date).strip() else t(NO_ADDED_DATE_NOTE)
         return {**base, "storage_note": note}
 
     computed = compute_storage_estimate(
@@ -80,7 +77,7 @@ def estimate_for_entry(
     )
     note = computed.get("storage_note")
     if match_method == "ai" and note:
-        note = f"{note} (match chosen with AI help from the FoodKeeper list)"
+        note = t("{note} (match chosen with AI help from the FoodKeeper list)", note=note)
     return {
         "expiration_date": computed.get("expiration_date"),
         "expiration_is_estimated": bool(computed.get("expiration_is_estimated")),
@@ -99,6 +96,7 @@ def estimate_expiration(
     storage_location: str,
     is_opened: bool,
     allow_ai: bool = True,
+    name_en: Optional[str] = None,
 ) -> Dict[str, object]:
     """Return expiration fields for an item using USDA FoodKeeper data.
 
@@ -106,16 +104,12 @@ def estimate_expiration(
     """
     clean_added_date = _date_text(added_date)
     if not clean_added_date:
-        note = (
-            INVALID_ADDED_DATE_NOTE
-            if added_date is not None and str(added_date).strip()
-            else NO_ADDED_DATE_NOTE
-        )
+        note = t(INVALID_ADDED_DATE_NOTE) if added_date is not None and str(added_date).strip() else t(NO_ADDED_DATE_NOTE)
         return {**_base_estimate(), "storage_note": note}
 
-    match = match_foodkeeper(item_name, category, allow_ai=allow_ai)
+    match = match_foodkeeper(item_name, category, allow_ai=allow_ai, name_en=name_en)
     if match is None:
-        return {**_base_estimate(), "storage_note": NO_MATCH_NOTE}
+        return {**_base_estimate(), "storage_note": t(NO_MATCH_NOTE)}
 
     result = estimate_for_entry(
         match.entry,
@@ -137,6 +131,7 @@ def apply_estimate_fields(item: object, *, allow_ai: bool = True) -> None:
     """Estimate and write FoodKeeper fields onto a FridgeItemModel instance."""
     result = estimate_expiration(
         item_name=getattr(item, "item_name", ""),
+        name_en=getattr(item, "name_en", None),
         category=getattr(item, "category", "Other"),
         added_date=getattr(item, "added_date", None),
         storage_location=getattr(item, "storage_location", "fridge"),

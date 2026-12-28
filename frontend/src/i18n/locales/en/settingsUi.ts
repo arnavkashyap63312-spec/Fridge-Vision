@@ -1,0 +1,30 @@
+export const settingsUi = {
+  settingsExtra: {
+    themeMode: 'Theme mode',
+    soundEffectsSwitch: 'App sound effects',
+    soundVolume: 'Sound volume',
+    groupItemsByCategory: 'Group items by category',
+    showCategory: 'Show {{category}}',
+  },
+  settingsHowTo: {
+    themeIllustrationAria: 'The theme control switching from Light to Dark between light and dark preview cards',
+    theme: 'Theme',
+    light: 'Light',
+    system: 'System',
+    dark: 'Dark',
+    categoriesIllustrationAria: 'Category switches toggling on for Produce and off for Bakery',
+    themeStepTitle: 'Switch light or dark',
+    themeStepBody: 'Pick the theme that feels most comfortable to you.',
+    categoriesStepTitle: 'Toggle categories',
+    categoriesStepBody: 'Turn food categories on or off to control what shows in Inventory.',
+    ariaLabel: 'Settings how-to guide',
+  },
+  onboardingExtra: {
+    scanIllustrationAria: 'An open fridge with food on three shelves, a phone scanning it and a receipt',
+    expiryIllustrationAria: 'A calendar and food freshness list with milk, cheese and strawberries',
+    recipesIllustrationAria: 'A recipe card beside a pan of colorful vegetables dropping in',
+    daysShort: '{{count}}d',
+    today: 'Today',
+    minutesShort: '{{minutes}} min',
+  },
+}

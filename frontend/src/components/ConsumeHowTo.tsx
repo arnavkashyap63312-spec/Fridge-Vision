@@ -1,15 +1,19 @@
 import HowToTour, { type HowToStep } from './HowToTour'
 import { CONSUME_HOWTO_STORAGE_KEY } from '../utils/howTo'
+import { useTranslation } from 'react-i18next'
 
 const FONT = 'Figtree, ui-sans-serif, system-ui, sans-serif'
 
 function SayWhatYouAteIllustration() {
+  const { t } = useTranslation()
   return (
     <svg
       viewBox="0 0 400 300"
       className="h-auto w-full"
       role="img"
-      aria-label="Typing “I had 2 eggs, some cheese and half the milk” into the Consume box, with a note that nothing is saved yet"
+      aria-label={t('consumeHowTo.sayAria', {
+        example: t('consumePage.exampleText'),
+      })}
     >
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--peach)" />
 
@@ -24,7 +28,7 @@ function SayWhatYouAteIllustration() {
         strokeWidth="2.2"
       />
       <text x="58" y="55" fontSize="14" fontWeight="600" fill="var(--navy)" fontFamily={FONT}>
-        Consume
+        {t('consumeHowTo.consume')}
       </text>
       <g className="fv-twinkle" opacity="0.85">
         <path d="M338 42v11M332.5 47.5h11" stroke="var(--primary)" strokeWidth="2.2" strokeLinecap="round" />
@@ -52,9 +56,9 @@ function SayWhatYouAteIllustration() {
         fontWeight="500"
         fill="var(--text)"
       >
-        <text x="70" y="113">I had 2 eggs, some</text>
-        <text x="70" y="133">cheese and half</text>
-        <text x="70" y="153">the milk</text>
+        <text x="70" y="113">{t('consumeHowTo.sayLine1')}</text>
+        <text x="70" y="133">{t('consumeHowTo.sayLine2')}</text>
+        <text x="70" y="153">{t('consumeHowTo.sayLine3')}</text>
       </g>
       <rect className="fv-ch-caret" x="126" y="139" width="2.2" height="17" rx="1.1" fill="var(--primary)" />
 
@@ -66,7 +70,7 @@ function SayWhatYouAteIllustration() {
           fill="var(--primary-ink)"
         />
         <text x="249" y="213" fontSize="11.5" fontWeight="600" fill="var(--primary-ink)" fontFamily={FONT}>
-          Match with AI
+          {t('consumeHowTo.matchWithAI')}
         </text>
       </g>
 
@@ -81,10 +85,10 @@ function SayWhatYouAteIllustration() {
         strokeLinejoin="round"
       />
       <text x="78" y="206.5" fontSize="9.5" fontWeight="600" fill="var(--navy)" fontFamily={FONT}>
-        Nothing saved yet
+        {t('consumeHowTo.nothingSavedYet')}
       </text>
       <text x="78" y="219.5" fontSize="8.5" fill="var(--muted)" fontFamily={FONT}>
-        You review first
+        {t('consumeHowTo.youReviewFirst')}
       </text>
 
       <g className="fv-twinkle fv-twinkle-delay" opacity="0.8">
@@ -95,12 +99,13 @@ function SayWhatYouAteIllustration() {
 }
 
 function SmartMatchesIllustration() {
+  const { t } = useTranslation()
   return (
     <svg
       viewBox="0 0 400 300"
       className="h-auto w-full"
       role="img"
-      aria-label="Matched eggs going from 12 to 10, some cheese asking how much was eaten, and rice marked not found and left unchanged"
+      aria-label={t('consumeHowTo.matchAria')}
     >
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--green-soft)" />
 
@@ -115,7 +120,7 @@ function SmartMatchesIllustration() {
         strokeWidth="2.2"
       />
       <text x="50" y="48" fontSize="13" fontWeight="600" fill="var(--navy)" fontFamily={FONT}>
-        Matched to your fridge
+        {t('consumeHowTo.matchedToFridge')}
       </text>
 
       {/* Row 1: ready match with before/after */}
@@ -151,10 +156,10 @@ function SmartMatchesIllustration() {
         />
         <circle cx="66.5" cy="87.5" r="1.1" fill="var(--food-milk-shade)" opacity="0.6" />
         <text x="102" y="80" fontSize="11.5" fontWeight="600" fill="var(--text)" fontFamily={FONT}>
-          2 eggs
+          {t('consumeHowTo.twoEggs')}
         </text>
         <text x="102" y="95" fontSize="9" fill="var(--muted)" fontFamily={FONT}>
-          Organic eggs
+          {t('consumeHowTo.organicEggs')}
         </text>
         <text
           x="344"
@@ -165,10 +170,10 @@ function SmartMatchesIllustration() {
           fill="var(--green-soft-ink)"
           fontFamily={FONT}
         >
-          12 items → 10 items
+          {t('consumeHowTo.itemsBeforeAfter')}
         </text>
         <text x="344" y="98" textAnchor="end" fontSize="8" fill="var(--muted)" fontFamily={FONT}>
-          before → after
+          {t('consumeHowTo.beforeAfter')}
         </text>
       </g>
 
@@ -210,13 +215,13 @@ function SmartMatchesIllustration() {
           </text>
         </g>
         <text x="102" y="144" fontSize="11.5" fontWeight="600" fill="var(--text)" fontFamily={FONT}>
-          some cheese
+          {t('consumeHowTo.someCheese')}
         </text>
         <text x="102" y="158" fontSize="9" fill="var(--muted)" fontFamily={FONT}>
-          Cheese · 200 g left
+          {t('consumeHowTo.cheeseLeft')}
         </text>
         <text x="102" y="176" fontSize="9.5" fontWeight="600" fill="var(--soon-soft-ink)" fontFamily={FONT}>
-          How much did you eat?
+          {t('consumeHowTo.howMuchDidYouEat')}
         </text>
         <text
           x="344"
@@ -227,10 +232,10 @@ function SmartMatchesIllustration() {
           fill="var(--soon-soft-ink)"
           fontFamily={FONT}
         >
-          Asks first
+          {t('consumeHowTo.asksFirst')}
         </text>
         <text x="344" y="163" textAnchor="end" fontSize="8" fill="var(--muted)" fontFamily={FONT}>
-          instead of guessing
+          {t('consumeHowTo.insteadOfGuessing')}
         </text>
       </g>
 
@@ -270,13 +275,13 @@ function SmartMatchesIllustration() {
         <circle cx="79" cy="224" r="3.1" fill="var(--food-milk)" stroke="var(--food-milk-shade)" strokeWidth="1" />
         <path d="M62 227h23" stroke="var(--food-milk-shade)" strokeWidth="1.1" />
         <text x="102" y="221" fontSize="11.5" fontWeight="600" fill="var(--text)" fontFamily={FONT}>
-          a bowl of rice
+          {t('consumeHowTo.bowlOfRice')}
         </text>
         <text x="102" y="236" fontSize="9" fill="var(--muted)" fontFamily={FONT}>
-          Not in your fridge
+          {t('consumeHowTo.notInYourFridge')}
         </text>
         <text x="102" y="250" fontSize="8.5" fill="var(--muted)" fontFamily={FONT}>
-          Left unchanged
+          {t('consumeHowTo.leftUnchanged')}
         </text>
         <g className="fv-ch-pop fv-ch-pop-3">
           <rect
@@ -298,11 +303,11 @@ function SmartMatchesIllustration() {
             fill="var(--neutral-soft-ink)"
             fontFamily={FONT}
           >
-            Not found
+            {t('consumeHowTo.notFound')}
           </text>
         </g>
         <text x="313" y="250" textAnchor="middle" fontSize="8" fill="var(--muted)" fontFamily={FONT}>
-          nothing changed
+          {t('consumeHowTo.nothingChanged')}
         </text>
       </g>
 
@@ -314,12 +319,13 @@ function SmartMatchesIllustration() {
 }
 
 function ReviewConfirmIllustration() {
+  const { t } = useTranslation()
   return (
     <svg
       viewBox="0 0 400 300"
       className="h-auto w-full"
       role="img"
-      aria-label="Reviewing milk going from 2 gallons to 1 gallon, then pressing Confirm; an inventory-updated bar keeps an Undo button"
+      aria-label={t('consumeHowTo.reviewAria')}
     >
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--primary-soft)" />
 
@@ -334,7 +340,7 @@ function ReviewConfirmIllustration() {
         strokeWidth="2.2"
       />
       <text x="50" y="46" fontSize="13" fontWeight="600" fill="var(--navy)" fontFamily={FONT}>
-        Review, then confirm
+        {t('consumeHowTo.reviewThenConfirm')}
       </text>
 
       {/* Review row */}
@@ -380,10 +386,10 @@ function ReviewConfirmIllustration() {
         <rect x="75" y="100" width="10" height="8" rx="2" fill="var(--food-cap)" opacity="0.85" />
 
         <text x="114" y="85" fontSize="12" fontWeight="600" fill="var(--text)" fontFamily={FONT}>
-          Milk
+          {t('consumeHowTo.milk')}
         </text>
         <text x="114" y="99" fontSize="8.5" fill="var(--muted)" fontFamily={FONT}>
-          You said: “half the milk”
+          {t('consumeHowTo.youSaidHalfMilk')}
         </text>
 
         <rect
@@ -405,7 +411,7 @@ function ReviewConfirmIllustration() {
           fill="var(--muted)"
           fontFamily={FONT}
         >
-          2 gallons
+          {t('consumeHowTo.twoGallons')}
         </text>
         <path
           d="M192 126h11M198 121l5 5-5 5"
@@ -434,7 +440,7 @@ function ReviewConfirmIllustration() {
           fill="var(--green-soft-ink)"
           fontFamily={FONT}
         >
-          1 gallon
+          {t('consumeHowTo.oneGallon')}
         </text>
         <g className="fv-ch-pop fv-ch-pop-2">
           <circle cx="322" cy="126" r="12" fill="var(--green)" />
@@ -461,7 +467,7 @@ function ReviewConfirmIllustration() {
           strokeLinejoin="round"
         />
         <text x="98" y="202" fontSize="12" fontWeight="600" fill="var(--primary-ink)" fontFamily={FONT}>
-          Confirm
+          {t('consumeHowTo.confirm')}
         </text>
       </g>
 
@@ -509,10 +515,10 @@ function ReviewConfirmIllustration() {
           strokeLinejoin="round"
         />
         <text x="86" y="250.5" fontSize="10.5" fontWeight="600" fill="var(--green-soft-ink)" fontFamily={FONT}>
-          Inventory updated
+          {t('consumeHowTo.inventoryUpdated')}
         </text>
         <text x="86" y="263.5" fontSize="8.5" fill="var(--green-soft-ink)" opacity="0.82" fontFamily={FONT}>
-          Undo stays here if you change your mind
+          {t('consumeHowTo.undoStays')}
         </text>
         <rect
           x="274"
@@ -533,7 +539,7 @@ function ReviewConfirmIllustration() {
           strokeLinejoin="round"
         />
         <text x="304" y="257.5" fontSize="10" fontWeight="600" fill="var(--green-soft-ink)" fontFamily={FONT}>
-          Undo
+          {t('consumeHowTo.undo')}
         </text>
       </g>
 
@@ -544,37 +550,37 @@ function ReviewConfirmIllustration() {
   )
 }
 
-const CONSUME_HOWTO_STEPS: HowToStep[] = [
-  {
-    id: 'say',
-    title: 'Say what you ate',
-    body: 'Type a sentence like “I had 2 eggs, some cheese and half the milk”. Vague amounts are fine — we’ll ask.',
-    illustration: <SayWhatYouAteIllustration />,
-  },
-  {
-    id: 'match',
-    title: 'We check your fridge',
-    body: 'Matches come from your items, with the soonest-expiring pick first. Vague or mismatched amounts get a question, and anything missing is marked “Not found”.',
-    illustration: <SmartMatchesIllustration />,
-  },
-  {
-    id: 'confirm',
-    title: 'Review, then confirm',
-    body: 'Switch items, edit amounts, and compare before → after. Nothing changes until you press Confirm — and Undo is there afterwards.',
-    illustration: <ReviewConfirmIllustration />,
-  },
-]
-
 interface Props {
   onClose: () => void
 }
 
 export default function ConsumeHowToTour({ onClose }: Props) {
+  const { t } = useTranslation()
+  const steps: HowToStep[] = [
+    {
+      id: 'say',
+      title: t('consumeHowTo.sayTitle'),
+      body: t('consumeHowTo.sayBody', { example: t('consumePage.exampleText') }),
+      illustration: <SayWhatYouAteIllustration />,
+    },
+    {
+      id: 'match',
+      title: t('consumeHowTo.matchTitle'),
+      body: t('consumeHowTo.matchBody'),
+      illustration: <SmartMatchesIllustration />,
+    },
+    {
+      id: 'confirm',
+      title: t('consumeHowTo.reviewThenConfirm'),
+      body: t('consumeHowTo.confirmBody'),
+      illustration: <ReviewConfirmIllustration />,
+    },
+  ]
   return (
     <HowToTour
-      steps={CONSUME_HOWTO_STEPS}
+      steps={steps}
       storageKey={CONSUME_HOWTO_STORAGE_KEY}
-      ariaLabel="Consume how-to guide"
+      ariaLabel={t('consumeHowTo.ariaLabel')}
       onClose={onClose}
     />
   )

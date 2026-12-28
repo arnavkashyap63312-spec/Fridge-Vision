@@ -12,6 +12,7 @@ from app.core.gemini import (
     gemini_error_response,
     log_gemini_failure,
 )
+from app.core.i18n import t, apply_payload_language
 from app.core.logger import get_logger
 from app.models.fridge import FridgeItemModel
 from app.models.recipe import RecipeModel
@@ -121,6 +122,7 @@ def _recipe_ingredients_as_ai(recipe: RecipeModel) -> List[ConsumeDishIngredient
         rows.append(
             ConsumeDishIngredientAI(
                 name=name,
+                name_en=str(raw.get("name_en") or "").strip() or None,
                 quantity=quantity if quantity and quantity > 0 else None,
                 unit=str(raw.get("unit") or "").strip() or None,
                 optional=bool(raw.get("optional")),
@@ -133,30 +135,55 @@ def _expiry_sort_key(item: FridgeItemModel) -> Tuple[str, str]:
     return (item.expiration_date or "9999-12-31", item.item_name.lower())
 
 
+def _fold_text(value: str) -> str:
+    import unicodedata
+
+    raw = unicodedata.normalize("NFKD", str(value or "").lower())
+    return "".join(ch for ch in raw if not unicodedata.combining(ch)).strip()
+
+
+def _item_names(item: FridgeItemModel) -> List[str]:
+    names = [_fold_text(item.item_name)]
+    canonical = getattr(item, "name_en", None)
+    if canonical:
+        names.append(_fold_text(canonical))
+    return [name for name in dict.fromkeys(names) if name]
+
+
 def _match_inventory_item(
-    name: str, items: List[FridgeItemModel]
+    name: str, items: List[FridgeItemModel], name_en: Optional[str] = None
 ) -> Optional[FridgeItemModel]:
-    """Match an ingredient name to an active fridge item (exact name, then tokens)."""
-    cleaned = (name or "").strip().lower()
-    if not cleaned:
+    """Match an ingredient name (localized or canonical English) to a fridge item."""
+    cleaned_names = [_fold_text(name)]
+    if name_en:
+        cleaned_names.append(_fold_text(name_en))
+    cleaned_names = [cleaned for cleaned in dict.fromkeys(cleaned_names) if cleaned]
+    if not cleaned_names:
         return None
     for item in items:
-        if item.item_name.strip().lower() == cleaned:
+        if any(item_name in cleaned_names for item_name in _item_names(item)):
             return item
-    name_tokens = _tokens(cleaned)
+    name_tokens = set()
+    for cleaned in cleaned_names:
+        name_tokens |= _tokens(cleaned)
     best: Optional[FridgeItemModel] = None
     best_score = 0
     for item in items:
-        score = len(_tokens(item.item_name) & name_tokens)
+        item_tokens = set()
+        for item_name in _item_names(item):
+            item_tokens |= _tokens(item_name)
+        score = len(item_tokens & name_tokens)
         if score > best_score:
             best, best_score = item, score
     if best is not None:
         return best
     # Fall back to substring matches ("sourdough bread" -> "Bread").
-    matches = [
-        item for item in items
-        if cleaned in item.item_name.lower() or item.item_name.lower() in cleaned
-    ]
+    matches = []
+    for item in items:
+        for item_name in _item_names(item):
+            if any(cleaned in item_name or item_name in cleaned for cleaned in cleaned_names):
+                matches.append(item)
+                break
     return sorted(matches, key=_expiry_sort_key)[0] if matches else None
 
 
@@ -171,16 +198,17 @@ def _dish_ingredient_rows(
         if ingredient.quantity is not None and ingredient.quantity > 0:
             requested_qty = units.clean_number(float(ingredient.quantity) * servings, digits=6)
         requested_unit = (ingredient.unit or "").strip() or None
-        matched = _match_inventory_item(ingredient.name, items)
+        matched = _match_inventory_item(ingredient.name, items, ingredient.name_en)
         if matched is None:
             rows.append(
                 ConsumeDishIngredientRow(
                     name=ingredient.name,
+                    name_en=ingredient.name_en,
                     requested_quantity=requested_qty,
                     requested_unit=requested_unit,
                     optional=ingredient.optional,
                     availability_status="missing",
-                    status_message="Not in your fridge",
+                    status_message=t("Not in your fridge"),
                 )
             )
             continue
@@ -189,6 +217,7 @@ def _dish_ingredient_rows(
             rows.append(
                 ConsumeDishIngredientRow(
                     name=ingredient.name,
+                    name_en=ingredient.name_en,
                     requested_quantity=None,
                     requested_unit=requested_unit or matched.unit,
                     optional=ingredient.optional,
@@ -199,7 +228,7 @@ def _dish_ingredient_rows(
                     package_size_quantity=matched.package_size_quantity,
                     package_size_unit=matched.package_size_unit,
                     availability_status="unknown_amount",
-                    status_message=f"Have {units.fmt_quantity_unit(float(matched.quantity), matched.unit)}",
+                    status_message=t("Have {amount}", amount=units.fmt_quantity_unit(float(matched.quantity), matched.unit)),
                 )
             )
             continue
@@ -209,13 +238,14 @@ def _dish_ingredient_rows(
             requested_unit=requested_unit or matched.unit,
             item_qty=float(matched.quantity),
             item_unit=matched.unit,
-            item_name=matched.item_name,
+            item_name=matched.name_en or matched.item_name,
             package_size_qty=matched.package_size_quantity,
             package_size_unit=matched.package_size_unit,
             check_stock=True,
         )
         base = dict(
             name=ingredient.name,
+            name_en=ingredient.name_en,
             requested_quantity=requested_qty,
             requested_unit=requested_unit or matched.unit,
             optional=ingredient.optional,
@@ -233,7 +263,11 @@ def _dish_ingredient_rows(
                     amount_consumed=result.amount_in_item_unit,
                     availability_status="enough",
                     status_message=result.message
-                    or f"Will use {result.display_amount} of {matched.item_name}",
+                    or t(
+                        "Will use {amount} of {item}",
+                        amount=result.display_amount,
+                        item=matched.item_name,
+                    ),
                 )
             )
         elif result.status == units.ConversionStatus.EXCEEDS_STOCK:
@@ -277,31 +311,38 @@ def _dish_reply(
     matched = sum(1 for row in rows if row.matched_item_id)
     missing = [row.name for row in rows if not row.matched_item_id and not row.optional]
     origin_label = (
-        f"your saved recipe “{recipe_title}”"
+        t("your saved recipe “{title}”", title=recipe_title)
         if source == "saved_recipe"
-        else "a Gemini estimate"
+        else t("a Gemini estimate")
     )
-    first = (
-        f"“{dish_name}” for {servings:g} serving{'s' if servings != 1 else ''} "
-        f"estimated from {origin_label}: {len(rows)} ingredient{'s' if len(rows) == 1 else ''}, "
-        f"{matched} matched to your fridge."
+    serving_label = t("serving") if servings == 1 else t("servings")
+    ingredient_label = t("ingredient") if len(rows) == 1 else t("ingredients")
+    first = t(
+        "“{dish}” for {servings} {serving_label} estimated from {origin}: {count} {ingredient_label}, {matched} matched to your fridge.",
+        dish=dish_name,
+        servings=f"{servings:g}",
+        serving_label=serving_label,
+        origin=origin_label,
+        count=len(rows),
+        ingredient_label=ingredient_label,
+        matched=matched,
     )
     if missing:
-        listed = ", ".join(missing[:6]) + (" and more" if len(missing) > 6 else "")
+        listed = ", ".join(missing[:6]) + (t(" and more") if len(missing) > 6 else "")
         if origin == "fridge":
-            first += (
-                f" Not in your fridge: {listed} — you said this was only "
-                "from your fridge."
+            first += t(
+                " Not in your fridge: {listed} — you said this was only from your fridge.",
+                listed=listed,
             )
         elif origin == "elsewhere":
-            first += (
-                f" Not in your fridge: {listed} (assumed from elsewhere; "
-                "only fridge items will be subtracted)."
+            first += t(
+                " Not in your fridge: {listed} (assumed from elsewhere; only fridge items will be subtracted).",
+                listed=listed,
             )
         else:
-            first += f" Not in your fridge: {listed}."
+            first += t(" Not in your fridge: {listed}.", listed=listed)
     else:
-        first += " Nothing changes until you confirm."
+        first += t(" Nothing changes until you confirm.")
     return first
 
 
@@ -312,23 +353,24 @@ def estimate_dish(payload: ConsumeDishEstimateRequest, db: Session = Depends(get
     Read-only: the fridge is only updated when the user confirms rows through
     POST /consume/confirm.
     """
+    apply_payload_language(getattr(payload, "language", None))
     text = " ".join((payload.text or "").split()).strip()
     if not text:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Tell us which dish you ate first.",
+            detail=t("Tell us which dish you ate first."),
         )
     if len(text) > MAX_CONSUME_TEXT_LENGTH:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Please keep your dish description under {MAX_CONSUME_TEXT_LENGTH} characters.",
+            detail=t("Please keep your dish description under {max} characters.", max=MAX_CONSUME_TEXT_LENGTH),
         )
 
     origin = (payload.origin or "").strip().lower() or None
     if origin is not None and origin not in ("fridge", "elsewhere"):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="origin must be 'fridge' or 'elsewhere'.",
+            detail=t("origin must be 'fridge' or 'elsewhere'."),
         )
 
     items = _active_items(db)
@@ -346,7 +388,7 @@ def estimate_dish(payload: ConsumeDishEstimateRequest, db: Session = Depends(get
         recipe_title: Optional[str] = recipe.title
     else:
         try:
-            estimate = ai_service.estimate_dish(text)
+            estimate = ai_service.estimate_dish(text, getattr(payload, "language", None))
         except GeminiCallError as exc:
             raise HTTPException(status_code=exc.http_status, detail=exc.detail) from exc
         except Exception as exc:
@@ -385,28 +427,29 @@ def estimate_dish(payload: ConsumeDishEstimateRequest, db: Session = Depends(get
 @router.post("/consume/preview", response_model=ConsumePreviewResponse)
 def preview_consume(payload: ConsumePreviewRequest, db: Session = Depends(get_db)):
     """Match a natural-language meal description to active inventory without saving anything."""
+    apply_payload_language(getattr(payload, "language", None))
     text = " ".join((payload.text or "").split())
     if not text:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Tell us what you ate first.",
+            detail=t("Tell us what you ate first."),
         )
     if len(text) > MAX_CONSUME_TEXT_LENGTH:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Please keep your meal description under {MAX_CONSUME_TEXT_LENGTH} characters.",
+            detail=t("Please keep your meal description under {max} characters.", max=MAX_CONSUME_TEXT_LENGTH),
         )
 
     items = _active_items(db)
     if not items:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Your fridge is empty. Add items before recording what you ate.",
+            detail=t("Your fridge is empty. Add items before recording what you ate."),
         )
 
     inventory = [_as_response(item) for item in items]
     try:
-        raw = ai_service.analyze(text, inventory)
+        raw = ai_service.analyze(text, inventory, getattr(payload, "language", None))
         entries = build_consume_preview(raw, inventory)
     except GeminiCallError as exc:
         raise HTTPException(status_code=exc.http_status, detail=exc.detail) from exc
@@ -437,7 +480,7 @@ def calculate_consume(payload: ConsumeCalculateRequest, db: Session = Depends(ge
     if not item:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Item not found in your fridge.",
+            detail=t("Item not found in your fridge."),
         )
 
     result = units.convert_for_item(
@@ -445,7 +488,7 @@ def calculate_consume(payload: ConsumeCalculateRequest, db: Session = Depends(ge
         requested_unit=payload.requested_unit,
         item_qty=item.quantity,
         item_unit=item.unit,
-        item_name=item.item_name,
+        item_name=item.name_en or item.item_name,
         package_size_qty=item.package_size_quantity,
         package_size_unit=item.package_size_unit,
         check_stock=True,
@@ -484,12 +527,12 @@ def confirm_consume(payload: ConsumeConfirmRequest, db: Session = Depends(get_db
     if not payload.updates:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Add at least one valid amount before confirming.",
+            detail=t("Add at least one valid amount before confirming."),
         )
     if len(payload.updates) > MAX_CONSUME_UPDATES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Too many items in one confirmation. Please split this into smaller updates.",
+            detail=t("Too many items in one confirmation. Please split this into smaller updates."),
         )
 
     totals: Dict[str, float] = {}
@@ -500,12 +543,12 @@ def confirm_consume(payload: ConsumeConfirmRequest, db: Session = Depends(get_db
         if not item_id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Every confirmed update needs an item.",
+                detail=t("Every confirmed update needs an item."),
             )
         if not math.isfinite(amount) or _round6(amount) <= 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Each amount eaten must be greater than 0.",
+                detail=t("Each amount eaten must be greater than 0."),
             )
         if item_id not in totals:
             order.append(item_id)
@@ -525,7 +568,7 @@ def confirm_consume(payload: ConsumeConfirmRequest, db: Session = Depends(get_db
     if missing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Some items are no longer in your fridge. Refresh and match your meal again.",
+            detail=t("Some items are no longer in your fridge. Refresh and match your meal again."),
         )
 
     updated_items: List[FridgeItemModel] = []
@@ -537,14 +580,16 @@ def confirm_consume(payload: ConsumeConfirmRequest, db: Session = Depends(get_db
         if before <= 0:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"{item.item_name} has no stock left. Refresh and try again.",
+                detail=t("{name} has no stock left. Refresh and try again.", name=item.item_name),
             )
         if amount > before + 1e-4:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    f"You only have {before:g} {item.unit} of {item.item_name} left. "
-                    "Adjust the amount and try again."
+                detail=t(
+                    "You only have {amount} {unit} of {name} left. Adjust the amount and try again.",
+                    amount=units.clean_number(before, digits=4),
+                    unit=item.unit,
+                    name=item.item_name,
                 ),
             )
         amount = min(amount, before)
@@ -575,7 +620,7 @@ def confirm_consume(payload: ConsumeConfirmRequest, db: Session = Depends(get_db
         logger.error("Consume confirm failed to commit", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Could not update your inventory. Nothing was changed.",
+            detail=t("Could not update your inventory. Nothing was changed."),
         )
     for item in updated_items:
         db.refresh(item)
@@ -599,7 +644,7 @@ def undo_consume(payload: ConsumeUndoRequest, db: Session = Depends(get_db)):
     if not payload.snapshots:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="There is nothing to undo.",
+            detail=t("There is nothing to undo."),
         )
 
     seen = set()
@@ -608,7 +653,7 @@ def undo_consume(payload: ConsumeUndoRequest, db: Session = Depends(get_db)):
         if not item_id or item_id in seen:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Undo request contains an invalid or duplicate item.",
+                detail=t("Undo request contains an invalid or duplicate item."),
             )
         seen.add(item_id)
 
@@ -618,7 +663,7 @@ def undo_consume(payload: ConsumeUndoRequest, db: Session = Depends(get_db)):
     if any(item_id not in by_id for item_id in item_ids):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Some items from that confirmation no longer exist, so undo is no longer available.",
+            detail=t("Some items from that confirmation no longer exist, so undo is no longer available."),
         )
 
     for snapshot in payload.snapshots:
@@ -628,8 +673,9 @@ def undo_consume(payload: ConsumeUndoRequest, db: Session = Depends(get_db)):
         if not unchanged_quantity or not unchanged_consumed:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    f"{item.item_name} changed after that confirmation, so undo is no longer available."
+                detail=t(
+                    "{name} changed after that confirmation, so undo is no longer available.",
+                    name=item.item_name,
                 ),
             )
 
@@ -649,7 +695,7 @@ def undo_consume(payload: ConsumeUndoRequest, db: Session = Depends(get_db)):
         logger.error("Consume undo failed to commit", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Could not undo that confirmation. Nothing was changed.",
+            detail=t("Could not undo that confirmation. Nothing was changed."),
         )
     for item in restored_items:
         db.refresh(item)

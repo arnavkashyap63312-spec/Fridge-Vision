@@ -1,16 +1,17 @@
 import { useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Check, Pencil, X } from 'lucide-react'
 import type { FridgeItem, FridgeItemPayload } from '../api/types'
-import { STORAGE_LOCATION_LABELS } from '../api/types'
 import ItemForm from './ItemForm'
 import ConsumeForm from './ConsumeForm'
 import FoodIcon from './FoodIcon'
 import {
   EXPIRATION_BUCKETS,
+  formatCompactFreshness,
   formatExpirationBadge,
-  getDaysRemaining,
 } from '../utils/expiration'
-import { formatInventoryDisplay } from '../utils/format'
+import { formatDate, formatInventoryDisplay } from '../utils/format'
+import { getStorageLocationLabel } from '../utils/storage'
 import { Badge, Button } from './ui'
 
 interface Props {
@@ -18,15 +19,6 @@ interface Props {
   variant?: 'tile' | 'strip'
   onUpdate: (id: string, payload: FridgeItemPayload) => Promise<void>
   onConsume: (id: string, amount?: number) => Promise<void>
-}
-
-function compactFreshnessLabel(dateStr?: string | null): string {
-  const days = getDaysRemaining(dateStr)
-  if (days === null) return 'No date'
-  if (days < 0) return `Expired ${Math.abs(days)}d`
-  if (days === 0) return 'Today'
-  if (days === 1) return '1d left'
-  return `${days}d left`
 }
 
 export default function ItemCard({
@@ -38,10 +30,11 @@ export default function ItemCard({
   const actionsDialog = useRef<HTMLDialogElement>(null)
   const editDialog = useRef<HTMLDialogElement>(null)
   const consumeDialog = useRef<HTMLDialogElement>(null)
+  const { t } = useTranslation()
 
   const badge = formatExpirationBadge(item.expiration_date)
   const bucketMeta = EXPIRATION_BUCKETS[badge.bucket]
-  const compactLabel = compactFreshnessLabel(item.expiration_date)
+  const compactLabel = formatCompactFreshness(item.expiration_date)
   const displayQty = formatInventoryDisplay(
     item.quantity,
     item.unit,
@@ -71,7 +64,7 @@ export default function ItemCard({
 
   const estimatedTag = item.expiration_is_estimated && badge.fullDate ? (
     <span className="inline-flex w-fit items-center whitespace-nowrap rounded-full border border-primary-border bg-primary-soft px-2 py-1 text-[11px] font-medium leading-none text-primary-soft-ink">
-      Estimated
+      {t('itemCard.estimated')}
     </span>
   ) : null
 
@@ -91,7 +84,11 @@ export default function ItemCard({
         type="button"
         onClick={() => actionsDialog.current?.showModal()}
         aria-haspopup="dialog"
-        aria-label={`${item.item_name}, ${qtyText}, ${badge.label}. Open edit and consume options.`}
+        aria-label={t('itemCard.ariaLabel', {
+          name: item.item_name,
+          quantity: qtyText,
+          expiry: badge.label,
+        })}
         className={[
           'group flex w-full cursor-pointer flex-col rounded-[16px] border border-line bg-surface text-left shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[var(--shadow-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
           isStrip ? 'gap-2.5 p-3' : 'h-full min-h-[144px] gap-3 p-3.5',
@@ -166,7 +163,7 @@ export default function ItemCard({
               type="button"
               onClick={() => actionsDialog.current?.close()}
               className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
-              aria-label={`Close ${item.item_name} actions`}
+              aria-label={t('itemCard.closeActions', { name: item.item_name })}
             >
               <X size={18} />
             </button>
@@ -175,7 +172,12 @@ export default function ItemCard({
           <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             <Badge
               className={bucketMeta.badgeClass}
-              aria-label={`${badge.label}${item.expiration_is_estimated ? ' (Estimated)' : ''}`}
+              aria-label={t('itemCard.badgeAria', {
+                label: badge.label,
+                estimated: item.expiration_is_estimated
+                  ? t('itemCard.estimatedAriaSuffix')
+                  : '',
+              })}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${bucketMeta.dotClass}`}
@@ -187,19 +189,28 @@ export default function ItemCard({
             {badge.fullDate && (
               <span className="text-xs text-muted">
                 {badge.fullDate}
-                {item.expiration_is_estimated ? ' · Estimated from USDA FoodKeeper' : ''}
+                {item.expiration_is_estimated
+                  ? ` · ${t('itemCard.estimatedFrom')}`
+                  : ''}
               </span>
             )}
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted">
-            <span>{STORAGE_LOCATION_LABELS[item.storage_location] ?? 'Fridge'}</span>
+            <span>
+              {getStorageLocationLabel(item.storage_location) ||
+                t('itemCard.storageFallback')}
+            </span>
             <span aria-hidden="true">·</span>
-            <span>{item.added_date ? `Added ${item.added_date}` : 'Added date not set'}</span>
+            <span>
+              {item.added_date
+                ? t('itemCard.addedOn', { date: formatDate(item.added_date) })
+                : t('itemCard.addedDateNotSet')}
+            </span>
             {item.is_opened && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>Opened</span>
+                <span>{t('itemCard.opened')}</span>
               </>
             )}
           </div>
@@ -218,7 +229,7 @@ export default function ItemCard({
               }}
             >
               <Pencil size={15} strokeWidth={1.8} />
-              <span>Edit</span>
+              <span>{t('common.edit')}</span>
             </Button>
             <Button
               variant="forest"
@@ -229,7 +240,7 @@ export default function ItemCard({
               }}
             >
               <Check size={15} strokeWidth={2} />
-              <span>Consume</span>
+              <span>{t('itemCard.consume')}</span>
             </Button>
           </div>
         </div>
@@ -245,7 +256,7 @@ export default function ItemCard({
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-xl font-semibold leading-tight text-navy">
-                Edit item
+                {t('itemCard.editItem')}
               </h2>
               <p className="mt-0.5 text-sm text-muted">{item.item_name}</p>
             </div>
@@ -253,7 +264,7 @@ export default function ItemCard({
               type="button"
               onClick={() => editDialog.current?.close()}
               className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
-              aria-label="Close edit dialog"
+              aria-label={t('itemCard.closeEditDialog')}
             >
               <X size={18} />
             </button>
@@ -261,7 +272,7 @@ export default function ItemCard({
           <ItemForm
             key={`${item.id}-${item.updated_at}`}
             initial={item}
-            submitLabel="Save changes"
+            submitLabel={t('common.saveChanges')}
             onCancel={() => editDialog.current?.close()}
             onSubmit={async (p) => {
               await onUpdate(item.id, p)

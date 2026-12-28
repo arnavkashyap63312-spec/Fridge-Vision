@@ -10,6 +10,8 @@ import {
 } from 'lucide-react'
 import { Button } from './ui'
 import BrandMark from './BrandMark'
+import { useTranslation } from 'react-i18next'
+import { SUPPORTED_LANGUAGES } from '../i18n'
 
 export type OnboardingDestination = 'inventory' | 'scan'
 
@@ -29,12 +31,13 @@ const TOTAL_STEPS = 5
 const FINAL_STEP = TOTAL_STEPS - 1
 
 function ScanIllustration() {
+  const { t } = useTranslation()
   return (
     <svg
       viewBox="0 0 400 300"
       className="h-auto w-full max-w-[420px]"
       role="img"
-      aria-label="An open fridge with food on three shelves, a phone scanning it and a receipt"
+      aria-label={t('onboardingExtra.scanIllustrationAria')}
     >
       <rect x="8" y="14" width="384" height="272" rx="48" fill="var(--green-soft)" />
 
@@ -259,8 +262,9 @@ function ScanIllustration() {
 }
 
 function ExpiryIllustration() {
+  const { t } = useTranslation()
   return (
-    <svg viewBox="0 0 400 300" className="h-auto w-full max-w-[420px]" role="img" aria-label="A calendar and food freshness list with milk, cheese and strawberries">
+    <svg viewBox="0 0 400 300" className="h-auto w-full max-w-[420px]" role="img" aria-label={t('onboardingExtra.expiryIllustrationAria')}>
       <rect x="24" y="34" width="352" height="232" rx="48" fill="var(--green-soft)" />
 
       {/* Calendar */}
@@ -301,7 +305,7 @@ function ExpiryIllustration() {
         <rect x="258" y="86" width="34" height="6" rx="3" fill="var(--border)" />
         <rect x="258" y="98" width="22" height="5" rx="2.5" fill="var(--border)" opacity="0.7" />
         <rect x="302" y="86" width="30" height="18" rx="9" fill="var(--green-soft)" stroke="var(--green-border)" strokeWidth="1.5" />
-        <text x="317" y="98.5" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--green-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">7d</text>
+        <text x="317" y="98.5" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--green-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('onboardingExtra.daysShort', { count: 7 })}</text>
       </g>
 
       {/* Expiry card: cheese, 2d */}
@@ -314,7 +318,7 @@ function ExpiryIllustration() {
         <rect x="258" y="150" width="34" height="6" rx="3" fill="var(--border)" />
         <rect x="258" y="162" width="22" height="5" rx="2.5" fill="var(--border)" opacity="0.7" />
         <rect x="302" y="150" width="30" height="18" rx="9" fill="var(--primary-soft)" stroke="var(--primary-border)" strokeWidth="1.5" />
-        <text x="317" y="162.5" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--primary-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">2d</text>
+        <text x="317" y="162.5" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--primary-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('onboardingExtra.daysShort', { count: 2 })}</text>
       </g>
 
       {/* Expiry card: strawberries, Today */}
@@ -331,7 +335,7 @@ function ExpiryIllustration() {
         <rect x="258" y="226" width="14" height="5" rx="2.5" fill="var(--border)" opacity="0.7" />
         <g className="fv-today-pulse">
           <rect x="288" y="214" width="44" height="18" rx="9" fill="var(--urgent-soft)" stroke="var(--urgent-border)" strokeWidth="1.5" />
-          <text x="310" y="226.5" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--urgent-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">Today</text>
+          <text x="310" y="226.5" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--urgent-soft-ink)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('onboardingExtra.today')}</text>
         </g>
       </g>
 
@@ -346,8 +350,9 @@ function ExpiryIllustration() {
 }
 
 function RecipesIllustration() {
+  const { t } = useTranslation()
   return (
-    <svg viewBox="0 0 400 300" className="h-auto w-full max-w-[420px]" role="img" aria-label="A recipe card beside a pan of colorful vegetables dropping in">
+    <svg viewBox="0 0 400 300" className="h-auto w-full max-w-[420px]" role="img" aria-label={t('onboardingExtra.recipesIllustrationAria')}>
       <rect x="24" y="34" width="352" height="232" rx="48" fill="var(--navy-soft)" />
 
       {/* Recipe card slides in */}
@@ -380,7 +385,7 @@ function RecipesIllustration() {
           <rect x="86" y="204" width="92" height="20" rx="10" fill="var(--bg)" stroke="var(--border)" strokeWidth="1.5" />
           <circle cx="103" cy="214" r="4" fill="none" stroke="var(--green)" strokeWidth="1.5" />
           <path d="M103 212v2l1.5 1" fill="none" stroke="var(--green)" strokeWidth="1.3" strokeLinecap="round" />
-          <text x="132" y="217.5" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">20 min</text>
+          <text x="132" y="217.5" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--muted)" fontFamily="Figtree, ui-sans-serif, system-ui, sans-serif">{t('onboardingExtra.minutesShort', { minutes: 20 })}</text>
         </g>
       </g>
 
@@ -441,26 +446,27 @@ function RecipesIllustration() {
 
 const SLIDES: Slide[] = [
   {
-    title: 'Scan your fridge, cart or receipt.',
-    body: 'Snap a photo and Fridge Vision pulls out the items for you to review before anything is saved.',
+    title: 'onboarding.scanTitle',
+    body: 'onboarding.scanBody',
     icon: Camera,
     illustration: <ScanIllustration />,
   },
   {
-    title: "See what's expiring before it goes bad.",
-    body: 'Freshness signals sort your kitchen at a glance, so you can use up what is closest to expiring first.',
+    title: 'onboarding.expiryTitle',
+    body: 'onboarding.expiryBody',
     icon: CalendarClock,
     illustration: <ExpiryIllustration />,
   },
   {
-    title: 'Get recipes from what you have.',
-    body: 'Turn the ingredients already in your fridge into simple, practical meal ideas.',
+    title: 'onboarding.recipesTitle',
+    body: 'onboarding.recipesBody',
     icon: ChefHat,
     illustration: <RecipesIllustration />,
   },
 ]
 
 export default function Onboarding({ onComplete, onWatchTour }: Props) {
+  const { i18n, t } = useTranslation()
   const [step, setStep] = useState(0)
   const [direction, setDirection] = useState<'forward' | 'back'>('forward')
 
@@ -493,6 +499,19 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
         </div>
 
         <div className="flex items-center gap-2">
+          <select
+            value={i18n.language}
+            onChange={(e) => {
+              i18n.changeLanguage(e.target.value)
+              localStorage.setItem('fv_language', e.target.value)
+            }}
+            aria-label={t('onboarding.language')}
+            className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-3 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          >
+            {SUPPORTED_LANGUAGES.map((lang) => (
+              <option key={lang.code} value={lang.code}>{lang.native}</option>
+            ))}
+          </select>
           <button
             type="button"
             data-sound="none"
@@ -500,7 +519,7 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
             className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
           >
             <Play size={14} fill="currentColor" />
-            Watch the tour
+            {t('onboarding.watchTour')}
           </button>
           {step < FINAL_STEP ? (
             <button
@@ -509,7 +528,7 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
               onClick={() => onComplete('inventory')}
               className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-5 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
             >
-              Skip
+              {t('onboarding.skip')}
             </button>
           ) : null}
         </div>
@@ -531,20 +550,20 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
               </span>
             </div>
             <p className="text-sm font-medium text-muted">
-              Welcome
+              {t('onboarding.welcome')}
             </p>
             <h1 className="mt-2 font-display text-4xl font-semibold tracking-[-0.02em] text-navy sm:text-5xl">
-              Fridge Vision
+              {t('onboarding.appName')}
             </h1>
             <p className="mt-3 max-w-md text-base leading-relaxed text-muted">
-              Know what is in your kitchen, what is about to expire, and what to cook next.
+              {t('onboarding.tagline')}
             </p>
             <Button
               variant="primary"
               className="mt-8 px-5"
               onClick={goNext}
             >
-              <span>Get started</span>
+              <span>{t('onboarding.getStarted')}</span>
               <ArrowRight size={16} />
             </Button>
           </div>
@@ -559,13 +578,15 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
             <div className="fv-slide-text text-center md:text-left">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-border bg-primary-soft px-3 py-1 text-xs font-medium text-primary-soft-ink">
                 {SlideIcon ? <SlideIcon size={13} strokeWidth={2} /> : null}
-                <span>Step {step} of 3</span>
+                <span>{t('onboarding.stepOf', { current: step, total: 3 })}</span>
               </span>
               <h1 className="mt-4 font-display text-3xl font-semibold tracking-[-0.02em] text-navy sm:text-4xl">
-                {slide.title}
+                {t(slide.title)}
+
               </h1>
               <p className="mx-auto mt-3 max-w-md text-base leading-relaxed text-muted md:mx-0">
-                {slide.body}
+                {t(slide.body)}
+
               </p>
             </div>
           </div>
@@ -589,10 +610,10 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
               </svg>
             </span>
             <h1 className="font-display text-3xl font-semibold tracking-[-0.02em] text-navy sm:text-4xl">
-              You&apos;re all set
+              {t('onboarding.finishTitle')}
             </h1>
             <p className="mt-3 max-w-md text-base leading-relaxed text-muted">
-              Scan your first item now, or take a look around and add things whenever you are ready.
+              {t('onboarding.finishBody')}
             </p>
             <div className="mt-8 flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
               <Button
@@ -602,7 +623,7 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
                 onClick={() => onComplete('scan')}
               >
                 <Camera size={16} />
-                <span>Scan my first item</span>
+                <span>{t('onboarding.scanFirstItem')}</span>
               </Button>
               <Button
                 variant="secondary"
@@ -610,7 +631,7 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
                 className="w-full sm:w-auto"
                 onClick={() => onComplete('inventory')}
               >
-                <span>Explore on my own</span>
+                <span>{t('onboarding.exploreOnMyOwn')}</span>
               </Button>
             </div>
           </div>
@@ -622,7 +643,7 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
           {step > 0 ? (
             <Button variant="ghost" onClick={goBack}>
               <ArrowLeft size={16} />
-              <span>Back</span>
+              <span>{t('onboarding.back')}</span>
             </Button>
           ) : null}
         </div>
@@ -630,7 +651,7 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
         <div
           className="flex items-center justify-center gap-1.5"
           role="status"
-          aria-label={`Step ${step + 1} of ${TOTAL_STEPS}`}
+          aria-label={t('onboarding.stepOf', { current: step + 1, total: TOTAL_STEPS })}
         >
           {Array.from({ length: TOTAL_STEPS }, (_, index) => (
             <span
@@ -647,7 +668,7 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
         <div className="justify-self-end">
           {step >= 1 && step < FINAL_STEP ? (
             <Button variant="primary" onClick={goNext}>
-              <span>Next</span>
+              <span>{t('onboarding.next')}</span>
               <ArrowRight size={16} />
             </Button>
           ) : null}

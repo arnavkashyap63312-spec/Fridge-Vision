@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ChevronDown, Search, Sparkles, X } from 'lucide-react'
 import {
   FOOD_ICONS,
@@ -6,7 +7,7 @@ import {
   getFoodIconUrl,
   resolveFoodIconKey,
 } from '../utils/foodIcons'
-import { normalizeCategory } from '../utils/categories'
+import { getCategoryLabel, normalizeCategory } from '../utils/categories'
 import FoodIcon from './FoodIcon'
 
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
 }
 
 export default function IconPicker({ itemName, category, value, onChange }: Props) {
+  const { t, i18n } = useTranslation()
+  const language = i18n.language
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
 
@@ -26,36 +29,50 @@ export default function IconPicker({ itemName, category, value, onChange }: Prop
     if (!value) {
       if (autoKey) {
         const entry = FOOD_ICONS.find((i) => i.key === autoKey)
-        return `Auto (${entry?.label ?? autoKey})`
+        return i18n.t('iconPicker.autoWithEntry', {
+          label: entry
+            ? i18n.t('iconPicker.foodIcons.' + entry.key, { defaultValue: entry.label })
+            : autoKey,
+        })
       }
-      return `Auto (${normalizeCategory(category)} category icon)`
+      return i18n.t('iconPicker.autoWithCategory', {
+        category: getCategoryLabel(normalizeCategory(category)),
+      })
     }
-    return FOOD_ICONS.find((i) => i.key === value)?.label ?? value
-  }, [value, autoKey, category])
+    const selected = FOOD_ICONS.find((i) => i.key === value)
+    return selected
+      ? i18n.t('iconPicker.foodIcons.' + selected.key, { defaultValue: selected.label })
+      : value
+  }, [value, autoKey, category, i18n, language])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return FOOD_ICONS
-    return FOOD_ICONS.filter(
-      (entry) =>
+    return FOOD_ICONS.filter((entry) => {
+      const translatedLabel = i18n.t('iconPicker.foodIcons.' + entry.key, {
+        defaultValue: entry.label,
+      })
+      return (
+        translatedLabel.toLowerCase().includes(q) ||
         entry.label.toLowerCase().includes(q) ||
         entry.key.toLowerCase().includes(q) ||
         entry.category.toLowerCase().includes(q) ||
         entry.keywords.some((kw) => kw.includes(q))
-    )
-  }, [query])
+      )
+    })
+  }, [query, i18n, language])
 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted">Item Icon</span>
+        <span className="text-xs font-medium text-muted">{t('iconPicker.itemIcon')}</span>
         {value && (
           <button
             type="button"
             onClick={() => onChange(null)}
             className="text-xs font-medium text-navy hover:underline cursor-pointer"
           >
-            Reset to auto
+            {t('iconPicker.resetToAuto')}
           </button>
         )}
       </div>
@@ -71,7 +88,7 @@ export default function IconPicker({ itemName, category, value, onChange }: Prop
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-ink">{selectedLabel}</p>
             <p className="text-xs text-muted">
-              {open ? 'Click to close icon picker' : 'Tap to choose a different food icon'}
+              {open ? t('iconPicker.clickToClose') : t('iconPicker.tapToChoose')}
             </p>
           </div>
         </div>
@@ -92,7 +109,7 @@ export default function IconPicker({ itemName, category, value, onChange }: Prop
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search icons (e.g. egg, cheese, pasta)…"
+              placeholder={t('iconPicker.searchPlaceholder')}
               className="w-full rounded-[10px] border border-line bg-surface py-1.5 pl-8 pr-8 text-xs text-ink placeholder:text-muted focus:border-navy focus:outline-none"
             />
             {query && (
@@ -100,7 +117,7 @@ export default function IconPicker({ itemName, category, value, onChange }: Prop
                 type="button"
                 onClick={() => setQuery('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
-                aria-label="Clear icon search"
+                aria-label={t('iconPicker.clearSearch')}
               >
                 <X size={13} />
               </button>
@@ -115,7 +132,7 @@ export default function IconPicker({ itemName, category, value, onChange }: Prop
                 onChange(null)
                 setOpen(false)
               }}
-              title="Automatic match or colorful category icon"
+              title={t('iconPicker.autoTitle')}
               className={[
                 'flex flex-col items-center justify-center gap-1 rounded-[10px] border p-1.5 text-[10px] font-medium transition-colors cursor-pointer',
                 !value
@@ -133,16 +150,19 @@ export default function IconPicker({ itemName, category, value, onChange }: Prop
                   loading="lazy"
                 />
               )}
-              <span className="truncate w-full text-center">Auto</span>
+              <span className="truncate w-full text-center">{t('iconPicker.autoLabel')}</span>
             </button>
 
             {filtered.map((entry) => {
+              const label = i18n.t('iconPicker.foodIcons.' + entry.key, {
+                defaultValue: entry.label,
+              })
               const selected = effectiveKey === entry.key && Boolean(value)
               return (
                 <button
                   key={entry.key}
                   type="button"
-                  title={entry.label}
+                  title={label}
                   onClick={() => {
                     onChange(entry.key)
                     setOpen(false)
@@ -156,17 +176,17 @@ export default function IconPicker({ itemName, category, value, onChange }: Prop
                 >
                   <img
                     src={getFoodIconUrl(entry.key)}
-                    alt={entry.label}
+                    alt={label}
                     className="h-6 w-6 object-contain"
                     loading="lazy"
                   />
-                  <span className="truncate w-full text-center">{entry.label}</span>
+                  <span className="truncate w-full text-center">{label}</span>
                 </button>
               )
             })}
           </div>
           {filtered.length === 0 && (
-            <p className="py-2 text-center text-xs text-muted">No icons match "{query}".</p>
+            <p className="py-2 text-center text-xs text-muted">{t('iconPicker.noMatch', { query })}</p>
           )}
         </div>
       )}

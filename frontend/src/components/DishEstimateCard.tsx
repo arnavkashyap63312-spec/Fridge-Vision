@@ -7,6 +7,7 @@ import type {
 } from '../api/types'
 import { Button, Card } from './ui'
 import { useSoundEffects } from '../context/useSoundEffects'
+import { useTranslation } from 'react-i18next'
 
 export interface DishAddRow {
   itemId: string
@@ -43,6 +44,7 @@ function toEditableRow(row: ConsumeDishIngredientRow, index: number): EditableRo
 }
 
 export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
+  const { t } = useTranslation()
   const { playSound } = useSoundEffects()
   const [origin, setOrigin] = useState<Origin | null>(null)
   const [loading, setLoading] = useState(false)
@@ -152,10 +154,10 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-navy">
             <ChefHat size={14} />
-            Ate a dish?
+            {t('dishEstimate.ateADish')}
           </p>
           <p className="mt-0.5 text-[11px] text-muted">
-            Estimate the ingredients for “{spokenText}” — nothing changes until you confirm.
+            {t('dishEstimate.estimateHint', { name: spokenText })}
           </p>
         </div>
         {!estimate && (
@@ -169,12 +171,12 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
             {loading ? (
               <>
                 <Loader2 size={14} className="animate-spin" />
-                <span>Estimating…</span>
+                <span>{t('dishEstimate.estimating')}</span>
               </>
             ) : (
               <>
                 <Sparkles size={14} />
-                <span>Estimate ingredients</span>
+                <span>{t('dishEstimate.estimateIngredients')}</span>
               </>
             )}
           </Button>
@@ -195,7 +197,7 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
               >
                 <input
                   type="checkbox"
-                  aria-label={`Include ${row.name}`}
+                  aria-label={t('dishEstimate.includeAria', { name: row.name })}
                   checked={row.included}
                   disabled={!row.matched_item_id}
                   onChange={(e) => updateRow(row._key, { included: e.target.checked })}
@@ -204,14 +206,19 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium text-ink">
                     {row.name}
-                    {row.optional ? ' (optional)' : ''}
+                    {row.optional ? t('dishEstimate.optionalSuffix') : ''}
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted">
                     {row.matched_item_name
-                      ? `Fridge: ${row.matched_item_name}${
-                          row.status_message ? ` · ${row.status_message}` : ''
-                        }`
-                      : row.status_message || 'Not in your fridge'}
+                      ? row.status_message
+                        ? t('dishEstimate.fridgeMatchedWithStatus', {
+                            name: row.matched_item_name,
+                            status: row.status_message,
+                          })
+                        : t('dishEstimate.fridgeMatched', {
+                            name: row.matched_item_name,
+                          })
+                      : row.status_message || t('dishEstimate.notInYourFridge')}
                   </p>
                 </div>
                 {row.matched_item_id && (
@@ -220,7 +227,7 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
                       type="number"
                       min={0.001}
                       step="any"
-                      aria-label={`${row.name} amount`}
+                      aria-label={t('dishEstimate.amountAria', { name: row.name })}
                       className="w-20 rounded-[8px] border border-line bg-surface px-2 py-1 text-xs text-ink"
                       value={row.qtyInput}
                       onChange={(e) =>
@@ -229,7 +236,7 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
                     />
                     <input
                       type="text"
-                      aria-label={`${row.name} unit`}
+                      aria-label={t('dishEstimate.unitAria', { name: row.name })}
                       className="w-20 rounded-[8px] border border-line bg-surface px-2 py-1 text-xs text-ink"
                       value={row.unitInput}
                       onChange={(e) =>
@@ -245,10 +252,13 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
             <p className="text-[11px] text-muted">
               {addableRows.length > 0
-                ? `${addableRows.length} ingredient amount${
-                    addableRows.length === 1 ? '' : 's'
-                  } will be added for review.`
-                : 'Tick and fix matched ingredients to add amounts for review.'}
+                ? t(
+                    addableRows.length === 1
+                      ? 'dishEstimate.addableOne'
+                      : 'dishEstimate.addableMany',
+                    { count: addableRows.length },
+                  )
+                : t('dishEstimate.addableNone')}
             </p>
             <Button
               size="sm"
@@ -258,20 +268,20 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
               onClick={handleAdd}
             >
               <Plus size={14} />
-              <span>Add to review</span>
+              <span>{t('dishEstimate.addToReview')}</span>
             </Button>
           </div>
         </div>
       ) : (
         <div className="space-y-2">
           <p className="text-[11px] font-medium text-muted">
-            Did all of it come from your fridge?
+            {t('dishEstimate.originQuestion')}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
-                { id: 'fridge', label: 'Only from my fridge' },
-                { id: 'elsewhere', label: 'Some came from somewhere else' },
+                { id: 'fridge', labelKey: 'dishEstimate.originFridge' },
+                { id: 'elsewhere', labelKey: 'dishEstimate.originElsewhere' },
               ] as const
             ).map((option) => (
               <button
@@ -286,14 +296,13 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
                     : 'border-line bg-surface text-ink hover:bg-surface-hover',
                 ].join(' ')}
               >
-                {option.label}
+                {t(option.labelKey)}
               </button>
             ))}
           </div>
           {origin === 'elsewhere' && (
             <p className="text-[11px] text-muted">
-              Only ingredients matched to your fridge will be subtracted; the rest are just
-              part of the dish.
+              {t('dishEstimate.elsewhereNote')}
             </p>
           )}
           {error && (
@@ -304,7 +313,7 @@ export default function DishEstimateCard({ spokenText, onAddRows }: Props) {
           )}
           {!origin && (
             <p className="text-[11px] text-muted">
-              Pick an option above to estimate the ingredients.
+              {t('dishEstimate.pickOption')}
             </p>
           )}
         </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AlertCircle, Check, ExternalLink, ImageUp, Loader2, X } from 'lucide-react'
 import { searchRecipePhotos } from '../api/client'
 import type { Recipe, RecipePhotoOption } from '../api/types'
@@ -19,6 +20,7 @@ export default function RecipePhotoPicker({
   onChoosePhoto,
   onUploadPhoto,
 }: Props) {
+  const { t } = useTranslation()
   const [loading, setLoading] = useState(true)
   const [photos, setPhotos] = useState<RecipePhotoOption[]>([])
   const [query, setQuery] = useState<string | null>(null)
@@ -42,14 +44,14 @@ export default function RecipePhotoPicker({
       })
       .catch((err) => {
         if (cancelled) return
-        setError((err as Error)?.message || 'Could not load photos right now.')
+        setError((err as Error)?.message || t('recipePhoto.loadError'))
         playSound('error')
         setLoading(false)
       })
     return () => {
       cancelled = true
     }
-  }, [recipe.id, playSound])
+  }, [recipe.id, playSound, t])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -68,7 +70,7 @@ export default function RecipePhotoPicker({
       playSound('editSave')
       dismiss()
     } catch (err) {
-      setError((err as Error)?.message || 'Could not use that photo right now.')
+      setError((err as Error)?.message || t('recipePhoto.selectError'))
       playSound('error')
       setSelectingId(null)
     }
@@ -83,7 +85,7 @@ export default function RecipePhotoPicker({
       playSound('editSave')
       dismiss()
     } catch (err) {
-      setError((err as Error)?.message || 'Could not upload that photo right now.')
+      setError((err as Error)?.message || t('recipePhoto.uploadError'))
       playSound('error')
       setUploading(false)
     }
@@ -93,7 +95,7 @@ export default function RecipePhotoPicker({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Change recipe photo"
+      aria-label={t('recipePhoto.dialogAria')}
       className={`fv-modal-overlay fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) dismiss()
@@ -102,16 +104,18 @@ export default function RecipePhotoPicker({
       <div className="fv-modal-panel relative my-8 w-full max-w-2xl rounded-[16px] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-modal)] sm:p-6">
         <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
           <div>
-            <h2 className="text-lg font-semibold text-navy">Change photo</h2>
+            <h2 className="text-lg font-semibold text-navy">{t('recipePhoto.title')}</h2>
             <p className="mt-1 text-xs text-muted">
-              Pick a free food photo{query ? ` for “${query}”` : ''} or upload your own.
+              {query
+                ? t('recipePhoto.subtitleWithQuery', { query })
+                : t('recipePhoto.subtitle')}
             </p>
           </div>
           <button
             type="button"
             onClick={dismiss}
             disabled={busy}
-            aria-label="Close photo picker"
+            aria-label={t('recipePhoto.closeAria')}
             className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer disabled:opacity-50"
           >
             <X size={18} />
@@ -129,17 +133,15 @@ export default function RecipePhotoPicker({
           {loading ? (
             <div className="flex min-h-[190px] flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-line bg-surface-subtle/50 text-muted">
               <Loader2 size={22} className="animate-spin text-navy" />
-              <span className="text-xs font-medium">Finding photos…</span>
+              <span className="text-xs font-medium">{t('recipePhoto.findingPhotos')}</span>
             </div>
           ) : photos.length === 0 ? (
             <div className="flex min-h-[160px] flex-col items-center justify-center gap-1.5 rounded-[14px] border border-dashed border-line bg-surface-subtle/50 px-4 text-center">
               <p className="text-sm font-medium text-ink">
-                {error ? 'Photo search is unavailable right now.' : 'No photos matched this recipe.'}
+                {error ? t('recipePhoto.searchUnavailable') : t('recipePhoto.noPhotosMatched')}
               </p>
               <p className="text-xs text-muted">
-                {error
-                  ? 'You can still upload your own photo with the button below.'
-                  : 'Try uploading your own photo with the button below.'}
+                {error ? t('recipePhoto.uploadFallbackError') : t('recipePhoto.uploadFallbackEmpty')}
               </p>
             </div>
           ) : (
@@ -156,8 +158,8 @@ export default function RecipePhotoPicker({
                       disabled={disabled}
                       aria-label={
                         photo.tags
-                          ? `Choose photo of ${photo.tags}`
-                          : 'Choose this photo'
+                          ? t('recipePhoto.choosePhotoOf', { tags: photo.tags })
+                          : t('recipePhoto.choosePhoto')
                       }
                       className={[
                         'group relative block aspect-[4/3] w-full overflow-hidden rounded-[12px] border bg-surface-subtle cursor-pointer transition-all',
@@ -194,7 +196,7 @@ export default function RecipePhotoPicker({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-[11px] font-medium text-muted transition-colors hover:text-navy"
           >
-            <span>Photo from Pixabay</span>
+            <span>{t('recipePhoto.credit')}</span>
             <ExternalLink size={11} />
           </a>
 
@@ -221,11 +223,11 @@ export default function RecipePhotoPicker({
               ) : (
                 <ImageUp size={14} />
               )}
-              <span>{uploading ? 'Uploading…' : 'Upload my own'}</span>
+              <span>{uploading ? t('recipePhoto.uploading') : t('recipePhoto.uploadOwn')}</span>
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={onClose}>
               <Check size={14} />
-              <span>Done</span>
+              <span>{t('recipePhoto.done')}</span>
             </Button>
           </div>
         </div>

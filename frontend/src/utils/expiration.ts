@@ -1,4 +1,5 @@
 import type { FridgeItem } from '../api/types'
+import i18n from '../i18n'
 
 /**
  * Single source of truth for expiration buckets, labels, and color styling.
@@ -18,62 +19,61 @@ export interface ExpirationBucketMeta {
   legendClass: string
 }
 
+function bucketMeta(
+  key: ExpirationBucket,
+  styles: Omit<ExpirationBucketMeta, 'key' | 'label' | 'shortLabel' | 'description'>,
+): ExpirationBucketMeta {
+  return {
+    key,
+    get label() {
+      return i18n.t(`expirationUi.buckets.${key}.label`)
+    },
+    get shortLabel() {
+      return i18n.t(`expirationUi.buckets.${key}.shortLabel`)
+    },
+    get description() {
+      return i18n.t(`expirationUi.buckets.${key}.description`)
+    },
+    ...styles,
+  }
+}
+
 export const EXPIRATION_BUCKETS: Record<ExpirationBucket, ExpirationBucketMeta> = {
-  expired: {
-    key: 'expired',
-    label: 'Expired',
-    shortLabel: 'Expired',
-    description: 'Past expiration date (urgent)',
+  expired: bucketMeta('expired', {
     dotClass: 'bg-urgent',
     badgeClass: 'bg-urgent-soft text-urgent-soft-ink border-urgent-border',
     chipClass: 'bg-surface text-ink border-line hover:border-urgent-border hover:bg-urgent-soft/50',
     chipActiveClass: 'bg-urgent-soft text-urgent-soft-ink border-urgent ring-1 ring-urgent',
     legendClass: 'bg-urgent-soft text-urgent-soft-ink border-urgent-border',
-  },
-  soon: {
-    key: 'soon',
-    label: '10 days or less',
-    shortLabel: '≤ 10 days',
-    description: 'Expires in 0–10 days (blush)',
+  }),
+  soon: bucketMeta('soon', {
     dotClass: 'bg-soon',
     badgeClass: 'bg-soon-soft text-soon-soft-ink border-soon-border',
     chipClass: 'bg-surface text-ink border-line hover:border-soon-border hover:bg-soon-soft/60',
     chipActiveClass: 'bg-soon-soft text-soon-soft-ink border-soon ring-1 ring-soon',
     legendClass: 'bg-soon-soft text-soon-soft-ink border-soon-border',
-  },
-  mid: {
-    key: 'mid',
-    label: '11–20 days',
-    shortLabel: '11–20 days',
-    description: 'Expires in 11–20 days (sage)',
+  }),
+  mid: bucketMeta('mid', {
     dotClass: 'bg-primary',
     badgeClass: 'bg-primary-soft text-primary-soft-ink border-primary-border',
     chipClass: 'bg-surface text-ink border-line hover:border-primary-border hover:bg-primary-soft/60',
     chipActiveClass: 'bg-primary-soft text-primary-soft-ink border-primary ring-1 ring-primary',
     legendClass: 'bg-primary-soft text-primary-soft-ink border-primary-border',
-  },
-  fresh: {
-    key: 'fresh',
-    label: 'Over 20 days',
-    shortLabel: '> 20 days',
-    description: 'Expires in more than 20 days (green)',
+  }),
+  fresh: bucketMeta('fresh', {
     dotClass: 'bg-forest',
     badgeClass: 'bg-forest-soft text-forest-soft-ink border-forest-border',
     chipClass: 'bg-surface text-ink border-line hover:border-forest-border hover:bg-forest-soft/50',
     chipActiveClass: 'bg-forest-soft text-forest-soft-ink border-forest ring-1 ring-forest',
     legendClass: 'bg-forest-soft text-forest-soft-ink border-forest-border',
-  },
-  none: {
-    key: 'none',
-    label: 'No date',
-    shortLabel: 'No date',
-    description: 'No expiration date recorded (grey)',
+  }),
+  none: bucketMeta('none', {
     dotClass: 'bg-muted',
     badgeClass: 'bg-neutral-soft text-neutral-soft-ink border-neutral-border',
     chipClass: 'bg-surface text-ink border-line hover:border-line-strong hover:bg-neutral-soft',
     chipActiveClass: 'bg-neutral-soft text-ink border-muted ring-1 ring-muted',
     legendClass: 'bg-neutral-soft text-neutral-soft-ink border-neutral-border',
-  },
+  }),
 }
 
 export const EXPIRATION_BUCKET_ORDER: ExpirationBucket[] = [
@@ -126,29 +126,52 @@ export function formatExpirationBadge(dateStr?: string | null): {
 } {
   const days = getDaysRemaining(dateStr)
   if (days === null || !dateStr) {
-    return { label: 'No date', bucket: 'none', fullDate: null }
+    return { label: i18n.t('expirationUi.badge.noDate'), bucket: 'none', fullDate: null }
   }
   if (days < 0) {
     const past = Math.abs(days)
     return {
-      label: `Expired ${past}d ago`,
+      label: i18n.t('expirationUi.badge.expiredAgo', { days: past }),
       bucket: 'expired',
       fullDate: dateStr,
     }
   }
   if (days === 0) {
-    return { label: 'Expires today', bucket: 'soon', fullDate: dateStr }
+    return { label: i18n.t('expirationUi.badge.expiresToday'), bucket: 'soon', fullDate: dateStr }
   }
   if (days === 1) {
-    return { label: '1 day left', bucket: 'soon', fullDate: dateStr }
+    return { label: i18n.t('expirationUi.badge.oneDayLeft'), bucket: 'soon', fullDate: dateStr }
   }
   if (days <= 10) {
-    return { label: `${days} days left`, bucket: 'soon', fullDate: dateStr }
+    return {
+      label: i18n.t('expirationUi.badge.daysLeft', { days }),
+      bucket: 'soon',
+      fullDate: dateStr,
+    }
   }
   if (days <= 20) {
-    return { label: `${days} days left`, bucket: 'mid', fullDate: dateStr }
+    return {
+      label: i18n.t('expirationUi.badge.daysLeft', { days }),
+      bucket: 'mid',
+      fullDate: dateStr,
+    }
   }
-  return { label: `${days} days left`, bucket: 'fresh', fullDate: dateStr }
+  return {
+    label: i18n.t('expirationUi.badge.daysLeft', { days }),
+    bucket: 'fresh',
+    fullDate: dateStr,
+  }
+}
+
+export function formatCompactFreshness(dateStr?: string | null): string {
+  const days = getDaysRemaining(dateStr)
+  if (days === null || !dateStr) return i18n.t('expirationUi.compact.noDate')
+  if (days < 0) {
+    return i18n.t('expirationUi.compact.expiredDays', { days: Math.abs(days) })
+  }
+  if (days === 0) return i18n.t('expirationUi.compact.today')
+  if (days === 1) return i18n.t('expirationUi.compact.oneDayLeft')
+  return i18n.t('expirationUi.compact.daysLeft', { days })
 }
 
 export type SortOption = 'expiration' | 'name' | 'category' | 'date_added'

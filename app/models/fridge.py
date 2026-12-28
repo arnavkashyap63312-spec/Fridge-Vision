@@ -17,6 +17,9 @@ class FridgeItemModel(Base):
 
     # Item details
     item_name = Column(String, nullable=False)
+    # Canonical English food name used for matching, unit density, spoilage
+    # risk and allergy checks regardless of the UI language.
+    name_en = Column(String, nullable=True)
     category = Column(String, nullable=False)
     quantity = Column(Float, nullable=False)
     unit = Column(String, nullable=False)
@@ -62,13 +65,13 @@ class FridgeItemModel(Base):
     @property
     def is_high_risk(self) -> bool:
         high_risk, _ = spoilage.classify_risk(
-            self.item_name, self.category, self.foodkeeper_id
+            self.item_name, self.category, self.foodkeeper_id, self.name_en
         )
         return high_risk
 
     @property
     def risk_label(self) -> Optional[str]:
         _, label = spoilage.classify_risk(
-            self.item_name, self.category, self.foodkeeper_id
+            self.item_name, self.category, self.foodkeeper_id, self.name_en
         )
         return label

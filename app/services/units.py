@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Dict, Optional, Tuple
 
+from app.core.i18n import get_language, normalize_language, t
+
 
 class ConversionStatus(str, Enum):
     OK = "ok"
@@ -213,30 +215,181 @@ _ALIASES: Dict[str, str] = {
     "pieces": "piece",
     "pc": "piece",
     "pcs": "piece",
+    # Spanish aliases
+    "cucharadita": "tsp", "cucharaditas": "tsp",
+    "cucharada": "tbsp", "cucharadas": "tbsp",
+    "taza": "cup", "tazas": "cup",
+    "pinta": "pint", "pintas": "pint",
+    "cuarto": "quart", "cuartos": "quart",
+    "galon": "gallon", "galón": "gallon", "galones": "gallon",
+    "mililitro": "ml", "mililitros": "ml",
+    "litro": "L", "litros": "L",
+    "gramo": "g", "gramos": "g",
+    "kilogramo": "kg", "kilogramos": "kg",
+    "onza": "oz", "onzas": "oz",
+    "libra": "lb", "libras": "lb",
+    "huevo": "egg", "huevos": "egg",
+    "rebanada": "slice", "rebanadas": "slice", "rodaja": "slice", "rodajas": "slice",
+    "barra": "stick", "barras": "stick", "palito": "stick", "palitos": "stick",
+    "lata": "can", "latas": "can",
+    "docena": "dozen", "docenas": "dozen",
+    "carton": "carton", "cartón": "carton", "cartones": "carton",
+    "botella": "bottle", "botellas": "bottle",
+    "caja": "box", "cajas": "box",
+    "paquete": "pack", "paquetes": "pack", "bolsa": "bag", "bolsas": "bag",
+    "frasco": "jar", "frascos": "jar", "tarro": "jar", "tarros": "jar",
+    "envase": "tub", "envases": "tub",
+    "hogaza": "loaf", "hogazas": "loaf", "pan": "loaf", "panes": "loaf",
+    "manojo": "bunch", "manojos": "bunch",
+    "cabeza": "head", "cabezas": "head",
+    "recipiente": "container", "recipientes": "container",
+    "bloque": "block", "bloques": "block",
+    "articulo": "item", "artículo": "item", "articulos": "item", "artículos": "item",
+    "pieza": "piece", "piezas": "piece", "trozo": "piece", "trozos": "piece",
+    # French aliases
+    "cuillere a cafe": "tsp", "cuillère à café": "tsp", "cuilleres a cafe": "tsp", "cuillères à café": "tsp",
+    "cuillere a soupe": "tbsp", "cuillère à soupe": "tbsp", "cuilleres a soupe": "tbsp", "cuillères à soupe": "tbsp",
+    "c. a cafe": "tsp", "c. à café": "tsp", "c. a soupe": "tbsp", "c. à soupe": "tbsp",
+    "tasse": "cup", "tasses": "cup",
+    "pinte": "pint", "pintes": "pint",
+    "quarts": "quart",
+    "galons": "gallon",
+    "millilitre": "ml", "millilitres": "ml",
+    "litres": "L",
+    "gramme": "g", "grammes": "g",
+    "kilogramme": "kg", "kilogrammes": "kg",
+    "once": "oz", "onces": "oz",
+    "livre": "lb", "livres": "lb",
+    "oeuf": "egg", "oeufs": "egg", "œuf": "egg", "œufs": "egg",
+    "tranche": "slice", "tranches": "slice",
+    "baton": "stick", "bâton": "stick", "batons": "stick", "bâtons": "stick",
+    "boite": "can", "boîte": "can", "boites": "can", "boîtes": "can",
+    "douzaine": "dozen", "douzaines": "dozen",
+    "cartons": "carton",
+    "bouteille": "bottle", "bouteilles": "bottle",
+    "boite de conserve": "can",
+    "paquet": "pack", "paquets": "pack", "sac": "bag", "sacs": "bag",
+    "pot": "jar", "pots": "jar",
+    "bac": "tub", "bacs": "tub",
+    "miche": "loaf", "miches": "loaf", "pain": "loaf", "pains": "loaf",
+    "botte": "bunch", "bottes": "bunch",
+    "tete": "head", "tête": "head", "tetes": "head", "têtes": "head",
+    "recipient": "container", "récipient": "container", "recipients": "container", "récipients": "container",
+    "bloc": "block", "blocs": "block",
+    "barre": "stick", "barres": "stick",
+    "article": "item", "articles": "item",
+    "morceau": "piece", "morceaux": "piece", "piece": "piece", "pièce": "piece", "pieces": "piece", "pièces": "piece",
+    # Hindi aliases (Devanagari + common romanized forms)
+    "चम्मच": "tbsp", "टेबलस्पून": "tbsp", "बड़ा चम्मच": "tbsp", "बडा चम्मच": "tbsp",
+    "टीस्पून": "tsp", "छोटा चम्मच": "tsp", "छोटी चम्मच": "tsp",
+    "कप": "cup", "प्याला": "cup",
+    "पाइंट": "pint", "क्वार्ट": "quart", "गैलन": "gallon",
+    "मिलीलीटर": "ml", "मिलिलीटर": "ml", "लीटर": "L",
+    "ग्राम": "g", "किलोग्राम": "kg", "किलो": "kg",
+    "औंस": "oz", "पाउंड": "lb",
+    "अंडा": "egg", "अंडे": "egg", "अण्डा": "egg", "अण्डे": "egg",
+    "स्लाइस": "slice", "टुकड़ा": "piece", "टुकड़े": "piece",
+    "डंडी": "stick", "स्टिक": "stick",
+    "कैन": "can", "डिब्बा": "can", "डिब्बे": "can",
+    "दर्जन": "dozen",
+    "कार्टन": "carton", "बोतल": "bottle", "बोतलें": "bottle",
+    "डिब्बा": "box", "बॉक्स": "box",
+    "पैक": "pack", "पैकेट": "pack", "थैला": "bag", "थैले": "bag", "बैग": "bag",
+    "जार": "jar", "टब": "tub", "पाव": "loaf",
+    "गुच्छा": "bunch", "गुच्छे": "bunch",
+    "सिर": "head", "कंटेनर": "container",
+    "ब्लॉक": "block", "बार": "bar",
+    "आइटम": "item", "वस्तु": "item", "पीस": "piece",
+    "chammach": "tbsp", "chammach chhota": "tsp", "chamach": "tbsp",
+    "katori": "cup", "pyala": "cup", "gram": "g",
+    # Chinese aliases
+    "茶匙": "tsp", "小勺": "tsp",
+    "汤匙": "tbsp", "湯匙": "tbsp", "大勺": "tbsp", "汤勺": "tbsp",
+    "杯": "cup", "杯子": "cup",
+    "品脱": "pint", "夸脱": "quart", "加仑": "gallon", "加侖": "gallon",
+    "毫升": "ml", "升": "L",
+    "克": "g", "千克": "kg", "公斤": "kg",
+    "盎司": "oz", "磅": "lb",
+    "鸡蛋": "egg", "雞蛋": "egg", "蛋": "egg", "个鸡蛋": "egg",
+    "片": "slice", "切片": "slice",
+    "条": "stick", "条状": "stick", "根": "stick",
+    "罐": "can", "听": "can", "罐头": "can",
+    "打": "dozen", "一打": "dozen",
+    "纸盒": "carton", "盒装": "carton", "盒": "box", "箱": "box",
+    "瓶": "bottle", "瓶装": "bottle",
+    "包": "pack", "袋": "bag", "袋装": "bag",
+    "坛": "jar", "罐子": "jar", "桶": "tub", "盒桶": "tub",
+    " loaf": "loaf", "条面包": "loaf",
+    "把": "bunch", "束": "bunch", "颗": "head", "头": "head",
+    "容器": "container", "块": "piece", "件": "piece", "个": "item",
 }
 
 # Only foods with a well-established, reliable weight <-> volume density.
 # Checked via careful token matching to avoid false positives (e.g. peanut butter != butter).
-_WATER_EXCLUDE = ("sparkling", "coconut", "tonic", "rose")
-_BUTTER_EXCLUDE = ("peanut", "almond", "cashew", "apple", "body", "cocoa", "shea", "sunflower", "nut")
-_MILK_EXCLUDE = ("condensed", "evaporated", "powder", "powdered", "dried", "coconut", "malted")
+_WATER_EXCLUDE = (
+    "sparkling", "coconut", "tonic", "rose",
+    "con gas", "coco", "tónica", "tonica", "rosa",
+    "gazeuse", "noix de coco", "tonique",
+    "नारियल", "टॉनिक", "सोडा", "गुलाब",
+    "气泡", "椰子", "汤力", "玫瑰",
+)
+_BUTTER_EXCLUDE = (
+    "peanut", "almond", "cashew", "apple", "body", "cocoa", "shea", "sunflower", "nut",
+    "maní", "mani", "cacahuete", "almendra", "anacardo", "manzana", "cuerpo", "cacao", "karité", "karite", "girasol", "nuez",
+    "arachide", "amande", "noix de cajou", "pomme", "corps", "tournesol", "noix",
+    "मूँगफली", "मूंगफली", "बादाम", "काजू", "सेब", "शरीर", "कोको", "शिया", "सूरजमुखी", "नट",
+    "花生", "杏仁", "腰果", "苹果", "身體", "身体", "可可", "乳木果", "葵花", "坚果", "堅果",
+)
+_MILK_EXCLUDE = (
+    "condensed", "evaporated", "powder", "powdered", "dried", "coconut", "malted",
+    "condensada", "evaporada", "en polvo", "polvo", "seca", "deshidratada", "coco", "malteada",
+    "condensé", "condense", "évaporé", "evapore", "poudre", "séché", "seche", "séché", "noix de coco", "malté", "malte",
+    "गाढ़ा", "गाढा", "वाष्पित", "पाउडर", "सूखा", "सूखी", "नारियल", "माल्ट",
+    "炼乳", "煉乳", "淡奶", "奶粉", "粉", "干", "乾", "椰", "麦芽", "麥芽",
+)
+_BUTTER_TERMS = ("butter", "mantequilla", "manteca", "beurre", "मक्खन", "黄油", "黃油", "牛油")
+_WATER_TERMS = ("water", "agua", "eau", "पानी", "जल", "水")
+_MILK_TERMS = ("milk", "leche", "lait", "दूध", "牛奶", "奶")
+_EGG_TERMS = ("egg", "eggs", "huevo", "huevos", "oeuf", "œuf", "oeufs", "œufs", "अंडा", "अंडे", "अण्डा", "अण्डे", "鸡蛋", "雞蛋", "蛋")
+
+
+def _fold(text: Optional[str]) -> str:
+    import unicodedata
+
+    raw = unicodedata.normalize("NFKD", str(text or "").lower())
+    return "".join(ch for ch in raw if not unicodedata.combining(ch))
+
+
+def _has_term(text: str, term: str) -> bool:
+    term_folded = _fold(term).strip()
+    if not term_folded:
+        return False
+    text_folded = _fold(text)
+    # CJK / Devanagari terms are matched as substrings; Latin terms need word boundaries.
+    if re.search(r"[^a-z0-9\s.'-]", term_folded):
+        return term_folded in text_folded
+    pattern = r"(?<![a-z0-9])" + re.escape(term_folded) + r"(?![a-z0-9])"
+    return re.search(pattern, text_folded) is not None
+
+
+def _has_any(text: str, terms: Tuple[str, ...]) -> bool:
+    return any(_has_term(text, term) for term in terms)
 
 
 def get_reliable_density_g_per_ml(item_name: Optional[str]) -> Optional[float]:
     """Return g/ml ONLY for foods with a reliable, standard density."""
     if not item_name:
         return None
-    name = " ".join(item_name.lower().split())
-    tokens = set(re.findall(r"[a-z]+", name))
+    name = " ".join(str(item_name).lower().split())
 
-    if "butter" in tokens and not (tokens & set(_BUTTER_EXCLUDE)):
+    if _has_any(name, _BUTTER_TERMS) and not _has_any(name, _BUTTER_EXCLUDE):
         # USDA standard: 1 US cup butter = 226.796 g (= 8 oz = 2 US sticks)
         return (_G_PER_LB / 2.0) / _ML_PER_US_CUP
 
-    if "water" in tokens and not (tokens & set(_WATER_EXCLUDE)):
+    if _has_any(name, _WATER_TERMS) and not _has_any(name, _WATER_EXCLUDE):
         return 1.0
 
-    if "milk" in tokens and not (tokens & set(_MILK_EXCLUDE)):
+    if _has_any(name, _MILK_TERMS) and not _has_any(name, _MILK_EXCLUDE):
         # USDA standard: 1 US cup milk ≈ 244 g (1.0313 g/ml)
         return 244.0 / _ML_PER_US_CUP
 
@@ -246,15 +399,22 @@ def get_reliable_density_g_per_ml(item_name: Optional[str]) -> Optional[float]:
 def _is_butter_item(item_name: Optional[str]) -> bool:
     if not item_name:
         return False
-    tokens = set(re.findall(r"[a-z]+", item_name.lower()))
-    return "butter" in tokens and not (tokens & set(_BUTTER_EXCLUDE))
+    name = str(item_name).lower()
+    return _has_any(name, _BUTTER_TERMS) and not _has_any(name, _BUTTER_EXCLUDE)
 
 
 def _is_egg_item(item_name: Optional[str]) -> bool:
     if not item_name:
         return False
-    tokens = set(re.findall(r"[a-z]+", item_name.lower()))
-    return "egg" in tokens or "eggs" in tokens
+    return _has_any(str(item_name).lower(), _EGG_TERMS)
+
+
+def _fold_unit_text(value: str) -> str:
+    import unicodedata
+
+    text = value.replace("œ", "oe").replace("æ", "ae")
+    raw = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in raw if not unicodedata.combining(ch))
 
 
 def normalize_unit(unit: Optional[str]) -> Optional[str]:
@@ -266,6 +426,12 @@ def normalize_unit(unit: Optional[str]) -> Optional[str]:
         return None
     if cleaned in _ALIASES:
         return _ALIASES[cleaned]
+    folded = _fold_unit_text(cleaned)
+    if folded in _ALIASES:
+        return _ALIASES[folded]
+    for alias, canonical in _ALIASES.items():
+        if _fold_unit_text(alias) == folded:
+            return canonical
     return cleaned
 
 
@@ -299,14 +465,171 @@ def fmt_number(value: float, max_decimals: int = 2) -> str:
     return formatted if formatted != "-0" else "0"
 
 
-def fmt_quantity_unit(quantity: float, unit: Optional[str]) -> str:
+_LOCALIZED_UNIT_LABELS = {
+    "es": {
+        "tsp": ("cucharadita", "cucharaditas"),
+        "tbsp": ("cucharada", "cucharadas"),
+        "fl oz": ("fl oz", "fl oz"),
+        "cup": ("taza", "tazas"),
+        "pint": ("pinta", "pintas"),
+        "quart": ("cuarto de galón", "cuartos de galón"),
+        "gallon": ("galón", "galones"),
+        "ml": ("ml", "ml"),
+        "L": ("L", "L"),
+        "g": ("g", "g"),
+        "kg": ("kg", "kg"),
+        "oz": ("oz", "oz"),
+        "lb": ("lb", "lb"),
+        "egg": ("huevo", "huevos"),
+        "slice": ("rebanada", "rebanadas"),
+        "stick": ("barra", "barras"),
+        "can": ("lata", "latas"),
+        "dozen": ("docena", "docenas"),
+        "carton": ("cartón", "cartones"),
+        "bottle": ("botella", "botellas"),
+        "box": ("caja", "cajas"),
+        "pack": ("paquete", "paquetes"),
+        "package": ("paquete", "paquetes"),
+        "bag": ("bolsa", "bolsas"),
+        "jar": ("frasco", "frascos"),
+        "tub": ("envase", "envases"),
+        "loaf": ("hogaza", "hogazas"),
+        "bunch": ("manojo", "manojos"),
+        "head": ("cabeza", "cabezas"),
+        "container": ("recipiente", "recipientes"),
+        "block": ("bloque", "bloques"),
+        "bar": ("barra", "barras"),
+        "item": ("artículo", "artículos"),
+        "piece": ("pieza", "piezas"),
+    },
+    "fr": {
+        "tsp": ("cuillère à café", "cuillères à café"),
+        "tbsp": ("cuillère à soupe", "cuillères à soupe"),
+        "fl oz": ("fl oz", "fl oz"),
+        "cup": ("tasse", "tasses"),
+        "pint": ("pinte", "pintes"),
+        "quart": ("quart", "quarts"),
+        "gallon": ("gallon", "gallons"),
+        "ml": ("ml", "ml"),
+        "L": ("L", "L"),
+        "g": ("g", "g"),
+        "kg": ("kg", "kg"),
+        "oz": ("oz", "oz"),
+        "lb": ("lb", "lb"),
+        "egg": ("œuf", "œufs"),
+        "slice": ("tranche", "tranches"),
+        "stick": ("bâton", "bâtons"),
+        "can": ("boîte", "boîtes"),
+        "dozen": ("douzaine", "douzaines"),
+        "carton": ("carton", "cartons"),
+        "bottle": ("bouteille", "bouteilles"),
+        "box": ("boîte", "boîtes"),
+        "pack": ("paquet", "paquets"),
+        "package": ("paquet", "paquets"),
+        "bag": ("sac", "sacs"),
+        "jar": ("pot", "pots"),
+        "tub": ("bac", "bacs"),
+        "loaf": ("miche", "miches"),
+        "bunch": ("botte", "bottes"),
+        "head": ("tête", "têtes"),
+        "container": ("récipient", "récipients"),
+        "block": ("bloc", "blocs"),
+        "bar": ("barre", "barres"),
+        "item": ("article", "articles"),
+        "piece": ("morceau", "morceaux"),
+    },
+    "hi": {
+        "tsp": ("छोटा चम्मच", "छोटे चम्मच"),
+        "tbsp": ("बड़ा चम्मच", "बड़े चम्मच"),
+        "fl oz": ("फ्ल. औंस", "फ्ल. औंस"),
+        "cup": ("कप", "कप"),
+        "pint": ("पाइंट", "पाइंट"),
+        "quart": ("क्वार्ट", "क्वार्ट"),
+        "gallon": ("गैलन", "गैलन"),
+        "ml": ("मिलीलीटर", "मिलीलीटर"),
+        "L": ("लीटर", "लीटर"),
+        "g": ("ग्राम", "ग्राम"),
+        "kg": ("किलोग्राम", "किलोग्राम"),
+        "oz": ("औंस", "औंस"),
+        "lb": ("पाउंड", "पाउंड"),
+        "egg": ("अंडा", "अंडे"),
+        "slice": ("स्लाइस", "स्लाइस"),
+        "stick": ("स्टिक", "स्टिक"),
+        "can": ("डिब्बा", "डिब्बे"),
+        "dozen": ("दर्जन", "दर्जन"),
+        "carton": ("कार्टन", "कार्टन"),
+        "bottle": ("बोतल", "बोतलें"),
+        "box": ("डिब्बा", "डिब्बे"),
+        "pack": ("पैक", "पैक"),
+        "package": ("पैकेट", "पैकेट"),
+        "bag": ("थैला", "थैले"),
+        "jar": ("जार", "जार"),
+        "tub": ("टब", "टब"),
+        "loaf": ("पाव", "पाव"),
+        "bunch": ("गुच्छा", "गुच्छे"),
+        "head": ("सिर", "सिर"),
+        "container": ("कंटेनर", "कंटेनर"),
+        "block": ("ब्लॉक", "ब्लॉक"),
+        "bar": ("बार", "बार"),
+        "item": ("आइटम", "आइटम"),
+        "piece": ("टुकड़ा", "टुकड़े"),
+    },
+    "zh": {
+        "tsp": ("茶匙", "茶匙"),
+        "tbsp": ("汤匙", "汤匙"),
+        "fl oz": ("液量盎司", "液量盎司"),
+        "cup": ("杯", "杯"),
+        "pint": ("品脱", "品脱"),
+        "quart": ("夸脱", "夸脱"),
+        "gallon": ("加仑", "加仑"),
+        "ml": ("毫升", "毫升"),
+        "L": ("升", "升"),
+        "g": ("克", "克"),
+        "kg": ("千克", "千克"),
+        "oz": ("盎司", "盎司"),
+        "lb": ("磅", "磅"),
+        "egg": ("个鸡蛋", "个鸡蛋"),
+        "slice": ("片", "片"),
+        "stick": ("条", "条"),
+        "can": ("罐", "罐"),
+        "dozen": ("打", "打"),
+        "carton": ("盒", "盒"),
+        "bottle": ("瓶", "瓶"),
+        "box": ("盒", "盒"),
+        "pack": ("包", "包"),
+        "package": ("包", "包"),
+        "bag": ("袋", "袋"),
+        "jar": ("罐", "罐"),
+        "tub": ("盒", "盒"),
+        "loaf": ("条", "条"),
+        "bunch": ("把", "把"),
+        "head": ("颗", "颗"),
+        "container": ("盒", "盒"),
+        "block": ("块", "块"),
+        "bar": ("块", "块"),
+        "item": ("个", "个"),
+        "piece": ("块", "块"),
+    },
+}
+
+
+def _unit_label(udef: UnitDef, plural: bool, language: Optional[str] = None) -> str:
+    lang = normalize_language(language) if language is not None else get_language()
+    localized = _LOCALIZED_UNIT_LABELS.get(lang or "en", {}).get(udef.canonical)
+    if localized:
+        return localized[1] if plural else localized[0]
+    return udef.plural if plural else udef.canonical
+
+
+def fmt_quantity_unit(quantity: float, unit: Optional[str], language: Optional[str] = None) -> str:
     cleaned_qty = clean_number(quantity, digits=4)
     raw_unit = (unit or "").strip()
     if not raw_unit:
         return fmt_number(cleaned_qty)
     udef = get_unit_def(raw_unit)
     if udef is not None:
-        label = udef.canonical if abs(cleaned_qty - 1.0) <= 1e-4 else udef.plural
+        plural = abs(cleaned_qty - 1.0) > 1e-4
+        label = _unit_label(udef, plural, language)
         return f"{fmt_number(cleaned_qty)} {label}"
     return f"{fmt_number(cleaned_qty)} {raw_unit}"
 
@@ -414,7 +737,7 @@ def convert_for_item(
     if not math.isfinite(requested_qty) or requested_qty <= 0:
         return ConversionResult(
             status=ConversionStatus.INVALID_AMOUNT,
-            message="Please enter an amount greater than 0.",
+            message=t("Please enter an amount greater than 0."),
         )
 
     item_qty_f = float(item_qty)
@@ -530,10 +853,13 @@ def convert_for_item(
         return ConversionResult(
             status=ConversionStatus.NEEDS_CONVERSION,
             display_unit=req_unit,
-            message=(
-                f"I know {item_singular} of {item_name} is {pkg_desc}, "
-                f"but I can't convert {fmt_quantity_unit(requested_qty, req_unit)} to {pkg_unit} reliably. "
-                f"How much {pkg_unit} did you use?"
+            message=t(
+                "I know {item_singular} of {item_name} is {pkg_desc}, but I can't convert {requested} to {pkg_unit} reliably. How much {pkg_unit} did you use?",
+                item_singular=item_singular,
+                item_name=item_name,
+                pkg_desc=pkg_desc,
+                requested=fmt_quantity_unit(requested_qty, req_unit),
+                pkg_unit=fmt_quantity_unit(1, pkg_unit).split(" ", 1)[1] if get_unit_def(pkg_unit) else pkg_unit,
             ),
         )
 
@@ -547,13 +873,19 @@ def convert_for_item(
     ):
         suggested_pkg_unit = _default_package_unit_label(req_unit)
         item_singular = fmt_quantity_unit(1, item_unit)
+        suggested_udef = get_unit_def(suggested_pkg_unit)
+        suggested_label = (
+            _unit_label(suggested_udef, True) if suggested_udef else suggested_pkg_unit
+        )
         return ConversionResult(
             status=ConversionStatus.NEEDS_PACKAGE_SIZE,
             suggested_package_unit=suggested_pkg_unit,
             display_unit=req_unit,
-            message=(
-                f"How many {suggested_pkg_unit} are in {item_singular} of {item_name}? "
-                "I'll save that for next time."
+            message=t(
+                "How many {suggested} are in {item_singular} of {item_name}? I'll save that for next time.",
+                suggested=suggested_label,
+                item_singular=item_singular,
+                item_name=item_name,
             ),
         )
 
@@ -563,24 +895,30 @@ def convert_for_item(
         and item_def is not None
         and {req_def.dimension, item_def.dimension} == {"weight", "volume"}
     ):
+        item_unit_label = fmt_quantity_unit(1, item_unit).split(" ", 1)[1] if get_unit_def(item_unit) else item_unit
         return ConversionResult(
             status=ConversionStatus.NEEDS_CONVERSION,
             display_unit=item_unit,
-            message=(
-                f"I can't reliably convert {fmt_quantity_unit(requested_qty, req_unit)} "
-                f"to {item_unit} for {item_name} (density varies by food). "
-                f"How many {item_unit} did you use?"
+            message=t(
+                "I can't reliably convert {requested} to {item_unit} for {item_name} (density varies by food). How many {unit_label} did you use?",
+                requested=fmt_quantity_unit(requested_qty, req_unit),
+                item_unit=item_unit,
+                item_name=item_name,
+                unit_label=item_unit_label,
             ),
         )
 
     # 6. Any other incompatible unit pair (e.g. slices of cheese when stored in grams/oz)
+    item_unit_label = fmt_quantity_unit(1, item_unit).split(" ", 1)[1] if get_unit_def(item_unit) else item_unit
     return ConversionResult(
         status=ConversionStatus.NEEDS_CONVERSION,
         display_unit=item_unit,
-        message=(
-            f"I can't convert {fmt_quantity_unit(requested_qty, req_unit)} "
-            f"to {item_unit} for {item_name}. "
-            f"How many {item_unit} did you use?"
+        message=t(
+            "I can't convert {requested} to {item_unit} for {item_name}. How many {unit_label} did you use?",
+            requested=fmt_quantity_unit(requested_qty, req_unit),
+            item_unit=item_unit,
+            item_name=item_name,
+            unit_label=item_unit_label,
         ),
     )
 
@@ -632,9 +970,11 @@ def _finalize_result(
             display_before=disp_before,
             display_amount=disp_amount,
             display_after=None,
-            message=(
-                f"You only have {disp_before} of {item_name} left "
-                f"(needed {disp_amount})."
+            message=t(
+                "You only have {available} of {item_name} left (needed {needed}).",
+                available=disp_before,
+                item_name=item_name,
+                needed=disp_amount,
             ),
             used_density=used_density,
         )
@@ -682,7 +1022,7 @@ def format_inventory_display(
         inner_label = fmt_quantity_unit(inner_qty, package_size_unit)
         container_label = fmt_quantity_unit(qty, unit)
         if abs(qty - round(qty)) > 1e-4:
-            return (f"{inner_label} left", container_label)
+            return (t("{label} left", label=inner_label), container_label)
         return (container_label, inner_label)
 
     base_label = fmt_quantity_unit(qty, unit)

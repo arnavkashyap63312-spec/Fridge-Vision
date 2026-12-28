@@ -103,12 +103,36 @@ class DietaryCheckerTests(unittest.TestCase):
         self.assertEqual(conflicts[0]["ingredient"], "Celery")
         self.assertEqual(conflicts[0]["filter"], "celery")
 
+    def test_name_en_flags_allergy_for_non_english_ingredient(self):
+        conflicts = _filters_conflicts_for(
+            [{"name": "Leche", "name_en": "milk", "optional": False}],
+            ["dairy-free"],
+        )
+        self.assertEqual({c["ingredient"] for c in conflicts}, {"Leche"})
+
     def test_optional_ingredients_are_reported_as_optional(self):
         conflicts = _filters_conflicts_for(
             [{"name": "Butter", "optional": True}], ["dairy-free"]
         )
         self.assertEqual(len(conflicts), 1)
         self.assertTrue(conflicts[0]["optional"])
+
+    def test_multilingual_ingredient_names_are_checked_without_name_en(self):
+        cases = [
+            ("Leche", "dairy-free"),
+            ("Beurre", "dairy-free"),
+            ("दूध", "dairy-free"),
+            ("牛奶", "dairy-free"),
+            ("Cacahuete", "nut"),
+            ("花生", "nut"),
+        ]
+        for name, filter_key in cases:
+            with self.subTest(name=name, filter_key=filter_key):
+                conflicts = _filters_conflicts_for(
+                    [{"name": name, "optional": False}], [filter_key]
+                )
+                self.assertEqual(len(conflicts), 1)
+                self.assertEqual(conflicts[0]["filter"], filter_key)
 
 
 class DietaryApiTests(unittest.TestCase):

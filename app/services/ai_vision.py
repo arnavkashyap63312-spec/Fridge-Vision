@@ -8,6 +8,7 @@ from app.schemas.fridge import (
     ScanType,
     VisionScanResult,
 )
+from app.core.i18n import get_language, get_language_name, normalize_language
 from app.core.logger import get_logger
 
 
@@ -18,11 +19,15 @@ _SPECIFIC_ICON_KEYS = [k for k in FOOD_ICON_KEYS if not k.startswith("category_"
 _ICON_KEYS_STR = ", ".join(_SPECIFIC_ICON_KEYS)
 
 
-def _build_fridge_prompt() -> str:
+def _build_fridge_prompt(language_name: str = "English") -> str:
     today = date.today().isoformat()
     return f"""
 You are an expert computer vision assistant for a smart kitchen app.
 Today's date is {today}.
+Write `scan_summary` and every item's `item_name` in {language_name}.
+For every detected item, ALSO always fill `name_en` with the canonical English food name
+(e.g. name: "Leche entera", name_en: "Whole Milk") so fridge matching, unit conversion,
+spoilage risk and allergy checks work in every language.
 Analyze the provided photo of a fridge, pantry, or countertop.
 Identify all distinct food and beverage items visible.
 For each item:
@@ -41,11 +46,15 @@ For each item:
 """
 
 
-def _build_receipt_prompt() -> str:
+def _build_receipt_prompt(language_name: str = "English") -> str:
     today = date.today().isoformat()
     return f"""
 You are an expert OCR receipt parser for a grocery management app.
 Today's date is {today}.
+Write `scan_summary` and every item's `item_name` in {language_name}.
+For every extracted item, ALSO always fill `name_en` with the canonical English food name
+(e.g. name: "Manzanas", name_en: "Apples") so fridge matching, unit conversion,
+spoilage risk and allergy checks work in every language.
 Analyze the provided image of a store receipt line by line.
 Extract all purchased grocery items.
 For each item:
@@ -65,11 +74,11 @@ For each item:
 
 class VisionStrategyFactory:
     @staticmethod
-    def get_instruction(scan_type: ScanType) -> str:
+    def get_instruction(scan_type: ScanType, language_name: str = "English") -> str:
         if scan_type == ScanType.FRIDGE_PHOTO:
-            return _build_fridge_prompt()
+            return _build_fridge_prompt(language_name)
         elif scan_type == ScanType.RECEIPT:
-            return _build_receipt_prompt()
+            return _build_receipt_prompt(language_name)
         else:
             raise ValueError(f"Unsupported scan type: {scan_type}")
 
@@ -84,12 +93,19 @@ class AIVisionService:
         return self.client
 
     def process_scan(
-        self, image_bytes: bytes, mime_type: str, scan_type: ScanType
+        self,
+        image_bytes: bytes,
+        mime_type: str,
+        scan_type: ScanType,
+        language=None,
     ) -> VisionScanResult:
         schema_dict = VisionScanResult.model_json_schema()
         schema_str = json.dumps(schema_dict, indent=2)
 
-        base_instruction = VisionStrategyFactory.get_instruction(scan_type)
+        language_name = get_language_name(
+            normalize_language(language) or get_language()
+        )
+        base_instruction = VisionStrategyFactory.get_instruction(scan_type, language_name)
         system_instruction = f"{base_instruction}\n\nOutput your response strictly as valid JSON matching this exact schema:\n{schema_str}"
 
         image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)

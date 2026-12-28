@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Plus, X } from 'lucide-react'
 import { useAnimatedExit } from '../hooks/useAnimatedExit'
 import type { Recipe, RecipeIngredient, RecipePayload } from '../api/types'
@@ -12,19 +13,34 @@ interface Props {
   onSubmit: (payload: RecipePayload) => Promise<void>
 }
 
-const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Dessert']
-const COMMON_CATEGORIES = [
-  'Italian',
-  'Mexican',
-  'Asian',
-  'American',
-  'Mediterranean',
-  'Salad',
-  'Soup',
-  'Quick & Easy',
-]
+// Canonical values stored in the recipe payload; labels are localized for display.
+const MEAL_TYPES = [
+  { value: 'Breakfast', labelKey: 'recipeForm.mealBreakfast' },
+  { value: 'Lunch', labelKey: 'recipeForm.mealLunch' },
+  { value: 'Dinner', labelKey: 'recipeForm.mealDinner' },
+  { value: 'Snack', labelKey: 'recipeForm.mealSnack' },
+  { value: 'Dessert', labelKey: 'recipeForm.mealDessert' },
+] as const
+
+const DEFAULT_CATEGORY = { value: 'General', labelKey: 'recipeForm.categoryGeneral' } as const
+
+const CATEGORY_OPTIONS = [
+  DEFAULT_CATEGORY,
+  { value: 'Italian', labelKey: 'recipeForm.categoryItalian' },
+  { value: 'Mexican', labelKey: 'recipeForm.categoryMexican' },
+  { value: 'Asian', labelKey: 'recipeForm.categoryAsian' },
+  { value: 'American', labelKey: 'recipeForm.categoryAmerican' },
+  { value: 'Mediterranean', labelKey: 'recipeForm.categoryMediterranean' },
+  { value: 'Salad', labelKey: 'recipeForm.categorySalad' },
+  { value: 'Soup', labelKey: 'recipeForm.categorySoup' },
+  { value: 'Quick & Easy', labelKey: 'recipeForm.categoryQuickEasy' },
+] as const
+
+// Canonical payload default (stored as-is).
+const DEFAULT_MEAL_TYPE = 'Dinner'
 
 export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: Props) {
+  const { t } = useTranslation()
   const { playSound } = useSoundEffects()
   const { closing, dismiss } = useAnimatedExit(onClose, isOpen)
   const isEditing = Boolean(initial && 'id' in initial && initial.id)
@@ -32,8 +48,8 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
   const [prepMinutes, setPrepMinutes] = useState<string>(
     initial?.prep_minutes ? String(initial.prep_minutes) : ''
   )
-  const [mealType, setMealType] = useState(initial?.meal_type ?? 'Dinner')
-  const [category, setCategory] = useState(initial?.category ?? 'General')
+  const [mealType, setMealType] = useState(initial?.meal_type ?? DEFAULT_MEAL_TYPE)
+  const [category, setCategory] = useState(initial?.category ?? DEFAULT_CATEGORY.value)
   const [imageUrl, setImageUrl] = useState(initial?.image_url ?? '')
   const [ingredients, setIngredients] = useState<RecipeIngredient[]>(() => {
     if (initial?.ingredients && initial.ingredients.length > 0) {
@@ -55,6 +71,32 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
 
   if (!isOpen) return null
 
+  const mealTypeKey = MEAL_TYPES.find(
+    (option) => option.value.toLowerCase() === mealType.trim().toLowerCase(),
+  )?.labelKey
+  const mealTypeDisplay = mealTypeKey ? t(mealTypeKey) : mealType
+
+  const categoryKey = CATEGORY_OPTIONS.find(
+    (option) => option.value.toLowerCase() === category.trim().toLowerCase(),
+  )?.labelKey
+  const categoryDisplay = categoryKey ? t(categoryKey) : category
+
+  const handleMealTypeChange = (raw: string) => {
+    const trimmed = raw.trim().toLowerCase()
+    const match =
+      MEAL_TYPES.find((option) => option.value.toLowerCase() === trimmed) ??
+      MEAL_TYPES.find((option) => t(option.labelKey).toLowerCase() === trimmed)
+    setMealType(match?.value ?? raw)
+  }
+
+  const handleCategoryChange = (raw: string) => {
+    const trimmed = raw.trim().toLowerCase()
+    const match =
+      CATEGORY_OPTIONS.find((option) => option.value.toLowerCase() === trimmed) ??
+      CATEGORY_OPTIONS.find((option) => t(option.labelKey).toLowerCase() === trimmed)
+    setCategory(match?.value ?? raw)
+  }
+
   const handleIngredientChange = (
     index: number,
     field: keyof RecipeIngredient,
@@ -72,7 +114,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
     setFormError(null)
 
     if (!title.trim()) {
-      setFormError('Please enter a recipe title.')
+      setFormError(t('recipeForm.errorTitle'))
       playSound('error')
       return
     }
@@ -90,14 +132,14 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
       .filter((i) => i.name.length > 0)
 
     if (cleanIngredients.length === 0) {
-      setFormError('Please add at least one ingredient.')
+      setFormError(t('recipeForm.errorIngredient'))
       playSound('error')
       return
     }
 
     const cleanSteps = steps.map((s) => s.trim()).filter((s) => s.length > 0)
     if (cleanSteps.length === 0) {
-      setFormError('Please add at least one preparation step.')
+      setFormError(t('recipeForm.errorStep'))
       playSound('error')
       return
     }
@@ -116,7 +158,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
       playSound('editSave')
       dismiss()
     } catch (err) {
-      setFormError((err as Error).message || 'Failed to save recipe.')
+      setFormError((err as Error).message || t('recipeForm.saveError'))
       playSound('error')
     } finally {
       setSaving(false)
@@ -135,13 +177,13 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
       <div className="fv-modal-panel relative my-8 w-full max-w-lg rounded-[16px] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-modal)] sm:p-6">
         <div className="flex items-center justify-between border-b border-line pb-4">
           <h2 className="text-lg font-semibold text-navy">
-            {isEditing ? 'Edit Recipe' : 'Create Recipe'}
+            {isEditing ? t('recipeForm.editTitle') : t('recipeForm.createTitle')}
           </h2>
           <button
             type="button"
             onClick={dismiss}
             disabled={saving}
-            aria-label="Close modal"
+            aria-label={t('recipeForm.closeAria')}
             className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer disabled:opacity-50"
           >
             <X size={18} />
@@ -156,13 +198,13 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted">Recipe Title</label>
+            <label className="mb-1.5 block text-xs font-medium text-muted">{t('recipeForm.titleLabel')}</label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Creamy Garlic Pasta"
+              placeholder={t('recipeForm.titlePlaceholder')}
               className={inputClassName}
             />
           </div>
@@ -170,31 +212,31 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-muted">
-                Prep Time (min)
+                {t('recipeForm.prepTimeLabel')}
               </label>
               <input
                 type="number"
                 min="0.001"
                 value={prepMinutes}
                 onChange={(e) => setPrepMinutes(e.target.value)}
-                placeholder="25"
+                placeholder={t('recipeForm.prepTimePlaceholder')}
                 className={inputClassName}
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted">Meal Type</label>
+              <label className="mb-1.5 block text-xs font-medium text-muted">{t('recipeForm.mealTypeLabel')}</label>
               <input
                 type="text"
                 list="meal-types-list"
-                value={mealType}
-                onChange={(e) => setMealType(e.target.value)}
-                placeholder="Dinner"
+                value={mealTypeDisplay}
+                onChange={(e) => handleMealTypeChange(e.target.value)}
+                placeholder={t('recipeForm.mealDinner')}
                 className={inputClassName}
               />
               <datalist id="meal-types-list">
-                {MEAL_TYPES.map((t) => (
-                  <option key={t} value={t} />
+                {MEAL_TYPES.map((option) => (
+                  <option key={option.value} value={option.value} label={t(option.labelKey)} />
                 ))}
               </datalist>
             </div>
@@ -202,31 +244,31 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted">Category</label>
+              <label className="mb-1.5 block text-xs font-medium text-muted">{t('recipeForm.categoryLabel')}</label>
               <input
                 type="text"
                 list="categories-list"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                placeholder="e.g. Italian"
+                value={categoryDisplay}
+                onChange={(e) => handleCategoryChange(e.target.value)}
+                placeholder={t('recipeForm.categoryPlaceholder')}
                 className={inputClassName}
               />
               <datalist id="categories-list">
-                {COMMON_CATEGORIES.map((c) => (
-                  <option key={c} value={c} />
+                {CATEGORY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value} label={t(option.labelKey)} />
                 ))}
               </datalist>
             </div>
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-muted">
-                Image URL (optional)
+                {t('recipeForm.imageUrlLabel')}
               </label>
               <input
                 type="url"
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://..."
+                placeholder={t('recipeForm.imageUrlPlaceholder')}
                 className={inputClassName}
               />
             </div>
@@ -234,7 +276,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
 
           <div className="border-t border-line pt-4">
             <div className="mb-2 flex items-center justify-between">
-              <label className="text-xs font-semibold text-navy">Ingredients</label>
+              <label className="text-xs font-semibold text-navy">{t('recipeForm.ingredientsLabel')}</label>
               <button
                 type="button"
                 onClick={() =>
@@ -246,7 +288,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                 className="inline-flex items-center gap-1 text-xs font-medium text-navy hover:underline cursor-pointer"
               >
                 <Plus size={13} />
-                Add ingredient
+                {t('recipeForm.addIngredient')}
               </button>
             </div>
 
@@ -256,7 +298,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                   <input
                     type="text"
                     required
-                    placeholder="Ingredient"
+                    placeholder={t('recipeForm.ingredientPlaceholder')}
                     value={ing.name}
                     onChange={(e) => handleIngredientChange(idx, 'name', e.target.value)}
                     className="min-w-0 flex-1 rounded-[10px] border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-navy focus:outline-none"
@@ -265,7 +307,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                     type="number"
                     min="0.001"
                     step="any"
-                    placeholder="Qty"
+                    placeholder={t('recipeForm.qtyPlaceholder')}
                     value={ing.quantity ?? ''}
                     onChange={(e) =>
                       handleIngredientChange(
@@ -278,7 +320,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                   />
                   <input
                     type="text"
-                    placeholder="Unit"
+                    placeholder={t('recipeForm.unitPlaceholder')}
                     value={ing.unit ?? ''}
                     onChange={(e) => handleIngredientChange(idx, 'unit', e.target.value)}
                     className="w-16 rounded-[10px] border border-line bg-surface px-2 py-2 text-xs text-ink focus:border-navy focus:outline-none"
@@ -290,7 +332,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                       onChange={(e) => handleIngredientChange(idx, 'optional', e.target.checked)}
                       className="rounded border-line-strong"
                     />
-                    Opt
+                    {t('recipeForm.optionalShort')}
                   </label>
                   {ingredients.length > 1 && (
                     <button
@@ -301,7 +343,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                         )
                       }
                       className="rounded p-1 text-muted hover:text-urgent cursor-pointer"
-                      aria-label="Remove ingredient"
+                      aria-label={t('recipeForm.removeIngredientAria')}
                     >
                       <X size={14} />
                     </button>
@@ -313,14 +355,14 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
 
           <div className="border-t border-line pt-4">
             <div className="mb-2 flex items-center justify-between">
-              <label className="text-xs font-semibold text-navy">Steps</label>
+              <label className="text-xs font-semibold text-navy">{t('recipeForm.stepsLabel')}</label>
               <button
                 type="button"
                 onClick={() => setSteps((prev) => [...prev, ''])}
                 className="inline-flex items-center gap-1 text-xs font-medium text-navy hover:underline cursor-pointer"
               >
                 <Plus size={13} />
-                Add step
+                {t('recipeForm.addStep')}
               </button>
             </div>
 
@@ -333,7 +375,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                   <textarea
                     rows={2}
                     required
-                    placeholder={`Step ${idx + 1}…`}
+                    placeholder={t('recipeForm.stepPlaceholder', { number: idx + 1 })}
                     value={step}
                     onChange={(e) =>
                       setSteps((prev) => {
@@ -353,7 +395,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                         )
                       }
                       className="mt-2 rounded p-1 text-muted hover:text-urgent cursor-pointer"
-                      aria-label="Remove step"
+                      aria-label={t('recipeForm.removeStepAria')}
                     >
                       <X size={14} />
                     </button>
@@ -365,10 +407,14 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
 
           <div className="flex items-center justify-end gap-2.5 border-t border-line pt-4">
             <Button variant="secondary" onClick={dismiss} disabled={saving}>
-              Cancel
+              {t('recipeForm.cancel')}
             </Button>
             <Button type="submit" variant="primary" data-sound="none" disabled={saving}>
-              {saving ? 'Saving…' : isEditing ? 'Save Changes' : 'Create Recipe'}
+              {saving
+                ? t('recipeForm.saving')
+                : isEditing
+                  ? t('recipeForm.saveChanges')
+                  : t('recipeForm.createRecipe')}
             </Button>
           </div>
         </form>

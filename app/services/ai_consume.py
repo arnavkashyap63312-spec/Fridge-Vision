@@ -6,6 +6,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from google.genai import types
 
 from app.core.gemini import create_gemini_client, generate_gemini_content
+from app.core.i18n import get_language, get_language_name, normalize_language, t
 from app.core.logger import get_logger
 from app.schemas.consume import (
     MAX_CONSUME_TEXT_LENGTH,
@@ -36,6 +37,7 @@ Today's date is {today}.
 
 Return one JSON object matching the provided schema with these rules:
 
+0. The user may write in any language. Reply text fields (`clarification`, `summary`) in the requested reply language. Match inventory items by meaning, using both `item_name` and `name_en`.
 1. Split the user's message into distinct foods and drinks.
    - Return one entry per distinct mention.
    - `spoken_text` must be the short phrase from the user's message, e.g. "2 eggs" or "2 cups of milk".
@@ -90,8 +92,12 @@ Return one JSON object matching the provided schema with these rules:
 2. `servings` is the number of portions the user mentioned (2 for "2 slices"); null when unstated.
 3. List 3-8 core ingredients only. Each quantity is for ONE portion (e.g. 120 g dough, 50 g cheese).
    Use everyday units (g, ml, cups, tbsp, slices, items, oz). Never subtract from inventory.
+   For every ingredient always set `name` in the requested reply language AND `name_en` to the
+   canonical English ingredient name (e.g. name: "harina", name_en: "flour") so fridge matching,
+   unit conversion and allergy checks work in every language.
+   Also write `dish_name` and `summary` in the requested reply language.
 4. Skip salt, pepper, water and optional garnishes unless they matter; mark extras `optional: true`.
-5. Keep `summary` to one short sentence.
+5. Keep `summary` to one short sentence, in the requested reply language.
 """
 
 
@@ -161,7 +167,11 @@ def _build_entry_with_conversion(
         available = units.fmt_quantity_unit(before, chosen.unit)
         question = (
             _clean_optional_text(raw.clarification)
-            or f"How much {chosen.item_name} did you eat? You have {available}."
+            or t(
+                "How much {item} did you eat? You have {available}.",
+                item=chosen.item_name,
+                available=available,
+            )
         )
         return ConsumePreviewEntry(
             **base,
@@ -180,7 +190,7 @@ def _build_entry_with_conversion(
                 **base,
                 status=ConsumeStatus.NEEDS_CLARIFICATION,
                 unsure=True,
-                clarification=f"You have no {chosen.item_name} left in your fridge.",
+                clarification=t("You have no {item} left in your fridge.", item=chosen.item_name),
             )
         after_item = units.clean_number(max(0.0, before - consumed_item), digits=6)
         if after_item <= 1e-5:
@@ -222,7 +232,11 @@ def _build_entry_with_conversion(
         available = units.fmt_quantity_unit(before, chosen.unit)
         question = (
             _clean_optional_text(raw.clarification)
-            or f"How much {chosen.item_name} did you eat? You have {available}."
+            or t(
+                "How much {item} did you eat? You have {available}.",
+                item=chosen.item_name,
+                available=available,
+            )
         )
         return ConsumePreviewEntry(
             **base,
@@ -236,7 +250,7 @@ def _build_entry_with_conversion(
         requested_unit=req_unit,
         item_qty=before,
         item_unit=chosen.unit,
-        item_name=chosen.item_name,
+        item_name=chosen.name_en or chosen.item_name,
         package_size_qty=chosen.package_size_quantity,
         package_size_unit=chosen.package_size_unit,
         check_stock=True,
@@ -302,7 +316,7 @@ def _prepare_entry(
     index: int,
     by_id: Dict[str, FridgeItemResponse],
 ) -> ConsumePreviewEntry:
-    spoken = _clean_optional_text(raw.spoken_text) or f"Item {index + 1}"
+    spoken = _clean_optional_text(raw.spoken_text) or t("Item {number}", number=index + 1)
 
     candidate_ids: List[str] = []
     for candidate in [raw.matched_item_id, *raw.alternative_item_ids]:
@@ -331,7 +345,9 @@ def _prepare_entry(
     expiry = (chosen.expiration_date or "").strip()
     if was_multiple:
         suggestion_reason = (
-            f"Expires soonest ({expiry})" if expiry else "Suggested match (no expiry dates listed)"
+            t("Expires soonest ({date})", date=expiry)
+            if expiry
+            else t("Suggested match (no expiry dates listed)")
         )
     else:
         suggestion_reason = None
@@ -416,9 +432,10 @@ def _merge_item_entries(entries: List[ConsumePreviewEntry]) -> List[ConsumePrevi
                         "quantity_after": None,
                         "display_after": None,
                         "unsure": True,
-                        "clarification": (
-                            f"That adds up to more {first.item_name} than you have "
-                            f"({units.fmt_quantity_unit(before, first.unit)}). How much did you eat?"
+                        "clarification": t(
+                            "That adds up to more {item} than you have ({available}). How much did you eat?",
+                            item=first.item_name,
+                            available=units.fmt_quantity_unit(before, first.unit),
                         ),
                     }
                 )
@@ -481,8 +498,13 @@ def _merge_item_entries(entries: List[ConsumePreviewEntry]) -> List[ConsumePrevi
                         "clarification": (
                             " ".join(questions[:2])
                             if questions
-                            else f"How much {first.item_name} did you eat? "
-                            f"You have {units.fmt_quantity_unit(float(first.quantity_before or 0), first.unit)}."
+                            else t(
+                                "How much {item} did you eat? You have {available}.",
+                                item=first.item_name,
+                                available=units.fmt_quantity_unit(
+                                    float(first.quantity_before or 0), first.unit
+                                ),
+                            )
                         ),
                     }
                 )
@@ -517,8 +539,10 @@ def _format_inventory(inventory: Sequence[FridgeItemResponse]) -> str:
             if item.package_size_quantity and item.package_size_unit
             else ""
         )
+        canonical = getattr(item, "name_en", None)
+        canonical_part = f" | name_en: {canonical}" if canonical else ""
         lines.append(
-            f"- id: {item.id} | name: {item.item_name} | category: {item.category} | "
+            f"- id: {item.id} | name: {item.item_name}{canonical_part} | category: {item.category} | "
             f"quantity: {units.fmt_number(item.quantity, 4)} {item.unit}{pkg} | expires: {expiry}{estimated}"
         )
     return "\n".join(lines)
@@ -533,10 +557,12 @@ class AIConsumeService:
             self.client = create_gemini_client()
         return self.client
 
-    def analyze(self, text: str, inventory: Sequence[FridgeItemResponse]) -> ConsumeAIResult:
+    def analyze(self, text: str, inventory: Sequence[FridgeItemResponse], language: Optional[str] = None) -> ConsumeAIResult:
+        language_name = get_language_name(normalize_language(language) or get_language())
         schema_str = json.dumps(ConsumeAIResult.model_json_schema(), indent=2)
         system_instruction = (
             CONSUME_PROMPT.format(today=date.today().isoformat())
+            + f"\n\nReply in {language_name}. The user may type in {language_name}; understand it and match inventory items by their names or canonical English names.\n"
             + f"\n\nOutput your response strictly as valid JSON matching this exact schema:\n{schema_str}"
         )
         contents = (
@@ -561,11 +587,13 @@ class AIConsumeService:
             raise ValueError("Gemini returned an empty consume response.")
         return ConsumeAIResult.model_validate_json(raw_text)
 
-    def estimate_dish(self, text: str) -> ConsumeDishAIResult:
+    def estimate_dish(self, text: str, language: Optional[str] = None) -> ConsumeDishAIResult:
         """Estimate typical ingredients for a dish mention (no inventory math here)."""
+        language_name = get_language_name(normalize_language(language) or get_language())
         schema_str = json.dumps(ConsumeDishAIResult.model_json_schema(), indent=2)
         system_instruction = (
             DISH_PROMPT.format(today=date.today().isoformat())
+            + f"\n\nReply in {language_name}. The user may type in {language_name}; write dish_name, summary, ingredient names and clarifications in {language_name}, and canonical English names in name_en.\n"
             + f"\n\nOutput your response strictly as valid JSON matching this exact schema:\n{schema_str}"
         )
         contents = f"Dish the user ate:\n{text.strip()}"
