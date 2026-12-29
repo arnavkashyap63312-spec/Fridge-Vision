@@ -143,6 +143,11 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     }
     // A resume that only succeeds after a later click would be out of sync.
     if (context.state !== 'running' || performance.now() - requestedAt > 300) return false
+    // Some browsers report "running" while the audio clock is still frozen, which
+    // would hold the sound back and release it later. Make sure time is moving.
+    const clock = context.currentTime
+    await new Promise((resolve) => window.setTimeout(resolve, 80))
+    if (context.currentTime === clock || document.hidden) return false
     if (!claim()) return false
     unlockedRef.current = true
     playSound(name, false, skipSeconds)
@@ -210,7 +215,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   }, [stopVoices])
 
   return (
-    <SoundContext.Provider value={{ enabled: enabledState, setEnabled, volume: volumeState, setVolume, playSound, unlockAudio, playSoundIfAllowed, setAppMuted }}>
+    <SoundContext.Provider value={{ enabled: enabledState, setEnabled, volume: volumeState, setVolume, playSound, unlockAudio, playSoundIfAllowed, stopSounds: stopVoices, setAppMuted }}>
       {children}
     </SoundContext.Provider>
   )

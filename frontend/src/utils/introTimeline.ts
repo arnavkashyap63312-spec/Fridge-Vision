@@ -16,5 +16,5 @@ export const INTRO_TIMELINE = {
   /** Then the tree follows (lands at 55%, settles at 77%). */
   treeAt: 5.3,
   treeDuration: 1.4,
-  doneMs: 6750,
+  doneMs: 6950,
 } as const

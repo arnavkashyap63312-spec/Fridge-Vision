@@ -57,7 +57,7 @@ function PlantArt({ plant }: { plant: Plant }) {
 
 export default function IntroAnimation({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation()
-  const { enabled, playSoundIfAllowed } = useSoundEffects()
+  const { enabled, playSoundIfAllowed, stopSounds } = useSoundEffects()
   const stacked = useStackedLayout()
   const art = stacked ? INTRO_STACKED : INTRO_WIDE
   const onDoneRef = useRef(onDone)
@@ -92,7 +92,7 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
     // Browsers may block audio before the first click. In that case any click or
     // key press during the intro joins the sound at the matching moment.
     const trySound = () => {
-      if (!enabled || soundStarted.current) return
+      if (!enabled || soundStarted.current || document.hidden) return
       const elapsed = (performance.now() - startedAt.current) / 1000
       // The last argument stops two quick events from both starting the sound.
       const claim = () => !soundStarted.current && (soundStarted.current = true)
@@ -109,6 +109,11 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
     window.addEventListener('pointerup', trySound)
     window.addEventListener('click', trySound)
     window.addEventListener('keydown', trySound)
+    // Leaving the tab ends the intro sound, so it can never carry on elsewhere.
+    const onVisibility = () => {
+      if (document.hidden) stopSounds()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
     const timer = window.setTimeout(() => onDoneRef.current(), T.doneMs)
     return () => {
       active = false
@@ -119,8 +124,11 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
       window.removeEventListener('pointerup', trySound)
       window.removeEventListener('click', trySound)
       window.removeEventListener('keydown', trySound)
+      document.removeEventListener('visibilitychange', onVisibility)
+      // Nothing from the intro may be left waiting once it is over.
+      stopSounds()
     }
-  }, [enabled, playSoundIfAllowed])
+  }, [enabled, playSoundIfAllowed, stopSounds])
 
   return (
     <div
