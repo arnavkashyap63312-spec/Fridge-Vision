@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Volume2 } from 'lucide-react'
 import { useSoundEffects } from '../context/useSoundEffects'
 import { INTRO_TIMELINE as T } from '../utils/introTimeline'
-import { INTRO_STACKED, INTRO_WIDE, LEAF_PATH, LEAF_VEIN, type LeafVariant } from './introArt'
+import { INTRO_STACKED, INTRO_WIDE, LEAF_PATH, LEAF_VEIN, type LeafVariant, type Plant } from './introArt'
 
 const STACKED_QUERY = '(max-aspect-ratio: 1/1)'
 const LEAF_STOPS: Record<LeafVariant, [number, number]> = {
@@ -23,27 +24,81 @@ function useStackedLayout() {
   return stacked
 }
 
+function PlantArt({ plant }: { plant: Plant }) {
+  return (
+    <>
+      {plant.strokes.map((stroke) => (
+        <g key={stroke.id} mask={`url(#fv-intro-mask-${stroke.id})`}>
+          <g style={{ fill: stroke.kind === 'letter' ? 'var(--fv-vine)' : 'var(--fv-bough)' }}>
+            <path d={stroke.body} />
+            <circle cx={stroke.start[0]} cy={stroke.start[1]} r={stroke.startRadius} />
+            <circle cx={stroke.end[0]} cy={stroke.end[1]} r={stroke.endRadius} />
+          </g>
+          <path d={stroke.d} stroke="#E2E7D8" strokeOpacity="0.26" strokeWidth={stroke.width * 0.14} strokeLinecap="round" />
+        </g>
+      ))}
+      {plant.leaves.map((leaf) => (
+        <g key={leaf.id} transform={`translate(${leaf.x} ${leaf.y}) rotate(${leaf.rotate}) scale(${leaf.scale})`}>
+          <g className="fv-intro-leaf" style={{ '--delay': `${leaf.delay}s` } as CSSProperties}>
+            <path d={LEAF_PATH} fill={`url(#fv-intro-leaf-${leaf.variant})`} />
+            <path d={LEAF_VEIN} stroke="#E8ECE1" strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" />
+          </g>
+        </g>
+      ))}
+      {plant.olives.map((olive) => (
+        <g key={olive.id} className="fv-intro-olive" style={{ '--delay': `${olive.delay}s` } as CSSProperties}>
+          <circle cx={olive.x} cy={olive.y} r={olive.r} style={{ fill: 'var(--fv-bough)' }} />
+          <circle cx={olive.x - 1.4} cy={olive.y - 1.6} r={olive.r * 0.28} fill="#EEF1E8" fillOpacity="0.65" />
+        </g>
+      ))}
+    </>
+  )
+}
+
 export default function IntroAnimation({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation()
-  const { playSoundIfAllowed } = useSoundEffects()
+  const { enabled, playSoundIfAllowed } = useSoundEffects()
   const stacked = useStackedLayout()
   const art = stacked ? INTRO_STACKED : INTRO_WIDE
   const onDoneRef = useRef(onDone)
-  const soundRequested = useRef(false)
+  const [soundBlocked, setSoundBlocked] = useState(false)
+  const startedAt = useRef(0)
+  const soundStarted = useRef(false)
 
   useEffect(() => {
     onDoneRef.current = onDone
   }, [onDone])
 
   useEffect(() => {
-    // Browsers may block audio before the first click; the intro then plays silently.
-    if (!soundRequested.current) {
-      soundRequested.current = true
-      playSoundIfAllowed('intro')
+    if (!startedAt.current) startedAt.current = performance.now()
+    let active = true
+    // Browsers may block audio before the first click. In that case any click or
+    // key press during the intro joins the sound at the matching moment.
+    const trySound = () => {
+      if (!enabled || soundStarted.current) return
+      const elapsed = (performance.now() - startedAt.current) / 1000
+      void playSoundIfAllowed('intro', elapsed < 0.15 ? 0 : elapsed).then((played) => {
+        if (played) soundStarted.current = true
+        if (active) setSoundBlocked(!soundStarted.current)
+      })
     }
+    // Deferred so React's development double-mount cannot start the sound twice.
+    const first = window.setTimeout(trySound, 0)
+    const hint = window.setTimeout(() => {
+      if (active && enabled && !soundStarted.current) setSoundBlocked(true)
+    }, 400)
+    window.addEventListener('pointerdown', trySound)
+    window.addEventListener('keydown', trySound)
     const timer = window.setTimeout(() => onDoneRef.current(), T.doneMs)
-    return () => window.clearTimeout(timer)
-  }, [playSoundIfAllowed])
+    return () => {
+      active = false
+      window.clearTimeout(first)
+      window.clearTimeout(hint)
+      window.clearTimeout(timer)
+      window.removeEventListener('pointerdown', trySound)
+      window.removeEventListener('keydown', trySound)
+    }
+  }, [enabled, playSoundIfAllowed])
 
   return (
     <div
@@ -55,7 +110,7 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
     >
       <div className="flex h-[100dvh] w-full items-center justify-center px-3 sm:px-6">
         <div
-          className="fv-intro-drop flex w-full flex-col items-center"
+          className="flex w-full flex-col items-center"
           style={{ '--drop-delay': `${T.dropAt}s`, '--drop-duration': `${T.dropDuration}s` } as CSSProperties}
         >
           <svg
@@ -71,7 +126,7 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
                   <stop offset="100%" style={{ stopColor: 'var(--fv-leaf-tip)' }} stopOpacity={LEAF_STOPS[variant][1]} />
                 </linearGradient>
               ))}
-              {art.strokes.map((stroke) => (
+              {[...art.tree.strokes, ...art.branch.strokes].map((stroke) => (
                 <mask key={stroke.id} id={`fv-intro-mask-${stroke.id}`} maskUnits="userSpaceOnUse" {...stroke.bounds}>
                   <path
                     className="fv-intro-grow"
@@ -87,48 +142,29 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
               ))}
             </defs>
 
-            {art.strokes.map((stroke) => (
-              <g key={stroke.id} mask={`url(#fv-intro-mask-${stroke.id})`}>
-                <g style={{ fill: stroke.kind === 'letter' ? 'var(--fv-vine)' : 'var(--fv-bough)' }}>
-                  <path d={stroke.body} />
-                  <circle cx={stroke.start[0]} cy={stroke.start[1]} r={stroke.startRadius} />
-                  <circle cx={stroke.end[0]} cy={stroke.end[1]} r={stroke.endRadius} />
-                </g>
-                <path
-                  d={stroke.d}
-                  stroke="#E2E7D8"
-                  strokeOpacity="0.28"
-                  strokeWidth={stroke.width * 0.16}
-                  strokeLinecap="round"
-                />
-              </g>
-            ))}
-
-            {art.leaves.map((leaf) => (
-              <g key={leaf.id} transform={`translate(${leaf.x} ${leaf.y}) rotate(${leaf.rotate}) scale(${leaf.scale})`}>
-                <g className="fv-intro-leaf" style={{ '--delay': `${leaf.delay}s` } as CSSProperties}>
-                  <path d={LEAF_PATH} fill={`url(#fv-intro-leaf-${leaf.variant})`} />
-                  <path d={LEAF_VEIN} stroke="#E8ECE1" strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" />
-                </g>
-              </g>
-            ))}
-
-            {art.olives.map((olive) => (
-              <g key={olive.id} className="fv-intro-olive" style={{ '--delay': `${olive.delay}s` } as CSSProperties}>
-                <circle cx={olive.x} cy={olive.y} r={olive.r} style={{ fill: 'var(--fv-bough)' }} />
-                <circle cx={olive.x - 1.4} cy={olive.y - 1.6} r={olive.r * 0.28} fill="#EEF1E8" fillOpacity="0.65" />
-              </g>
-            ))}
+            <g className="fv-intro-tree">
+              <PlantArt plant={art.tree} />
+            </g>
+            <g className="fv-intro-branch" style={{ transformOrigin: `${art.pivot[0]}px ${art.pivot[1]}px` }}>
+              <PlantArt plant={art.branch} />
+            </g>
           </svg>
 
+          <div className="fv-intro-drop">
           <p
             className="fv-intro-quote max-w-2xl px-4 text-center font-display text-[19px] leading-snug text-navy sm:text-[26px] dark:text-ink"
             style={{ '--delay': `${T.quoteAt}s` } as CSSProperties}
           >
             {t('intro.quote')}
           </p>
+          </div>
         </div>
       </div>
+      {soundBlocked && (
+        <span className="absolute bottom-5 right-5 text-muted opacity-70" aria-hidden="true">
+          <Volume2 size={22} />
+        </span>
+      )}
     </div>
   )
 }

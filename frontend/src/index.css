@@ -480,13 +480,13 @@ textarea {
 
 .fv-intro-art {
   display: block;
-  width: min(100%, 940px, 130vh);
+  width: min(100%, 940px, 135vh);
   height: auto;
   overflow: visible;
 }
 
 .fv-intro-art-stacked {
-  width: min(100%, 520px, 68vh);
+  width: min(100%, 520px, 62vh);
 }
 
 /* Branches, leaves and quote share one wrapper so they fall as one piece. */
@@ -503,6 +503,27 @@ textarea {
     transform: translate3d(0, calc(100vh + 120px), 0);
     transform: translate3d(0, calc(100dvh + 120px), 0);
   }
+}
+
+/* The lettered branch cracks, sags from the trunk, then tumbles away. */
+.fv-intro-branch {
+  transform-box: view-box;
+  animation: fv-intro-snap var(--drop-duration, 1.05s) linear var(--drop-delay, 4.6s) both;
+}
+
+@keyframes fv-intro-snap {
+  0% { transform: translate(0, 0) rotate(0deg); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  22% { transform: translate(0, 4px) rotate(4deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.65); }
+  100% { transform: translate(40px, 1300px) rotate(19deg); }
+}
+
+.fv-intro-tree {
+  animation: fv-intro-tree-out 0.55s ease-in calc(var(--drop-delay, 4.6s) + 0.55s) both;
+}
+
+@keyframes fv-intro-tree-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 /* Each vine is revealed along its centre line. */
@@ -1502,6 +1523,8 @@ textarea {
   .fv-intro-stage .fv-intro-leaf,
   .fv-intro-stage .fv-intro-olive,
   .fv-intro-stage .fv-intro-quote,
+  .fv-intro-stage .fv-intro-tree,
+  .fv-intro-stage .fv-intro-branch,
   .fv-intro-stage .fv-intro-drop {
     opacity: 1 !important;
     transform: none !important;

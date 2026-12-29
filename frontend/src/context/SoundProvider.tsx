@@ -109,7 +109,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     ensureAudio()
   }, [ensureAudio])
 
-  const playSound = useCallback((name: SoundName, allowWhenDisabled = false) => {
+  const playSound = useCallback((name: SoundName, allowWhenDisabled = false, skipSeconds = 0) => {
     if ((!enabledRef.current && !allowWhenDisabled) || mutedRef.current || !unlockedRef.current) return
     const context = contextRef.current
     const master = masterRef.current
@@ -125,23 +125,27 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       oldest?.stop()
       if (oldest) voicesRef.current.delete(oldest)
     }
-    const voice = synthesizeSound(context, master, name)
+    const voice = synthesizeSound(context, master, name, skipSeconds)
     voicesRef.current.add(voice)
     window.setTimeout(() => voicesRef.current.delete(voice), voice.durationMs ?? 950)
   }, [])
 
   /** Plays only if the browser already permits audio, so nothing is queued for later. */
-  const playSoundIfAllowed = useCallback((name: SoundName) => {
-    if (!enabledRef.current) return
+  const playSoundIfAllowed = useCallback(async (name: SoundName, skipSeconds = 0) => {
+    if (!enabledRef.current) return false
     const context = ensureAudio()
-    if (!context) return
+    if (!context) return false
     const requestedAt = performance.now()
-    void context.resume().then(() => {
-      // A resume that only succeeds after a later click would be out of sync.
-      if (context.state !== 'running' || performance.now() - requestedAt > 300) return
-      unlockedRef.current = true
-      playSound(name)
-    }).catch(() => undefined)
+    try {
+      await context.resume()
+    } catch {
+      return false
+    }
+    // A resume that only succeeds after a later click would be out of sync.
+    if (context.state !== 'running' || performance.now() - requestedAt > 300) return false
+    unlockedRef.current = true
+    playSound(name, false, skipSeconds)
+    return true
   }, [ensureAudio, playSound])
 
   useEffect(() => {

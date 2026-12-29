@@ -31,7 +31,7 @@ export const SOUND_PREVIEWS: { name: SoundName; label: string; detail: string }[
   { name: 'scanDone', label: 'Scan complete', detail: 'Three rising kalimba plucks' },
   { name: 'recipe', label: 'Generate recipes', detail: 'Irregular bubbles in a low pot' },
   { name: 'recipeDone', label: 'Recipes ready', detail: 'A cheerful four-note marimba phrase' },
-  { name: 'intro', label: 'Branch intro', detail: 'Wooden ticks, leaf plucks, a warm chime and a light rustle' },
+  { name: 'intro', label: 'Branch intro', detail: 'A growing creak, leaf plucks, a warm chime and a snapping branch' },
   { name: 'error', label: 'Error', detail: 'Two hollow, low wooden knocks' },
 ]
 
@@ -98,20 +98,23 @@ function makeTone(
 }
 
 /** Small procedural, non-stock kitchen and botanical sounds. */
-export function synthesizeSound(context: AudioContext, output: AudioNode, name: SoundName): Voice {
+export function synthesizeSound(context: AudioContext, output: AudioNode, name: SoundName, skip = 0): Voice {
   const now = context.currentTime + 0.008
   const pitch = 1 + (Math.random() - 0.5) * 0.045
   const gain = context.createGain()
-  gain.gain.value = 0.58
+  // The intro is layered from very soft parts, so it gets extra level.
+  gain.gain.value = name === 'intro' ? 4 : 0.58
   gain.connect(output)
   const sources: AudioScheduledSourceNode[] = []
   let duration = 0.14
   const tone = (offset: number, length: number, hz: number, to: number, amount: number, type: OscillatorType = 'sine') => {
-    sources.push(makeTone(context, gain, now + offset, length, hz * pitch, to * pitch, amount, type))
+    if (offset < skip) return
+    sources.push(makeTone(context, gain, now + offset - skip, length, hz * pitch, to * pitch, amount, type))
     duration = Math.max(duration, offset + length)
   }
   const noise = (offset: number, length: number, low: number, high: number, amount: number, filter: BiquadFilterType = 'bandpass') => {
-    sources.push(makeNoise(context, gain, now + offset, length, low * pitch, high * pitch, amount, filter))
+    if (offset < skip) return
+    sources.push(makeNoise(context, gain, now + offset - skip, length, low * pitch, high * pitch, amount, filter))
     duration = Math.max(duration, offset + length)
   }
 
@@ -255,13 +258,19 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
         tone(INTRO_CUES.quoteAt + at, len * 0.7, hz * 1.005, hz * 0.996, amount * 0.42, 'triangle')
       })
 
-      // Light leaf rustle as the whole plant drops away.
+      // Low creak while the trunk pushes up.
+      tone(0.05, 0.9, 74, 112, 0.05, 'triangle')
+      noise(0.05, 0.85, 180, 620, 0.035, 'bandpass')
+
+      // The branch cracks off, whooshes down and lands softly off screen.
       const drop = INTRO_CUES.dropAt
-      noise(drop, 0.72, 3200, 520, 0.055, 'bandpass')
-      noise(drop + 0.07, 0.58, 5200, 1100, 0.03, 'highpass')
-      noise(drop + 0.28, 0.42, 1800, 650, 0.028, 'bandpass')
-      tone(drop, 0.55, 92, 58, 0.036, 'sine')
-      duration = drop + 0.72
+      noise(drop, 0.05, 2600, 900, 0.22, 'bandpass')
+      tone(drop, 0.09, 420, 130, 0.12, 'square')
+      noise(drop + 0.09, 0.04, 3400, 1400, 0.13, 'highpass')
+      noise(drop + 0.2, 0.75, 3200, 420, 0.09, 'bandpass')
+      noise(drop + 0.27, 0.6, 5200, 1100, 0.04, 'highpass')
+      tone(drop + 0.85, 0.28, 92, 46, 0.11, 'sine')
+      duration = drop + 1.15
       break
     }
     case 'error':

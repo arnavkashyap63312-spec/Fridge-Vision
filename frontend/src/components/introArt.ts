@@ -1,6 +1,6 @@
 /**
- * Artwork for the opening intro: "Fridge Vision" written in vines and cradled by
- * two olive branches (the same framing as the app logo).
+ * Artwork for the opening intro: an olive tree grows a branch, the branch sprouts
+ * "Fridge Vision", then it snaps off and falls while the tree stays behind.
  * Letters are drawn as centre lines, baseline at y = 0, then given a tapered body.
  */
 import { INTRO_TIMELINE as T } from '../utils/introTimeline'
@@ -9,7 +9,7 @@ export type LeafVariant = 'deep' | 'sage' | 'mist'
 
 export interface Stroke {
   id: string
-  kind: 'letter' | 'bough' | 'twig'
+  kind: 'letter' | 'bough' | 'trunk'
   d: string
   body: string
   width: number
@@ -40,11 +40,19 @@ export interface Olive {
   delay: number
 }
 
-export interface IntroArt {
-  viewBox: string
+export interface Plant {
   strokes: Stroke[]
   leaves: Leaf[]
   olives: Olive[]
+}
+
+export interface IntroArt {
+  viewBox: string
+  tree: Plant
+  /** Everything that snaps off: the lettered branch(es). */
+  branch: Plant
+  /** Where the branch breaks away from the trunk. */
+  pivot: [number, number]
 }
 
 type Point = [number, number]
@@ -210,37 +218,127 @@ function makeStroke(
 
 const VARIANTS: LeafVariant[] = ['deep', 'sage', 'mist']
 
+const headingAt = (points: Point[], index: number) => {
+  const [px, py] = points[Math.max(0, index - 2)]
+  const [qx, qy] = points[Math.min(points.length - 1, index + 2)]
+  return (Math.atan2(qy - py, qx - px) * 180) / Math.PI
+}
+
+/** A limb of the tree with leaves along its outer half. */
+function addLimb(plant: Plant, id: string, d: string, from: number, delay: number) {
+  plant.strokes.push(makeStroke(id, 'trunk', d, from, 2, delay, 0.6))
+  const points = sample(d, 30)
+  const nodes = 6
+  for (let i = 0; i < nodes; i += 1) {
+    const ratio = 0.3 + (i / (nodes - 1)) * 0.7
+    const index = Math.round(ratio * (points.length - 1))
+    const [x, y] = points[index]
+    const heading = headingAt(points, index)
+    const at = delay + ratio * 0.6
+    for (const side of [-1, 1]) {
+      plant.leaves.push({
+        id: `${id}-${i}-${side}`, x, y, rotate: heading + side * 48,
+        scale: 0.62 - ratio * 0.18, variant: VARIANTS[(i + side + 1) % 3], delay: at + (side + 1) * 0.04,
+      })
+    }
+    // A few broad, faint leaves give the crown some depth.
+    if (i % 2 === 1) {
+      plant.leaves.push({ id: `${id}-${i}-mist`, x, y, rotate: heading - 100 + i * 37, scale: 0.98, variant: 'mist', delay: at + 0.15 })
+    }
+    if (i === 3) plant.olives.push({ id: `${id}-olive`, x: x + 4, y: y + 9, r: 4.6, delay: at + 0.35 })
+  }
+  const [tx, ty] = points[points.length - 1]
+  plant.leaves.push({
+    id: `${id}-tip`, x: tx, y: ty, rotate: headingAt(points, points.length - 1),
+    scale: 0.34, variant: 'sage', delay: delay + 0.7,
+  })
+}
+
 function build(stacked: boolean): IntroArt {
-  const strokes: Stroke[] = []
-  const leaves: Leaf[] = []
-  const olives: Olive[] = []
+  const tree: Plant = { strokes: [], leaves: [], olives: [] }
+  const branch: Plant = { strokes: [], leaves: [], olives: [] }
 
   const first = wordWidth('Fridge')
   const second = wordWidth('Vision')
   const total = stacked ? Math.max(first, second) : first + SPACE + second
   const lineGap = stacked ? 148 : 0
-  const placements = [
+  const trunkX = stacked ? -58 : -100
+  const ground = lineGap + 168
+
+  // Trunk, then the crown.
+  const trunk = `M${trunkX - 6} ${ground}C${trunkX + 10} ${ground - 55} ${trunkX - 16} ${ground - 105} ${trunkX} ${ground - 158}`
+    + (stacked ? `C${trunkX + 12} ${ground - 210} ${trunkX - 12} ${ground - 262} ${trunkX} ${ground - 310}` : '')
+    + `C${trunkX + 12} -35 ${trunkX - 10} -80 ${trunkX + 4} -122`
+  tree.strokes.push(makeStroke('trunk', 'trunk', trunk, 32, 8, T.trunkStart, T.trunkDuration))
+  const x = trunkX
+  const reach = stacked ? 0.62 : 1
+  addLimb(tree, 'limb-a', `M${x + 2} -48C${x - 30 * reach} -62 ${x - 55 * reach} -68 ${x - 88 * reach} -100`, 9, 0.55)
+  addLimb(tree, 'limb-b', `M${x + 1} -84C${x + 14} -120 ${x + 48} -140 ${x + 92} -143`, 8, 0.7)
+  addLimb(tree, 'limb-c', `M${x + 3} -118C${x - 8} -140 ${x - 36 * reach} -156 ${x - 46 * reach} -184`, 7, 0.85)
+  addLimb(tree, 'limb-d', `M${x + 3} -118C${x + 12} -145 ${x + 26} -166 ${x + 58} -186`, 7, 0.95)
+  // Grass tufts at the foot of the tree.
+  ;[-168, -146, -118, -64, -34, -14].forEach((angle, i) => {
+    tree.leaves.push({
+      id: `grass-${i}`, x: trunkX - 6 + (i < 3 ? -10 : 10), y: ground, rotate: angle,
+      scale: 0.32 + (i % 3) * 0.05, variant: VARIANTS[i % 3], delay: 0.15 + i * 0.05,
+    })
+  })
+
+  const lines = [
     { word: 'Fridge', x: stacked ? (total - first) / 2 : 0, y: 0 },
     { word: 'Vision', x: stacked ? (total - second) / 2 : first + SPACE, y: lineGap },
   ]
 
-  // Letters grow one after another, left to right.
+  // The branch reaches out from the trunk; letters sprout as its tip passes them.
+  const growBranch = (id: string, y: number, end: number, delay: number) => {
+    const start = trunkX + 2
+    const span = end - start
+    const at = (ratio: number, dy: number) => `${round(start + span * ratio)} ${round(y + dy)}`
+    const d = `M${at(0, 22)}C${at(0.07, 6)} ${at(0.12, 3)} ${at(0.22, 3)}`
+      + `C${at(0.36, 3)} ${at(0.45, 7)} ${at(0.6, 4)}`
+      + `C${at(0.75, 1)} ${at(0.9, 8)} ${at(1, -8)}`
+    branch.strokes.push(makeStroke(id, 'bough', d, 16, 3.5, delay, T.branchDuration))
+    const reachedAt = (px: number) => delay + ((px - start) / span) * T.branchDuration * 0.9
+    const points = sample(d, 30)
+    const [tx, ty] = points[points.length - 1]
+    for (const [i, turn] of [-48, 30].entries()) {
+      branch.leaves.push({
+        id: `${id}-tip${i}`, x: tx, y: ty, rotate: turn, scale: 0.34 - i * 0.06,
+        variant: VARIANTS[i], delay: delay + T.branchDuration,
+      })
+    }
+    // Small leaves hang underneath, away from the letters.
+    for (let i = 0; i < (stacked ? 5 : 8); i += 1) {
+      const index = Math.round(((i + 1) / (stacked ? 6 : 9)) * (points.length - 1))
+      const [px, py] = points[index]
+      branch.leaves.push({
+        id: `${id}-under${i}`, x: px, y: py + 3, rotate: i % 2 ? 42 : 138, scale: 0.24,
+        variant: VARIANTS[i % 3], delay: reachedAt(px) + 0.3,
+      })
+    }
+    return reachedAt
+  }
+
+  const single = stacked ? null : growBranch('branch', 0, total + 34, T.branchStart)
+
   let letter = 0
-  for (const { word, x, y } of placements) {
-    let cursor = x
+  lines.forEach(({ word, x: left, y }, line) => {
+    const reachedAt = single
+      ?? growBranch(`branch-${line}`, y, left + wordWidth(word) + 26, T.branchStart + line * 0.35)
+    let cursor = left
     for (const ch of word) {
       const glyph = GLYPHS[ch]
-      const delay = T.letterStart + (letter / 11) * T.letterSpread
+      const delay = reachedAt(cursor) + 0.12
       glyph.strokes.forEach((stroke, s) => {
-        strokes.push(makeStroke(
+        branch.strokes.push(makeStroke(
           `l${letter}-${s}`, 'letter', shift(stroke.d, cursor, y),
           stroke.from ?? 9, stroke.to ?? 6, delay + s * T.strokeStagger, T.letterDuration,
         ))
       })
       glyph.sprouts?.forEach(([sx, sy, angle, scale], s) => {
         const at = delay + T.letterDuration + s * 0.08
-        leaves.push({ id: `s${letter}-${s}`, x: cursor + sx, y: y + sy, rotate: angle, scale, variant: 'deep', delay: at })
-        leaves.push({
+        branch.leaves.push({ id: `s${letter}-${s}`, x: cursor + sx, y: y + sy, rotate: angle, scale, variant: 'deep', delay: at })
+        branch.leaves.push({
           id: `s${letter}-${s}b`, x: cursor + sx, y: y + sy, rotate: angle + (angle < -90 ? 52 : -52),
           scale: scale * 0.72, variant: 'sage', delay: at + 0.07,
         })
@@ -248,73 +346,31 @@ function build(stacked: boolean): IntroArt {
       cursor += glyph.advance + LETTER_GAP
       letter += 1
     }
-  }
+  })
 
-  // Two olive branches start under the word and curl up around its ends.
-  const mid = total / 2
-  const base = lineGap + (stacked ? 66 : 62)
-  const reach = total / 2 + (stacked ? 26 : 52)
-  for (const side of [-1, 1] as const) {
-    const at = (dx: number, dy: number) => `${round(mid + side * dx)} ${round(base + dy)}`
-    const d = `M${at(-1, 1)}C${at(reach * 0.34, 16)} ${at(reach * 0.66, -4)} ${at(reach * 0.84, -18)}`
-      + `C${at(reach * 1.04, -36)} ${at(reach * 1.1, -76)} ${at(reach * 1.02, -108)}`
-    const name = side < 0 ? 'left' : 'right'
-    strokes.push(makeStroke(`bough-${name}`, 'bough', d, 7.5, 1.6, T.boughStart, T.boughDuration))
-
-    const points = sample(d, 60)
-    const nodes = stacked ? 9 : 13
-    for (let i = 0; i < nodes; i += 1) {
-      const ratio = 0.14 + (i / (nodes - 1)) * 0.85
-      const index = Math.min(points.length - 2, Math.round(ratio * (points.length - 1)))
-      const [px, py] = points[index]
-      const [qx, qy] = points[index + 1]
-      const heading = (Math.atan2(qy - py, qx - px) * 180) / Math.PI
-      const delay = T.boughStart + ratio * T.boughDuration * 0.95 + 0.12
-      const size = (0.44 - ratio * 0.16) * (stacked ? 0.9 : 1)
-      // "Outer" points away from the lettering, "inner" leans back toward it.
-      const outer = heading + side * 40
-      const inner = heading - side * 40
-      leaves.push({
-        id: `${name}-o${i}`, x: px, y: py, rotate: outer, scale: size,
-        variant: VARIANTS[i % 3], delay,
-      })
-      // Inner leaves stay small under the word so they never cover a letter.
-      leaves.push({
-        id: `${name}-i${i}`, x: px, y: py, rotate: inner, scale: size * (ratio < 0.66 ? 0.5 : 0.7),
-        variant: VARIANTS[(i + 1) % 3], delay: delay + 0.08,
-      })
-      if (i === 3 || i === 8) {
-        olives.push({ id: `${name}-olive${i}`, x: px + side * 5, y: py + 9, r: 4.6, delay: delay + 0.3 })
-      }
-    }
-    const [tx, ty] = points[points.length - 1]
-    const [ux, uy] = points[points.length - 4]
-    leaves.push({
-      id: `${name}-tip`, x: tx, y: ty, rotate: (Math.atan2(ty - uy, tx - ux) * 180) / Math.PI,
-      scale: 0.3, variant: 'sage', delay: T.boughStart + T.boughDuration + 0.1,
-    })
-  }
-
-  const padX = stacked ? 76 : 96
-  const top = -138
-  const height = base + 62 - top
+  const left = trunkX - (stacked ? 88 : 135)
+  const right = total + (stacked ? 70 : 78)
+  const top = -218
   return {
-    viewBox: `${-padX} ${top} ${round(total + padX * 2)} ${height}`,
-    strokes,
-    leaves,
-    olives,
+    viewBox: `${left} ${top} ${round(right - left)} ${ground + 14 - top}`,
+    tree,
+    branch,
+    pivot: [trunkX, stacked ? lineGap / 2 : 8],
   }
 }
 
 export const INTRO_WIDE = build(false)
 export const INTRO_STACKED = build(true)
 
+const ALL_STROKES = [...INTRO_WIDE.tree.strokes, ...INTRO_WIDE.branch.strokes]
+const ALL_LEAVES = [...INTRO_WIDE.tree.leaves, ...INTRO_WIDE.branch.leaves]
+
 export const INTRO_CUES = {
-  stems: INTRO_WIDE.strokes
-    .map((stroke) => ({ time: stroke.delay, weight: stroke.width / 10, duration: stroke.duration }))
+  stems: ALL_STROKES
+    .map((stroke) => ({ time: stroke.delay, weight: stroke.width / 16, duration: stroke.duration }))
     .sort((a, b) => a.time - b.time),
-  twigs: INTRO_WIDE.olives.map((olive) => ({ time: olive.delay, weight: 0.8 })).sort((a, b) => a.time - b.time),
-  leaves: INTRO_WIDE.leaves
+  twigs: INTRO_WIDE.tree.olives.map((olive) => ({ time: olive.delay, weight: 0.8 })).sort((a, b) => a.time - b.time),
+  leaves: ALL_LEAVES
     .map((leaf) => ({ time: leaf.delay, scale: leaf.scale }))
     .sort((a, b) => a.time - b.time),
   quoteAt: T.quoteAt,
