@@ -169,7 +169,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
     <div
       role="dialog"
       aria-modal="true"
-      className={`fv-modal-overlay fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
+      className={`fv-modal-overlay fv-safe-pad fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !saving) dismiss()
       }}

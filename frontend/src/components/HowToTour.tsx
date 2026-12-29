@@ -104,7 +104,7 @@ export default function HowToTour({
       }}
     >
       <div
-        className="flex min-h-full items-center justify-center p-3 sm:p-4"
+        className="fv-safe-pad-sm flex min-h-full items-center justify-center"
         onClick={(event) => {
           if (event.target === event.currentTarget) finish()
         }}

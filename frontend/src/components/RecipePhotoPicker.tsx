@@ -96,7 +96,7 @@ export default function RecipePhotoPicker({
       role="dialog"
       aria-modal="true"
       aria-label={t('recipePhoto.dialogAria')}
-      className={`fv-modal-overlay fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
+      className={`fv-modal-overlay fv-safe-pad fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) dismiss()
       }}

@@ -1,10 +1,10 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 export const inputClassName =
-  'w-full rounded-[12px] border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted transition-colors focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15 disabled:opacity-50'
+  'w-full max-md:min-h-11 rounded-[12px] border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted transition-colors focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15 disabled:opacity-50'
 
 export const selectClassName =
-  'w-full rounded-[12px] border border-line bg-surface px-3 py-2.5 text-sm text-ink transition-colors focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15 disabled:opacity-50'
+  'w-full max-md:min-h-11 rounded-[12px] border border-line bg-surface px-3 py-2.5 text-sm text-ink transition-colors focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15 disabled:opacity-50'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'forest'
 export type ButtonSize = 'sm' | 'md'
@@ -43,7 +43,7 @@ export function Button({
     <button
       type={type}
       className={[
-        'inline-flex items-center justify-center font-medium transition-colors cursor-pointer whitespace-nowrap disabled:cursor-not-allowed',
+        'inline-flex max-md:min-h-11 touch-manipulation items-center justify-center font-medium transition-colors cursor-pointer whitespace-nowrap disabled:cursor-not-allowed',
         BUTTON_VARIANTS[variant],
         BUTTON_SIZES[size],
         className,
@@ -106,7 +106,7 @@ export function Switch({ checked, onChange, label, soundToggle = false }: Switch
       data-sound={soundToggle ? 'soundToggle' : undefined}
       onClick={onChange}
       className={[
-        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-200',
+        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer touch-manipulation items-center rounded-full border transition-colors duration-200 after:absolute after:-inset-2.5 after:content-['']",
         checked
           ? 'bg-primary border-primary'
           : 'bg-surface-subtle border-line-strong',

@@ -503,7 +503,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
                 aria-pressed={active}
                 onClick={() => setSelectedBucket(active ? null : bucket)}
                 className={[
-                  'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                  'inline-flex max-md:min-h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
                   active ? meta.chipActiveClass : meta.chipClass,
                 ].join(' ')}
               >
@@ -520,7 +520,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
             <button
               type="button"
               onClick={() => setSelectedBucket(null)}
-              className="cursor-pointer px-2 py-1.5 text-xs font-medium text-navy hover:underline"
+              className="inline-flex max-md:min-h-11 cursor-pointer items-center px-2 py-1.5 text-xs font-medium text-navy hover:underline"
             >
               {t('inventory.clear')}
             </button>
@@ -542,14 +542,14 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('inventory.searchPlaceholder')}
               aria-label={t('inventory.searchInventory')}
-              className="w-full rounded-[12px] border border-line bg-surface py-2.5 pl-10 pr-9 text-sm text-ink placeholder:text-muted transition-colors focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+              className="max-md:min-h-11 w-full rounded-[12px] border border-line bg-surface py-2.5 pl-10 pr-9 text-sm text-ink placeholder:text-muted transition-colors focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label={t('inventory.clearSearch')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-muted hover:text-ink"
+                className="absolute right-1 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted hover:text-ink"
               >
                 <X size={15} />
               </button>

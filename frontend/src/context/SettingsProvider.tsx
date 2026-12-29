@@ -44,6 +44,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
     localStorage.setItem('fv_theme_mode', theme)
     localStorage.setItem('fv_dark_mode', String(darkMode))
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]')
+    themeColorMeta?.setAttribute('content', darkMode ? '#171B18' : '#F7F4ED')
   }, [theme, darkMode])
 
   const setTheme = (val: ThemeMode) => setThemeState(val)

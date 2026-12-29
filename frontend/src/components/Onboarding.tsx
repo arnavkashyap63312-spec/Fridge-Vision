@@ -493,17 +493,17 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
 
   return (
     <div className="fv-onboarding flex min-h-[100dvh] flex-col overflow-x-hidden bg-bg text-ink transition-colors duration-200">
-      <header className="fv-onboarding-header mx-auto flex w-full max-w-5xl shrink-0 items-center justify-between gap-3 px-5 py-3 sm:px-8 sm:py-4">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] bg-primary text-primary-ink">
+      <header className="fv-onboarding-header fv-onboarding-x mx-auto flex w-full max-w-5xl shrink-0 items-center justify-between gap-2 pb-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] sm:gap-3 sm:pb-4 sm:pt-[max(1rem,env(safe-area-inset-top,0px))]">
+        <div className="flex shrink-0 items-center gap-2.5">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-primary text-primary-ink">
             <BrandMark className="h-8 w-8" />
           </span>
-          <span className="text-[15px] font-semibold tracking-tight text-navy">
+          <span className="hidden text-[15px] font-semibold tracking-tight text-navy sm:inline">
             Fridge Vision
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           <select
             value={i18n.language}
             onChange={(e) => {
@@ -511,7 +511,7 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
               localStorage.setItem('fv_language', e.target.value)
             }}
             aria-label={t('onboarding.language')}
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-3 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-3 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
           >
             {SUPPORTED_LANGUAGES.map((lang) => (
               <option key={lang.code} value={lang.code}>{lang.native}</option>
@@ -521,17 +521,19 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
             type="button"
             data-sound="none"
             onClick={onWatchTour}
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+            aria-label={t('onboarding.watchTour')}
+            title={t('onboarding.watchTour')}
+            className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
           >
             <Play size={14} fill="currentColor" />
-            {t('onboarding.watchTour')}
+            <span className="hidden sm:inline">{t('onboarding.watchTour')}</span>
           </button>
           {step < FINAL_STEP ? (
             <button
               type="button"
               data-sound="none"
               onClick={() => onComplete('inventory')}
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-5 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-medium text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:px-5"
             >
               {t('onboarding.skip')}
             </button>
@@ -539,7 +541,7 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
         </div>
       </header>
 
-      <main className="fv-onboarding-main mx-auto flex min-h-0 w-full max-w-5xl flex-1 items-center justify-center px-5 pb-3 pt-1 sm:px-8 sm:pb-4 sm:pt-2">
+      <main className="fv-onboarding-main fv-onboarding-x mx-auto flex min-h-0 w-full max-w-5xl flex-1 items-center justify-center pb-3 pt-1 sm:pb-4 sm:pt-2">
         {step === 0 ? (
           <div
             key="welcome"
@@ -686,7 +688,7 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
         )}
       </main>
 
-      <footer className="fv-onboarding-footer mx-auto grid w-full max-w-5xl shrink-0 grid-cols-3 items-center gap-2 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-2 sm:px-8">
+      <footer className="fv-onboarding-footer fv-onboarding-x mx-auto grid w-full max-w-5xl shrink-0 grid-cols-3 items-center gap-2 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-2">
         <div className="justify-self-start">
           {step > 0 ? (
             <Button variant="ghost" onClick={goBack}>

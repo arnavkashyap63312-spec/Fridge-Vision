@@ -230,6 +230,8 @@ html {
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 220ms ease, color 220ms ease;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
@@ -240,6 +242,12 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 220ms ease, color 220ms ease;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+#root {
+  min-height: 100%;
 }
 
 /* Native dialogs */
@@ -620,7 +628,7 @@ textarea {
 }
 @media (max-height: 700px) {
   .fv-onboarding-header {
-    padding-top: 0.65rem;
+    padding-top: max(0.65rem, env(safe-area-inset-top, 0px));
     padding-bottom: 0.35rem;
   }
   .fv-onboarding-main {
@@ -650,7 +658,7 @@ textarea {
 }
 @media (max-height: 560px) {
   .fv-onboarding-header {
-    padding-top: 0.4rem;
+    padding-top: max(0.4rem, env(safe-area-inset-top, 0px));
     padding-bottom: 0.25rem;
   }
   .fv-onboarding-footer {
@@ -1708,6 +1716,100 @@ textarea {
   .fv-steam {
     opacity: 0.55 !important;
     transform: none !important;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Installable app / phone safe-area layout
+   ───────────────────────────────────────────────────────────── */
+
+.fv-safe-x {
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+@media (min-width: 640px) {
+  .fv-safe-x {
+    padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+@media (min-width: 768px) {
+  .fv-safe-x {
+    padding-left: max(2rem, env(safe-area-inset-left, 0px));
+    padding-right: max(2rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+.fv-main {
+  padding-top: 1.25rem;
+  padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  .fv-main {
+    padding-top: calc(7rem + env(safe-area-inset-top, 0px));
+    padding-bottom: 4rem;
+  }
+}
+
+.fv-mobile-nav {
+  left: calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
+  bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  width: min(
+    calc(100% - 0.75rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)),
+    32rem
+  );
+  transform: translateX(-50%);
+}
+
+.fv-onboarding-x {
+  padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+}
+
+@media (min-width: 640px) {
+  .fv-onboarding-x {
+    padding-left: max(2rem, env(safe-area-inset-left, 0px));
+    padding-right: max(2rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+.fv-safe-pad {
+  padding-top: max(1rem, env(safe-area-inset-top, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+}
+
+.fv-safe-pad-sm {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+}
+
+.fv-tour-pad {
+  padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+  padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
+}
+
+@media (min-width: 640px) {
+  .fv-safe-pad-sm {
+    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  }
+
+  .fv-tour-pad {
+    padding-top: max(1.5rem, env(safe-area-inset-top, 0px));
+    padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
+    padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
   }
 }
 

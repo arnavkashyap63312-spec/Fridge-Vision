@@ -46,7 +46,7 @@ export default function ConfirmDialog({
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
-      className={`fv-modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
+      className={`fv-modal-overlay fv-safe-pad fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) dismiss()
       }}

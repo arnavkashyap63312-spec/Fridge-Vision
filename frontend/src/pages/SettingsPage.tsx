@@ -10,6 +10,7 @@ import { resetAllHowTos, SETTINGS_HOWTO_STORAGE_KEY } from '../utils/howTo'
 import { Card, Button, Switch } from '../components/ui'
 import HowToHelpButton from '../components/HowToHelpButton'
 import SettingsHowToTour from '../components/SettingsHowTo'
+import InstallAppCard from '../components/InstallAppCard'
 import type { ThemeMode } from '../context/context'
 import { useTranslation } from 'react-i18next'
 import { SUPPORTED_LANGUAGES } from '../i18n'
@@ -107,7 +108,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
                     aria-checked={active}
                     onClick={() => setTheme(id)}
                     className={[
-                      'inline-flex items-center justify-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                      'inline-flex max-md:min-h-11 items-center justify-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
                       active
                         ? 'bg-primary text-primary-ink shadow-[var(--shadow-card)]'
                         : 'text-muted hover:text-ink',
@@ -142,7 +143,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
                 localStorage.setItem('fv_language', next)
               }}
               aria-label={t('settings.languageLabel')}
-              className="rounded-[12px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+              className="max-md:min-h-11 rounded-[12px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
             >
               {SUPPORTED_LANGUAGES.map((lang) => (
                 <option key={lang.code} value={lang.code}>
@@ -153,6 +154,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
           </div>
         </Card>
       </section>
+      <InstallAppCard />
       <section className="space-y-2">
         <h2 className="px-1 text-[13px] font-semibold text-muted">{t('settings.sounds')}</h2>
         <Card className="divide-y divide-line overflow-hidden">
@@ -177,7 +179,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
               value={soundVolume}
               disabled={!soundsEnabled}
               onChange={(event) => setSoundVolume(Number(event.target.value))}
-              className="h-2 min-w-0 flex-1 accent-[var(--color-forest)] disabled:opacity-40"
+              className="h-11 min-w-0 flex-1 accent-[var(--color-forest)] disabled:opacity-40 sm:h-2"
             />
             <span className="w-9 text-right text-xs tabular-nums text-muted">{Math.round(soundVolume * 100)}%</span>
           </label>
@@ -260,7 +262,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
                 data-sound="tap"
                 disabled={allEnabled}
                 onClick={() => setAllCategoriesEnabled([...CATEGORIES], true)}
-                className="font-medium text-navy hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
+                className="inline-flex max-md:min-h-11 min-w-11 items-center justify-center px-1.5 font-medium text-navy hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
               >
                 {t('settings.allOn')}
               </button>
@@ -270,7 +272,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
                 data-sound="tap"
                 disabled={noneEnabled}
                 onClick={() => setAllCategoriesEnabled([...CATEGORIES], false)}
-                className="font-medium text-muted hover:text-ink hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
+                className="inline-flex max-md:min-h-11 min-w-11 items-center justify-center px-1.5 font-medium text-muted hover:text-ink hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
               >
                 {t('settings.allOff')}
               </button>

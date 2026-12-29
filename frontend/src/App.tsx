@@ -19,7 +19,10 @@ import BotanicalLeaves from './components/BotanicalLeaves'
 import BrandMark from './components/BrandMark'
 import IntroAnimation from './components/IntroAnimation'
 import TourPlayer from './components/TourPlayer'
+import InstallTip from './components/InstallTip'
+import ConnectionNotice from './components/ConnectionNotice'
 import { SettingsProvider } from './context/SettingsProvider'
+import { PwaInstallProvider } from './context/PwaInstallProvider'
 import { SoundProvider } from './context/SoundProvider'
 import { useSoundEffects } from './context/useSoundEffects'
 import { useTranslation } from 'react-i18next'
@@ -162,7 +165,7 @@ function MainContent() {
 
         <div className="fv-app-content">
           {/* Floating top navigation for laptops and desktops */}
-          <header className="pointer-events-none fixed inset-x-0 top-4 z-40 hidden justify-center px-4 md:flex">
+          <header className="pointer-events-none fixed inset-x-0 top-[max(1rem,env(safe-area-inset-top,0px))] z-40 hidden justify-center px-4 md:flex">
             <nav
               className="pointer-events-auto flex items-center gap-1 rounded-full border border-line bg-surface/92 p-1.5 pr-2 shadow-[var(--shadow-float)] backdrop-blur-md"
               aria-label={t('nav.primaryNavigation')}
@@ -223,7 +226,7 @@ function MainContent() {
           </header>
 
           {/* Compact brand header on phones */}
-          <header className="relative z-10 flex items-center gap-2.5 px-4 pb-1 pt-4 sm:px-6 md:hidden">
+          <header className="fv-safe-x relative z-10 flex items-center gap-2.5 pb-1 pt-[max(1rem,env(safe-area-inset-top,0px))] md:hidden">
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary text-navy dark:text-primary-ink">
               <BrandMark className="h-8 w-8" />
             </span>
@@ -235,8 +238,9 @@ function MainContent() {
           {/* Main content area */}
           <main
             key={tab}
-            className="animate-fade-in relative z-10 mx-auto w-full max-w-5xl px-4 pb-32 pt-5 sm:px-6 md:px-8 md:pb-16 md:pt-28"
+            className="fv-main fv-safe-x animate-fade-in relative z-10 mx-auto w-full max-w-5xl"
           >
+            <InstallTip />
             {tab === 'inventory' ? (
               <InventoryPage
                 onNavigateToAdd={() => {
@@ -274,8 +278,7 @@ function MainContent() {
 
           {/* Floating bottom navigation for phones */}
           <nav
-            className="fixed left-1/2 z-40 w-[calc(100%-0.75rem)] max-w-lg -translate-x-1/2 md:hidden"
-            style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
+            className="fv-mobile-nav fixed z-40 md:hidden"
             aria-label={t('nav.primaryNavigation')}
           >
             <div
@@ -331,9 +334,12 @@ function MainContent() {
 export default function App() {
   return (
     <SettingsProvider>
-      <SoundProvider>
-        <MainContent />
-      </SoundProvider>
+      <PwaInstallProvider>
+        <SoundProvider>
+          <MainContent />
+        </SoundProvider>
+        <ConnectionNotice />
+      </PwaInstallProvider>
     </SettingsProvider>
   )
 }

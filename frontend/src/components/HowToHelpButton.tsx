@@ -15,7 +15,7 @@ export default function HowToHelpButton({ onClick, label, className = '' }: Prop
       aria-label={label}
       title={t('howToUi.helpTitle')}
       className={[
-        'inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-sm font-semibold text-muted shadow-[var(--shadow-card)] transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+        "relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-sm font-semibold text-muted shadow-[var(--shadow-card)] transition-colors after:absolute after:-inset-1 after:content-[''] hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
         className,
       ].join(' ')}
     >

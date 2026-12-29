@@ -1,4 +1,5 @@
 import i18n from '../i18n'
+import { SERVER_REACHABLE_EVENT, SERVER_UNREACHABLE_EVENT } from '../utils/connectivity'
 import type {
   ConsumeCalculateRequest,
   ConsumeCalculateResponse,
@@ -61,7 +62,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   headers.set('X-Language', currentLanguage())
   try {
     res = await fetch(`${BASE}${path}`, { ...init, headers, signal: controller.signal })
+    window.dispatchEvent(new Event(SERVER_REACHABLE_EVENT))
   } catch (err) {
+    window.dispatchEvent(new Event(SERVER_UNREACHABLE_EVENT))
     if ((err as { name?: string })?.name === 'AbortError') {
       throw new Error(i18n.t('apiUi.timeout'))
     }

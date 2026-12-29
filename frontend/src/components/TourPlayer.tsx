@@ -101,7 +101,7 @@ export default function TourPlayer({ open, onClose }: Props) {
 
   return (
     <div
-      className={`fv-modal-overlay fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#151914]/75 p-2 backdrop-blur-sm sm:p-6 ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
+      className={`fv-modal-overlay fv-tour-pad fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#151914]/75 backdrop-blur-sm ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) closeTour()
       }}
