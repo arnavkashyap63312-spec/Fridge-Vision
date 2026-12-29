@@ -505,25 +505,31 @@ textarea {
   }
 }
 
-/* The lettered branch cracks, sags from the trunk, then tumbles away. */
+/* The branch cracks and sags, then the whole tree drops, lands with a thud
+   on the bottom edge, bounces once and carries on out of sight. */
 .fv-intro-branch {
   transform-box: view-box;
-  animation: fv-intro-snap var(--drop-duration, 1.05s) linear var(--drop-delay, 4.6s) both;
+  animation: fv-intro-snap 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) var(--drop-delay, 4.4s) both;
 }
 
 @keyframes fv-intro-snap {
-  0% { transform: translate(0, 0) rotate(0deg); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
-  22% { transform: translate(0, 4px) rotate(4deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.65); }
-  100% { transform: translate(40px, 1300px) rotate(19deg); }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(4deg); }
 }
 
-.fv-intro-tree {
-  animation: fv-intro-tree-out 0.55s ease-in calc(var(--drop-delay, 4.6s) + 0.55s) both;
+.fv-intro-fall {
+  transform-origin: 30% 100%;
+  animation: fv-intro-fall var(--drop-duration, 1.6s) linear var(--drop-delay, 4.4s) both;
 }
 
-@keyframes fv-intro-tree-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
+/* 55% and 77% match the impact times in introTimeline.ts. */
+@keyframes fv-intro-fall {
+  0% { transform: translateY(0) rotate(0deg); animation-timing-function: ease-out; }
+  16% { transform: translateY(-10px) rotate(-1.5deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6); }
+  55% { transform: translateY(var(--land, 20vh)) rotate(3deg); animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1); }
+  66% { transform: translateY(calc(var(--land, 20vh) - 34px)) rotate(4.5deg); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
+  77% { transform: translateY(var(--land, 20vh)) rotate(5deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.7); }
+  100% { transform: translateY(calc(var(--land, 20vh) + 100vh)) rotate(9deg); }
 }
 
 /* Each vine is revealed along its centre line. */
@@ -1523,7 +1529,7 @@ textarea {
   .fv-intro-stage .fv-intro-leaf,
   .fv-intro-stage .fv-intro-olive,
   .fv-intro-stage .fv-intro-quote,
-  .fv-intro-stage .fv-intro-tree,
+  .fv-intro-stage .fv-intro-fall,
   .fv-intro-stage .fv-intro-branch,
   .fv-intro-stage .fv-intro-drop {
     opacity: 1 !important;

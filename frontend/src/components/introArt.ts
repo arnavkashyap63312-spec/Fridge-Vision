@@ -362,18 +362,13 @@ function build(stacked: boolean): IntroArt {
 export const INTRO_WIDE = build(false)
 export const INTRO_STACKED = build(true)
 
-const ALL_STROKES = [...INTRO_WIDE.tree.strokes, ...INTRO_WIDE.branch.strokes]
-const ALL_LEAVES = [...INTRO_WIDE.tree.leaves, ...INTRO_WIDE.branch.leaves]
-
 export const INTRO_CUES = {
-  stems: ALL_STROKES
-    .map((stroke) => ({ time: stroke.delay, weight: stroke.width / 16, duration: stroke.duration }))
-    .sort((a, b) => a.time - b.time),
-  twigs: INTRO_WIDE.tree.olives.map((olive) => ({ time: olive.delay, weight: 0.8 })).sort((a, b) => a.time - b.time),
-  leaves: ALL_LEAVES
-    .map((leaf) => ({ time: leaf.delay, scale: leaf.scale }))
-    .sort((a, b) => a.time - b.time),
+  /** When each letter starts to sprout. */
+  letters: INTRO_WIDE.branch.strokes
+    .filter((stroke) => stroke.kind === 'letter' && stroke.id.endsWith('-0'))
+    .map((stroke) => stroke.delay),
   quoteAt: T.quoteAt,
   dropAt: T.dropAt,
-  doneMs: T.doneMs,
+  impactAt: T.dropAt + T.dropDuration * T.impact,
+  secondImpactAt: T.dropAt + T.dropDuration * T.secondImpact,
 }

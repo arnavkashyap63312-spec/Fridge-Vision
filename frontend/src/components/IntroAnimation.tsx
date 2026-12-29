@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Volume2 } from 'lucide-react'
 import { useSoundEffects } from '../context/useSoundEffects'
@@ -61,6 +61,16 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
   const stacked = useStackedLayout()
   const art = stacked ? INTRO_STACKED : INTRO_WIDE
   const onDoneRef = useRef(onDone)
+  const treeRef = useRef<HTMLDivElement>(null)
+
+  // How far the tree has to fall for its roots to hit the bottom of the screen.
+  useLayoutEffect(() => {
+    const tree = treeRef.current
+    if (!tree) return
+    const distance = window.innerHeight - tree.offsetTop - tree.offsetHeight
+    tree.style.setProperty('--land', `${Math.max(0, distance)}px`)
+  }, [stacked])
+
   const [soundBlocked, setSoundBlocked] = useState(false)
   const startedAt = useRef(0)
   const soundStarted = useRef(false)
@@ -108,11 +118,12 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
       aria-modal="true"
       aria-label={`${t('onboarding.appName')}. ${t('intro.quote')}`}
     >
-      <div className="flex h-[100dvh] w-full items-center justify-center px-3 sm:px-6">
+      <div className="relative flex h-[100dvh] w-full items-center justify-center px-3 sm:px-6">
         <div
           className="flex w-full flex-col items-center"
           style={{ '--drop-delay': `${T.dropAt}s`, '--drop-duration': `${T.dropDuration}s` } as CSSProperties}
         >
+          <div ref={treeRef} className="fv-intro-fall flex w-full justify-center">
           <svg
             className={stacked ? 'fv-intro-art fv-intro-art-stacked' : 'fv-intro-art'}
             viewBox={art.viewBox}
@@ -142,13 +153,14 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
               ))}
             </defs>
 
-            <g className="fv-intro-tree">
+            <g>
               <PlantArt plant={art.tree} />
             </g>
             <g className="fv-intro-branch" style={{ transformOrigin: `${art.pivot[0]}px ${art.pivot[1]}px` }}>
               <PlantArt plant={art.branch} />
             </g>
           </svg>
+          </div>
 
           <div className="fv-intro-drop">
           <p

@@ -31,7 +31,7 @@ export const SOUND_PREVIEWS: { name: SoundName; label: string; detail: string }[
   { name: 'scanDone', label: 'Scan complete', detail: 'Three rising kalimba plucks' },
   { name: 'recipe', label: 'Generate recipes', detail: 'Irregular bubbles in a low pot' },
   { name: 'recipeDone', label: 'Recipes ready', detail: 'A cheerful four-note marimba phrase' },
-  { name: 'intro', label: 'Branch intro', detail: 'A growing creak, leaf plucks, a warm chime and a snapping branch' },
+  { name: 'intro', label: 'Branch intro', detail: 'Wooden knocks, a cracking trunk and a heavy thud' },
   { name: 'error', label: 'Error', detail: 'Two hollow, low wooden knocks' },
 ]
 
@@ -211,66 +211,39 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
       duration = 1.08
       break
     case 'intro': {
-      // Soft wooden ticks follow the growing stems.
-      INTRO_CUES.stems.forEach((cue, index) => {
-        const amount = 0.026 + cue.weight * 0.022
-        const base = 158 + ((index * 37) % 58)
-        const tick = (at: number, strength: number, hz: number) => {
-          tone(at, 0.045, hz, hz * 0.62, amount * strength, 'triangle')
-          noise(at, 0.024, hz * 5.2, hz * 2.1, amount * strength * 0.5, 'bandpass')
-        }
-        tick(cue.time, 1, base)
-        if (cue.duration > 0.8) {
-          tick(cue.time + cue.duration * 0.5, 0.55, base * 0.84)
-        }
+      const { letters, quoteAt, dropAt, impactAt, secondImpactAt } = INTRO_CUES
+      // A thud has a deep body plus a higher knock that small speakers can play.
+      const thud = (at: number, power: number) => {
+        tone(at, 0.42, 105, 38, 0.3 * power)
+        tone(at, 0.16, 210, 82, 0.17 * power, 'triangle')
+        noise(at, 0.2, 520, 90, 0.26 * power, 'lowpass')
+      }
+
+      // The trunk shoves up out of the ground.
+      thud(0.05, 0.3)
+      thud(0.36, 0.38)
+      thud(0.68, 0.46)
+
+      // One hollow wooden knock per letter, climbing as the name appears.
+      letters.forEach((at, index) => {
+        const hz = 230 + index * 17
+        tone(at + 0.12, 0.09, hz, hz * 0.82, 0.085)
+        tone(at + 0.12, 0.035, hz * 2.7, hz * 2.3, 0.03)
       })
 
-      // Lighter ticks on twigs, thinned out so the texture stays soft.
-      INTRO_CUES.twigs.forEach((cue, index) => {
-        if (index % 3 !== 0) return
-        const amount = 0.012 + cue.weight * 0.012
-        const base = 360 + ((index * 53) % 140)
-        noise(cue.time, 0.018, base * 4, base * 2, amount * 0.62, 'bandpass')
-        tone(cue.time, 0.028, base * 0.72, base * 0.48, amount, 'triangle')
+      // A breath of wind while the quote is on screen.
+      noise(quoteAt, 1.3, 380, 950, 0.03)
+
+      // Wood splinters, the tree rushes down, then lands and settles.
+      ;[0, 0.055, 0.09, 0.17].forEach((offset, index) => {
+        noise(dropAt + offset, 0.03, 2400 - index * 350, 800, 0.2 - index * 0.025)
+        tone(dropAt + offset, 0.04, 640 - index * 90, 260, 0.06, 'square')
       })
-
-      // Gentle plucked notes as leaves unfold.
-      const scale = [293.66, 329.63, 369.99, 440, 493.88, 587.33, 659.25, 739.99]
-      const melody = [0, 2, 1, 3, 2, 4, 3, 5, 4, 6, 5, 7, 6, 4, 5, 3, 4, 2, 3, 1, 2, 0, 1, 3]
-      let pluckIndex = 0
-      INTRO_CUES.leaves.forEach((cue, index) => {
-        if (index % 2 !== 0) return
-        const hz = scale[melody[pluckIndex % melody.length]]
-        pluckIndex += 1
-        const amount = 0.036 + cue.scale * 0.032
-        tone(cue.time + 0.06, 0.46, hz, hz * 0.994, amount, 'triangle')
-        tone(cue.time + 0.06, 0.2, hz * 2.01, hz * 1.99, amount * 0.28, 'sine')
-      })
-
-      // Warm chime for the quote.
-      ;[
-        { at: 0, hz: 293.66, len: 1.12, amount: 0.036 },
-        { at: 0.05, hz: 440, len: 1.22, amount: 0.046 },
-        { at: 0.12, hz: 587.33, len: 1.34, amount: 0.054 },
-        { at: 0.22, hz: 739.99, len: 1.46, amount: 0.042 },
-      ].forEach(({ at, hz, len, amount }) => {
-        tone(INTRO_CUES.quoteAt + at, len, hz, hz * 0.998, amount, 'sine')
-        tone(INTRO_CUES.quoteAt + at, len * 0.7, hz * 1.005, hz * 0.996, amount * 0.42, 'triangle')
-      })
-
-      // Low creak while the trunk pushes up.
-      tone(0.05, 0.9, 74, 112, 0.05, 'triangle')
-      noise(0.05, 0.85, 180, 620, 0.035, 'bandpass')
-
-      // The branch cracks off, whooshes down and lands softly off screen.
-      const drop = INTRO_CUES.dropAt
-      noise(drop, 0.05, 2600, 900, 0.22, 'bandpass')
-      tone(drop, 0.09, 420, 130, 0.12, 'square')
-      noise(drop + 0.09, 0.04, 3400, 1400, 0.13, 'highpass')
-      noise(drop + 0.2, 0.75, 3200, 420, 0.09, 'bandpass')
-      noise(drop + 0.27, 0.6, 5200, 1100, 0.04, 'highpass')
-      tone(drop + 0.85, 0.28, 92, 46, 0.11, 'sine')
-      duration = drop + 1.15
+      noise(dropAt + 0.3, impactAt - dropAt - 0.3, 1500, 260, 0.08)
+      thud(impactAt, 1)
+      noise(impactAt + 0.03, 0.45, 4200, 1500, 0.05, 'highpass')
+      thud(secondImpactAt, 0.5)
+      duration = secondImpactAt + 0.45
       break
     }
     case 'error':

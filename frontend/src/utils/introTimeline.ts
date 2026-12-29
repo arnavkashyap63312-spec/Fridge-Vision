@@ -10,7 +10,10 @@ export const INTRO_TIMELINE = {
   letterDuration: 0.45,
   strokeStagger: 0.09,
   quoteAt: 2.8,
-  dropAt: 4.6,
-  dropDuration: 1.05,
-  doneMs: 5750,
+  dropAt: 4.4,
+  dropDuration: 1.6,
+  /** Fractions of the drop where the tree hits the bottom edge, then settles. */
+  impact: 0.55,
+  secondImpact: 0.77,
+  doneMs: 6100,
 } as const
