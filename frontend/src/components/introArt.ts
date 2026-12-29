@@ -51,8 +51,6 @@ export interface IntroArt {
   tree: Plant
   /** Everything that snaps off: the lettered branch(es). */
   branch: Plant
-  /** Where the branch breaks away from the trunk. */
-  pivot: [number, number]
 }
 
 type Point = [number, number]
@@ -355,7 +353,6 @@ function build(stacked: boolean): IntroArt {
     viewBox: `${left} ${top} ${round(right - left)} ${ground + 14 - top}`,
     tree,
     branch,
-    pivot: [trunkX, stacked ? lineGap / 2 : 8],
   }
 }
 
@@ -369,6 +366,8 @@ export const INTRO_CUES = {
     .map((stroke) => stroke.delay),
   quoteAt: T.quoteAt,
   dropAt: T.dropAt,
-  impactAt: T.dropAt + T.dropDuration * T.impact,
-  secondImpactAt: T.dropAt + T.dropDuration * T.secondImpact,
+  branchImpactAt: T.dropAt + T.branchFall * 0.6,
+  treeAt: T.treeAt,
+  impactAt: T.treeAt + T.treeDuration * 0.55,
+  secondImpactAt: T.treeAt + T.treeDuration * 0.77,
 }

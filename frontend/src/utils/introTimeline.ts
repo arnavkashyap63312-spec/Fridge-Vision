@@ -10,10 +10,11 @@ export const INTRO_TIMELINE = {
   letterDuration: 0.45,
   strokeStagger: 0.09,
   quoteAt: 2.8,
+  /** The branch snaps and falls first (lands 60% of the way through). */
   dropAt: 4.4,
-  dropDuration: 1.6,
-  /** Fractions of the drop where the tree hits the bottom edge, then settles. */
-  impact: 0.55,
-  secondImpact: 0.77,
-  doneMs: 6100,
+  branchFall: 1.2,
+  /** Then the tree follows (lands at 55%, settles at 77%). */
+  treeAt: 5.3,
+  treeDuration: 1.4,
+  doneMs: 6750,
 } as const

@@ -62,13 +62,20 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
   const art = stacked ? INTRO_STACKED : INTRO_WIDE
   const onDoneRef = useRef(onDone)
   const treeRef = useRef<HTMLDivElement>(null)
+  const branchRef = useRef<SVGGElement>(null)
 
-  // How far the tree has to fall for its roots to hit the bottom of the screen.
+  // How far the branch and then the tree fall to reach the bottom of the screen.
   useLayoutEffect(() => {
     const tree = treeRef.current
-    if (!tree) return
-    const distance = window.innerHeight - tree.offsetTop - tree.offsetHeight
-    tree.style.setProperty('--land', `${Math.max(0, distance)}px`)
+    const branch = branchRef.current
+    if (!tree || !branch) return
+    tree.style.setProperty('--land', `${Math.max(0, window.innerHeight - tree.offsetTop - tree.offsetHeight)}px`)
+    const matrix = branch.ownerSVGElement?.getScreenCTM()
+    if (!matrix) return
+    const box = branch.getBBox()
+    const bottom = matrix.f + (box.y + box.height) * matrix.d
+    // Values on SVG elements are in drawing units, so convert from screen pixels.
+    branch.style.setProperty('--land', `${Math.max(0, (window.innerHeight - bottom) / matrix.d - 24)}px`)
   }, [stacked])
 
   const [soundBlocked, setSoundBlocked] = useState(false)
@@ -87,8 +94,9 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
     const trySound = () => {
       if (!enabled || soundStarted.current) return
       const elapsed = (performance.now() - startedAt.current) / 1000
-      void playSoundIfAllowed('intro', elapsed < 0.15 ? 0 : elapsed).then((played) => {
-        if (played) soundStarted.current = true
+      // The last argument stops two quick events from both starting the sound.
+      const claim = () => !soundStarted.current && (soundStarted.current = true)
+      void playSoundIfAllowed('intro', elapsed < 0.15 ? 0 : elapsed, claim).then(() => {
         if (active) setSoundBlocked(!soundStarted.current)
       })
     }
@@ -98,6 +106,8 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
       if (active && enabled && !soundStarted.current) setSoundBlocked(true)
     }, 400)
     window.addEventListener('pointerdown', trySound)
+    window.addEventListener('pointerup', trySound)
+    window.addEventListener('click', trySound)
     window.addEventListener('keydown', trySound)
     const timer = window.setTimeout(() => onDoneRef.current(), T.doneMs)
     return () => {
@@ -106,6 +116,8 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
       window.clearTimeout(hint)
       window.clearTimeout(timer)
       window.removeEventListener('pointerdown', trySound)
+      window.removeEventListener('pointerup', trySound)
+      window.removeEventListener('click', trySound)
       window.removeEventListener('keydown', trySound)
     }
   }, [enabled, playSoundIfAllowed])
@@ -121,7 +133,7 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
       <div className="relative flex h-[100dvh] w-full items-center justify-center px-3 sm:px-6">
         <div
           className="flex w-full flex-col items-center"
-          style={{ '--drop-delay': `${T.dropAt}s`, '--drop-duration': `${T.dropDuration}s` } as CSSProperties}
+          style={{ '--drop-delay': `${T.dropAt}s`, '--branch-fall': `${T.branchFall}s`, '--tree-at': `${T.treeAt}s`, '--tree-duration': `${T.treeDuration}s` } as CSSProperties}
         >
           <div ref={treeRef} className="fv-intro-fall flex w-full justify-center">
           <svg
@@ -156,7 +168,7 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
             <g>
               <PlantArt plant={art.tree} />
             </g>
-            <g className="fv-intro-branch" style={{ transformOrigin: `${art.pivot[0]}px ${art.pivot[1]}px` }}>
+            <g ref={branchRef} className="fv-intro-branch">
               <PlantArt plant={art.branch} />
             </g>
           </svg>

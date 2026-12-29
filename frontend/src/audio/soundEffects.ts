@@ -211,7 +211,7 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
       duration = 1.08
       break
     case 'intro': {
-      const { letters, quoteAt, dropAt, impactAt, secondImpactAt } = INTRO_CUES
+      const { letters, quoteAt, dropAt, branchImpactAt, treeAt, impactAt, secondImpactAt } = INTRO_CUES
       // A thud has a deep body plus a higher knock that small speakers can play.
       const thud = (at: number, power: number) => {
         tone(at, 0.42, 105, 38, 0.3 * power)
@@ -234,12 +234,18 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
       // A breath of wind while the quote is on screen.
       noise(quoteAt, 1.3, 380, 950, 0.03)
 
-      // Wood splinters, the tree rushes down, then lands and settles.
+      // The branch splinters off, rushes down and hits first.
       ;[0, 0.055, 0.09, 0.17].forEach((offset, index) => {
         noise(dropAt + offset, 0.03, 2400 - index * 350, 800, 0.2 - index * 0.025)
         tone(dropAt + offset, 0.04, 640 - index * 90, 260, 0.06, 'square')
       })
-      noise(dropAt + 0.3, impactAt - dropAt - 0.3, 1500, 260, 0.08)
+      noise(dropAt + 0.25, branchImpactAt - dropAt - 0.25, 2200, 500, 0.06)
+      thud(branchImpactAt, 0.6)
+      noise(branchImpactAt + 0.03, 0.25, 4200, 1800, 0.04, 'highpass')
+
+      // Then the trunk groans, tips and lands much harder.
+      tone(treeAt, 0.34, 150, 86, 0.08, 'sawtooth')
+      noise(treeAt + 0.2, impactAt - treeAt - 0.2, 1200, 220, 0.09)
       thud(impactAt, 1)
       noise(impactAt + 0.03, 0.45, 4200, 1500, 0.05, 'highpass')
       thud(secondImpactAt, 0.5)

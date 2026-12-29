@@ -8,7 +8,7 @@ export interface SoundContextValue {
   setVolume: (volume: number) => void
   playSound: (name: SoundName, allowWhenDisabled?: boolean) => void
   unlockAudio: () => void
-  playSoundIfAllowed: (name: SoundName, skipSeconds?: number) => Promise<boolean>
+  playSoundIfAllowed: (name: SoundName, skipSeconds?: number, claim?: () => boolean) => Promise<boolean>
   setAppMuted: (muted: boolean) => void
 }
 

@@ -131,7 +131,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   }, [])
 
   /** Plays only if the browser already permits audio, so nothing is queued for later. */
-  const playSoundIfAllowed = useCallback(async (name: SoundName, skipSeconds = 0) => {
+  const playSoundIfAllowed = useCallback(async (name: SoundName, skipSeconds = 0, claim: () => boolean = () => true) => {
     if (!enabledRef.current) return false
     const context = ensureAudio()
     if (!context) return false
@@ -143,6 +143,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     }
     // A resume that only succeeds after a later click would be out of sync.
     if (context.state !== 'running' || performance.now() - requestedAt > 300) return false
+    if (!claim()) return false
     unlockedRef.current = true
     playSound(name, false, skipSeconds)
     return true

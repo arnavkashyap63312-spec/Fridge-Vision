@@ -492,7 +492,7 @@ textarea {
 /* Branches, leaves and quote share one wrapper so they fall as one piece. */
 .fv-intro-drop {
   will-change: transform;
-  animation: fv-intro-gravity var(--drop-duration, 0.85s) linear var(--drop-delay, 4.45s) both;
+  animation: fv-intro-gravity var(--branch-fall, 1.2s) linear var(--drop-delay, 4.45s) both;
 }
 
 /* A small lift, then an accelerating fall straight off the screen. */
@@ -505,31 +505,34 @@ textarea {
   }
 }
 
-/* The branch cracks and sags, then the whole tree drops, lands with a thud
-   on the bottom edge, bounces once and carries on out of sight. */
+/* The branch snaps, falls and hits the bottom edge first. */
 .fv-intro-branch {
-  transform-box: view-box;
-  animation: fv-intro-snap 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) var(--drop-delay, 4.4s) both;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: fv-intro-snap var(--branch-fall, 1.2s) linear var(--drop-delay, 4.4s) both;
 }
 
 @keyframes fv-intro-snap {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(4deg); }
+  0% { transform: translateY(0) rotate(0deg); animation-timing-function: ease-out; }
+  18% { transform: translateY(8px) rotate(4deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6); }
+  60% { transform: translateY(var(--land, 200px)) rotate(5deg); animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1); }
+  72% { transform: translateY(calc(var(--land, 200px) - 26px)) rotate(7deg); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
+  100% { transform: translateY(1500px) rotate(12deg); }
 }
 
+/* Then the tree follows, lands with a heavier thud and drops out of sight. */
 .fv-intro-fall {
   transform-origin: 30% 100%;
-  animation: fv-intro-fall var(--drop-duration, 1.6s) linear var(--drop-delay, 4.4s) both;
+  animation: fv-intro-fall var(--tree-duration, 1.4s) linear var(--tree-at, 5.3s) both;
 }
 
-/* 55% and 77% match the impact times in introTimeline.ts. */
 @keyframes fv-intro-fall {
   0% { transform: translateY(0) rotate(0deg); animation-timing-function: ease-out; }
-  16% { transform: translateY(-10px) rotate(-1.5deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6); }
-  55% { transform: translateY(var(--land, 20vh)) rotate(3deg); animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1); }
-  66% { transform: translateY(calc(var(--land, 20vh) - 34px)) rotate(4.5deg); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
-  77% { transform: translateY(var(--land, 20vh)) rotate(5deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.7); }
-  100% { transform: translateY(calc(var(--land, 20vh) + 100vh)) rotate(9deg); }
+  16% { transform: translateY(-6px) rotate(-3deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6); }
+  55% { transform: translateY(var(--land, 20vh)) rotate(4deg); animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1); }
+  66% { transform: translateY(calc(var(--land, 20vh) - 30px)) rotate(6deg); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
+  77% { transform: translateY(var(--land, 20vh)) rotate(7deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.7); }
+  100% { transform: translateY(calc(var(--land, 20vh) + 100vh)) rotate(12deg); }
 }
 
 /* Each vine is revealed along its centre line. */
