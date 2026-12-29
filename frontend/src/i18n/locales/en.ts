@@ -59,7 +59,6 @@ export const en = {
   },
   intro: {
     quote: "Good things don't last forever. Enjoy them while they're fresh.",
-    tapToOpen: 'Tap to open',
   },
   onboarding: {
     welcome: 'Welcome',

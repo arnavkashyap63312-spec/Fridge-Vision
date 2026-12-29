@@ -59,7 +59,6 @@ export const fr = {
   },
   intro: {
     quote: "Les bonnes choses ne durent pas éternellement. Profitez-en tant qu'elles sont fraîches.",
-    tapToOpen: 'Touchez pour ouvrir',
   },
   onboarding: {
     welcome: 'Bienvenue',

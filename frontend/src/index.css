@@ -455,6 +455,7 @@ textarea {
    intro stage; only the page content is hidden until the plant drops away. */
 .fv-app-content {
   opacity: 1;
+  transition: opacity 0.45s ease-out;
 }
 
 .fv-app-awaiting-intro .fv-app-content {
@@ -464,87 +465,89 @@ textarea {
 
 .fv-intro-stage {
   user-select: none;
+  --fv-vine: #59664B;
+  --fv-bough: #7A846C;
+  --fv-leaf-base: #6D775F;
+  --fv-leaf-tip: #AEB89E;
 }
 
-.fv-intro-scene {
-  position: relative;
-  width: 100%;
-  max-width: min(940px, 118vh);
-  margin-inline: auto;
+.dark .fv-intro-stage {
+  --fv-vine: #C4CEB4;
+  --fv-bough: #97A385;
+  --fv-leaf-base: #AEB99A;
+  --fv-leaf-tip: #6D775F;
 }
 
-.fv-intro-wordmark-svg {
+.fv-intro-art {
   display: block;
-  width: 100%;
+  width: min(100%, 940px, 130vh);
   height: auto;
   overflow: visible;
 }
 
-/* Branches, leaves and quote share one wrapper so they fall as one piece. */
-.fv-intro-drop {
-  position: relative;
-  will-change: transform;
-  animation: fv-intro-gravity var(--drop-duration, 0.82s) cubic-bezier(0.48, 0.02, 0.82, 0.55) var(--drop-delay, 4.25s) both;
+.fv-intro-art-stacked {
+  width: min(100%, 520px, 68vh);
 }
 
+/* Branches, leaves and quote share one wrapper so they fall as one piece. */
+.fv-intro-drop {
+  will-change: transform;
+  animation: fv-intro-gravity var(--drop-duration, 0.85s) linear var(--drop-delay, 4.45s) both;
+}
+
+/* A small lift, then an accelerating fall straight off the screen. */
 @keyframes fv-intro-gravity {
-  from { transform: translate3d(0, 0, 0); }
-  to {
-    transform: translate3d(0, calc(100vh + 680px), 0);
-    transform: translate3d(0, calc(100dvh + 680px), 0);
+  0% { transform: translate3d(0, 0, 0); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+  20% { transform: translate3d(0, -18px, 0); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6); }
+  100% {
+    transform: translate3d(0, calc(100vh + 120px), 0);
+    transform: translate3d(0, calc(100dvh + 120px), 0);
   }
 }
 
-/* Each branch is revealed along its centerline, tapering toward the tip. */
-.fv-intro-branch-mask {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: fv-stem-draw var(--branch-duration, 0.5s) cubic-bezier(0.28, 0.62, 0.24, 1) var(--branch-delay, 0s) both;
+/* Each vine is revealed along its centre line. */
+.fv-intro-grow {
+  fill: none;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.02;
+  animation: fv-stem-draw var(--duration, 0.5s) cubic-bezier(0.35, 0.55, 0.3, 1) var(--delay, 0s) both;
 }
 
-.fv-intro-branch-bud {
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: fv-intro-bud-in 0.34s cubic-bezier(0.2, 0.72, 0.24, 1) var(--bud-delay, 0s) both;
-}
-
-@keyframes fv-intro-bud-in {
-  from { opacity: 0; scale: 0.35; }
-  to { opacity: 1; scale: 1; }
-}
-
-.fv-intro-branch-leaf {
+.fv-intro-leaf {
   opacity: 0;
   transform-box: fill-box;
   transform-origin: 0 50%;
   animation:
-    fv-leaf-unfurl var(--leaf-duration, 0.42s) cubic-bezier(0.2, 0.72, 0.24, 1) var(--leaf-delay, 0s) both,
-    fv-leaf-sway 7s ease-in-out calc(var(--leaf-delay, 0s) + 0.7s) infinite alternate;
+    fv-leaf-unfurl 0.55s cubic-bezier(0.2, 0.72, 0.24, 1) var(--delay, 0s) both,
+    fv-intro-breeze 1.9s ease-in-out calc(var(--delay, 0s) + 0.55s) infinite alternate;
 }
 
-@keyframes fv-leaf-sway {
+@keyframes fv-intro-breeze {
   from { rotate: 0deg; }
-  to { rotate: 1deg; }
+  to { rotate: 4deg; }
+}
+
+.fv-intro-olive {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fv-intro-olive-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.3) var(--delay, 0s) both;
+}
+
+@keyframes fv-intro-olive-in {
+  from { opacity: 0; scale: 0.2; }
+  to { opacity: 1; scale: 1; }
 }
 
 .fv-intro-quote {
   opacity: 0;
-  animation: fv-intro-quote-in 0.5s ease-out var(--quote-delay, 3.05s) both;
+  margin-top: 0.75rem;
+  animation: fv-intro-quote-in 0.8s ease-out var(--delay, 2.3s) both;
 }
 
 @keyframes fv-intro-quote-in {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-.fv-intro-tap-dot {
-  animation: fv-intro-tap-pulse 2.1s ease-in-out infinite;
-}
-
-@keyframes fv-intro-tap-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(89, 102, 75, 0.34); }
-  50% { box-shadow: 0 0 0 6px rgba(89, 102, 75, 0); }
 }
 
 /* Subtle fade-in for page switches & collapsible content */
@@ -1496,18 +1499,9 @@ textarea {
     mask: none !important;
   }
 
-  .fv-intro-stage .fv-intro-branch-mask {
-    stroke-dasharray: none !important;
-    stroke-dashoffset: 0 !important;
-  }
-
-  .fv-intro-stage .fv-intro-branch-bud,
-  .fv-intro-stage .fv-intro-branch-leaf,
-  .fv-intro-stage .fv-intro-quote {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-
+  .fv-intro-stage .fv-intro-leaf,
+  .fv-intro-stage .fv-intro-olive,
+  .fv-intro-stage .fv-intro-quote,
   .fv-intro-stage .fv-intro-drop {
     opacity: 1 !important;
     transform: none !important;

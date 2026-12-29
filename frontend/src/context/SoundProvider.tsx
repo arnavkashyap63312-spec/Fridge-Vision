@@ -130,6 +130,20 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     window.setTimeout(() => voicesRef.current.delete(voice), voice.durationMs ?? 950)
   }, [])
 
+  /** Plays only if the browser already permits audio, so nothing is queued for later. */
+  const playSoundIfAllowed = useCallback((name: SoundName) => {
+    if (!enabledRef.current) return
+    const context = ensureAudio()
+    if (!context) return
+    const requestedAt = performance.now()
+    void context.resume().then(() => {
+      // A resume that only succeeds after a later click would be out of sync.
+      if (context.state !== 'running' || performance.now() - requestedAt > 300) return
+      unlockedRef.current = true
+      playSound(name)
+    }).catch(() => undefined)
+  }, [ensureAudio, playSound])
+
   useEffect(() => {
     enabledRef.current = enabledState
     volumeRef.current = volumeState
@@ -191,7 +205,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   }, [stopVoices])
 
   return (
-    <SoundContext.Provider value={{ enabled: enabledState, setEnabled, volume: volumeState, setVolume, playSound, unlockAudio, setAppMuted }}>
+    <SoundContext.Provider value={{ enabled: enabledState, setEnabled, volume: volumeState, setVolume, playSound, unlockAudio, playSoundIfAllowed, setAppMuted }}>
       {children}
     </SoundContext.Provider>
   )
