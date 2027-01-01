@@ -5,7 +5,7 @@ import { SoundContext } from './soundContext'
 const ENABLED_KEY = 'fv_sounds_enabled'
 const VOLUME_KEY = 'fv_sounds_volume'
 const VOLUME_85_RESET_KEY = 'fv_sounds_volume_85_reset_v1'
-const MASTER_GAIN = 0.2
+const MASTER_GAIN = 0.55
 
 function storedEnabled() {
   try { return localStorage.getItem(ENABLED_KEY) !== 'false' } catch { return true }
@@ -69,6 +69,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   const contextRef = useRef<AudioContext | null>(null)
   const masterRef = useRef<GainNode | null>(null)
   const unlockedRef = useRef(false)
+  const primedRef = useRef(false)
   const voicesRef = useRef<Set<{ stop: () => void }>>(new Set())
   const enabledRef = useRef(enabledState)
   const mutedRef = useRef(appMuted)
@@ -79,11 +80,28 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     voicesRef.current.clear()
   }, [])
 
-  const ensureAudio = useCallback(() => {
-    if (typeof window === 'undefined' || !window.AudioContext) return null
-    if (!contextRef.current) {
+  const primeSilentBuffer = useCallback((context: AudioContext) => {
+    try {
+      const buffer = context.createBuffer(1, 1, context.sampleRate)
+      const source = context.createBufferSource()
+      source.buffer = buffer
+      source.connect(context.destination)
+      source.start(0)
+      primedRef.current = true
+    } catch {
+      // Ignore if the browser rejects buffer playback before resume completes.
+    }
+  }, [])
+
+  const ensureAudio = useCallback((fromGesture = false) => {
+    if (typeof window === 'undefined') return null
+    const AudioCtx =
+      window.AudioContext ||
+      (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return null
+    if (!contextRef.current || contextRef.current.state === 'closed') {
       try {
-        const context = new window.AudioContext()
+        const context = new AudioCtx()
         const master = context.createGain()
         const safetyCompressor = context.createDynamicsCompressor()
         master.gain.value = volumeRef.current * MASTER_GAIN
@@ -93,20 +111,32 @@ export function SoundProvider({ children }: { children: ReactNode }) {
         safetyCompressor.attack.value = 0.004
         safetyCompressor.release.value = 0.16
         master.connect(safetyCompressor).connect(context.destination)
+        context.addEventListener('statechange', () => {
+          // iOS moves AudioContext to "interrupted" when switching apps or locking.
+          if ((context.state as string) === 'interrupted' || context.state === 'suspended') {
+            primedRef.current = false
+          }
+        })
         contextRef.current = context
         masterRef.current = master
+        primedRef.current = false
       } catch {
         return null
       }
     }
     const context = contextRef.current
-    if (context.state !== 'running') void context.resume().catch(() => undefined)
+    if (context.state !== 'running') {
+      void context.resume().catch(() => undefined)
+    }
+    if (fromGesture && !primedRef.current) {
+      primeSilentBuffer(context)
+    }
     return context
-  }, [stopVoices])
+  }, [primeSilentBuffer])
 
   const unlockAudio = useCallback(() => {
     unlockedRef.current = true
-    ensureAudio()
+    ensureAudio(true)
   }, [ensureAudio])
 
   const playSound = useCallback((name: SoundName, allowWhenDisabled = false, skipSeconds = 0) => {
@@ -114,21 +144,38 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     const context = contextRef.current
     const master = masterRef.current
     if (!context || !master || context.state === 'closed') return
-    if (import.meta.env.DEV) {
-      window.dispatchEvent(new CustomEvent('fv:sound', { detail: name }))
-    }
-    if (name === 'recipeDone' || name === 'scanDone' || name === 'error') stopVoices()
-    master.gain.setTargetAtTime(volumeRef.current * MASTER_GAIN, context.currentTime, 0.015)
 
-    if (voicesRef.current.size >= 5) {
-      const oldest = voicesRef.current.values().next().value
-      oldest?.stop()
-      if (oldest) voicesRef.current.delete(oldest)
+    const trigger = () => {
+      if (mutedRef.current || (!enabledRef.current && !allowWhenDisabled) || document.hidden) return
+      if (context.state !== 'running') return
+      if (import.meta.env.DEV) {
+        window.dispatchEvent(new CustomEvent('fv:sound', { detail: name }))
+      }
+      if (name === 'recipeDone' || name === 'scanDone' || name === 'error') stopVoices()
+      master.gain.setTargetAtTime(volumeRef.current * MASTER_GAIN, context.currentTime, 0.015)
+
+      if (voicesRef.current.size >= 5) {
+        const oldest = voicesRef.current.values().next().value
+        oldest?.stop()
+        if (oldest) voicesRef.current.delete(oldest)
+      }
+      const voice = synthesizeSound(context, master, name, skipSeconds)
+      voicesRef.current.add(voice)
+      window.setTimeout(() => voicesRef.current.delete(voice), voice.durationMs ?? 950)
     }
-    const voice = synthesizeSound(context, master, name, skipSeconds)
-    voicesRef.current.add(voice)
-    window.setTimeout(() => voicesRef.current.delete(voice), voice.durationMs ?? 950)
-  }, [])
+
+    if (context.state === 'running') {
+      trigger()
+      return
+    }
+
+    // On iOS Safari, resume() inside a real tap resolves asynchronously (~20–80ms).
+    // Play only if it resumes promptly so nothing is ever queued to fire late.
+    const requestedAt = performance.now()
+    void context.resume().then(() => {
+      if (performance.now() - requestedAt <= 180) trigger()
+    }).catch(() => undefined)
+  }, [stopVoices])
 
   /** Plays only if the browser already permits audio, so nothing is queued for later. */
   const playSoundIfAllowed = useCallback(async (name: SoundName, skipSeconds = 0, claim: () => boolean = () => true) => {
@@ -172,7 +219,17 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     const unlock = () => {
       unlockAudio()
     }
+    const resumeIfVisible = () => {
+      if (document.hidden || !unlockedRef.current) return
+      const context = contextRef.current
+      if (!context || context.state === 'closed') return
+      if (context.state !== 'running') {
+        void context.resume().catch(() => undefined)
+      }
+    }
     const onClick = (event: MouseEvent) => {
+      // Ensure audio is unlocked/resumed inside the click gesture on iOS Safari.
+      unlockAudio()
       const target = event.target
       if (!(target instanceof Element)) return
       if (target.matches('.fv-modal-overlay') || target instanceof HTMLDialogElement) {
@@ -191,14 +248,24 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && document.querySelector('.fv-modal-overlay, dialog[open]')) playSound('close')
     }
+    document.addEventListener('touchstart', unlock, { capture: true, passive: true })
+    document.addEventListener('touchend', unlock, { capture: true, passive: true })
     document.addEventListener('pointerdown', unlock, true)
     document.addEventListener('keydown', unlock, true)
+    document.addEventListener('visibilitychange', resumeIfVisible)
+    window.addEventListener('pageshow', resumeIfVisible)
+    window.addEventListener('focus', resumeIfVisible)
     document.addEventListener('click', onClick)
     document.addEventListener('change', onChange)
     document.addEventListener('keydown', onKeyDown)
     return () => {
+      document.removeEventListener('touchstart', unlock, true)
+      document.removeEventListener('touchend', unlock, true)
       document.removeEventListener('pointerdown', unlock, true)
       document.removeEventListener('keydown', unlock, true)
+      document.removeEventListener('visibilitychange', resumeIfVisible)
+      window.removeEventListener('pageshow', resumeIfVisible)
+      window.removeEventListener('focus', resumeIfVisible)
       document.removeEventListener('click', onClick)
       document.removeEventListener('change', onChange)
       document.removeEventListener('keydown', onKeyDown)

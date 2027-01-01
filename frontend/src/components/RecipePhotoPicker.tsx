@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, Check, ExternalLink, ImageUp, Loader2, X } from 'lucide-react'
 import { searchRecipePhotos } from '../api/client'
@@ -91,17 +92,17 @@ export default function RecipePhotoPicker({
     }
   }
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={t('recipePhoto.dialogAria')}
-      className={`fv-modal-overlay fv-safe-pad fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
+      className={`fv-modal-overlay fv-sheet-overlay fv-safe-pad fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) dismiss()
       }}
     >
-      <div className="fv-modal-panel relative my-8 w-full max-w-2xl rounded-[16px] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-modal)] sm:p-6">
+      <div className="fv-modal-panel fv-sheet-panel relative my-8 w-full max-w-2xl rounded-[16px] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-modal)] sm:p-6">
         <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
           <div>
             <h2 className="text-lg font-semibold text-navy">{t('recipePhoto.title')}</h2>
@@ -116,7 +117,7 @@ export default function RecipePhotoPicker({
             onClick={dismiss}
             disabled={busy}
             aria-label={t('recipePhoto.closeAria')}
-            className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer disabled:opacity-50"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer disabled:opacity-50"
           >
             <X size={18} />
           </button>
@@ -232,6 +233,7 @@ export default function RecipePhotoPicker({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

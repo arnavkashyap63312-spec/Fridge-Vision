@@ -154,7 +154,7 @@ export default function CheckThisCard({
             <button
               type="button"
               onClick={() => editDialog.current?.close()}
-              className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
               aria-label={t('checkThis.closeEditDialog')}
             >
               <X size={18} />

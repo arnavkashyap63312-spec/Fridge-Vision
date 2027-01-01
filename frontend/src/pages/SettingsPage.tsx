@@ -7,8 +7,9 @@ import { CATEGORIES } from '../api/types'
 import { getCategoryLabel, normalizeCategory } from '../utils/categories'
 import { EXPIRATION_BUCKET_ORDER, EXPIRATION_BUCKETS } from '../utils/expiration'
 import { resetAllHowTos, SETTINGS_HOWTO_STORAGE_KEY } from '../utils/howTo'
-import { Card, Button, Switch } from '../components/ui'
+import { Card, Button, Switch, selectClassName } from '../components/ui'
 import HowToHelpButton from '../components/HowToHelpButton'
+import MobileSettingsButton from '../components/MobileSettingsButton'
 import SettingsHowToTour from '../components/SettingsHowTo'
 import InstallAppCard from '../components/InstallAppCard'
 import type { ThemeMode } from '../context/context'
@@ -23,11 +24,12 @@ const THEME_OPTIONS: { id: ThemeMode; labelKey: string; icon: typeof Sun }[] = [
 ]
 
 interface Props {
+  onOpenSettings?: () => void
   onShowOnboarding: () => void
   onWatchTour: () => void
 }
 
-export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
+export default function SettingsPage({ onOpenSettings, onShowOnboarding, onWatchTour }: Props) {
   const { t, i18n } = useTranslation()
   const {
     theme,
@@ -65,19 +67,22 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
   const noneEnabled = activeCount === 0
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-4 sm:space-y-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">{t('settings.title')}</h1>
-          <p className="mt-1 text-sm text-muted">
+          <h1 className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] text-navy sm:text-3xl">{t('settings.title')}</h1>
+          <p className="mt-1 text-xs text-muted sm:text-sm">
             {t('settings.subtitle')}
           </p>
         </div>
-        <HowToHelpButton
-          onClick={openHowTo}
-          label={t('settings.replaySettingsGuide')}
-          className="mt-0.5"
-        />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <HowToHelpButton
+            onClick={openHowTo}
+            label={t('settings.replaySettingsGuide')}
+            className="max-md:h-10 max-md:w-10"
+          />
+          <MobileSettingsButton onClick={onOpenSettings} active />
+        </div>
       </div>
 
       {/* Appearance */}
@@ -143,7 +148,7 @@ export default function SettingsPage({ onShowOnboarding, onWatchTour }: Props) {
                 localStorage.setItem('fv_language', next)
               }}
               aria-label={t('settings.languageLabel')}
-              className="max-md:min-h-11 rounded-[12px] border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+              className={`${selectClassName} sm:w-auto sm:min-w-[10rem]`}
             >
               {SUPPORTED_LANGUAGES.map((lang) => (
                 <option key={lang.code} value={lang.code}>

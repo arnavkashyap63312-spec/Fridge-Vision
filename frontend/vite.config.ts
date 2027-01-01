@@ -11,38 +11,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
-      manifest: {
-        id: '/',
-        name: 'Fridge Vision',
-        short_name: 'FridgeVision',
-        description:
-          'Track what is in your fridge, what is about to expire, and what to cook next.',
-        start_url: '/',
-        scope: '/',
-        display: 'standalone',
-        theme_color: '#F7F4ED',
-        background_color: '#F7F4ED',
-        icons: [
-          {
-            src: '/icons/pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'any',
-          },
-          {
-            src: '/icons/pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any',
-          },
-          {
-            src: '/icons/pwa-maskable-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
-          },
-        ],
-      },
+      // Manifests live in public/ so the document can switch between the light
+      // and dark icon sets before first paint (see index.html + SettingsProvider).
+      manifest: false,
       workbox: {
         // Only precache the app's own static build files. Never add runtime
         // caching here: API responses and user data must never be cached.

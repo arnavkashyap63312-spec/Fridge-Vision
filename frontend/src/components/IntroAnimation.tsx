@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Volume2 } from 'lucide-react'
 import { useSoundEffects } from '../context/useSoundEffects'
@@ -61,22 +61,6 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
   const stacked = useStackedLayout()
   const art = stacked ? INTRO_STACKED : INTRO_WIDE
   const onDoneRef = useRef(onDone)
-  const treeRef = useRef<HTMLDivElement>(null)
-  const branchRef = useRef<SVGGElement>(null)
-
-  // How far the branch and then the tree fall to reach the bottom of the screen.
-  useLayoutEffect(() => {
-    const tree = treeRef.current
-    const branch = branchRef.current
-    if (!tree || !branch) return
-    tree.style.setProperty('--land', `${Math.max(0, window.innerHeight - tree.offsetTop - tree.offsetHeight)}px`)
-    const matrix = branch.ownerSVGElement?.getScreenCTM()
-    if (!matrix) return
-    const box = branch.getBBox()
-    const bottom = matrix.f + (box.y + box.height) * matrix.d
-    // Values on SVG elements are in drawing units, so convert from screen pixels.
-    branch.style.setProperty('--land', `${Math.max(0, (window.innerHeight - bottom) / matrix.d - 24)}px`)
-  }, [stacked])
 
   const [soundBlocked, setSoundBlocked] = useState(false)
   const startedAt = useRef(0)
@@ -131,72 +115,86 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
   }, [enabled, playSoundIfAllowed, stopSounds])
 
   return (
-    <div
-      className="fv-intro-stage fixed inset-0 z-[100] isolate overflow-hidden"
-      data-fv-intro="stage"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${t('onboarding.appName')}. ${t('intro.quote')}`}
-    >
-      <div className="relative flex h-[100dvh] w-full items-center justify-center px-3 sm:px-6">
-        <div
-          className="flex w-full flex-col items-center"
-          style={{ '--drop-delay': `${T.dropAt}s`, '--branch-fall': `${T.branchFall}s`, '--tree-at': `${T.treeAt}s`, '--tree-duration': `${T.treeDuration}s` } as CSSProperties}
-        >
-          <div ref={treeRef} className="fv-intro-fall flex w-full justify-center">
-          <svg
-            className={stacked ? 'fv-intro-art fv-intro-art-stacked' : 'fv-intro-art'}
-            viewBox={art.viewBox}
-            fill="none"
-            aria-hidden="true"
-          >
-            <defs>
-              {(Object.keys(LEAF_STOPS) as LeafVariant[]).map((variant) => (
-                <linearGradient key={variant} id={`fv-intro-leaf-${variant}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" style={{ stopColor: 'var(--fv-leaf-base)' }} stopOpacity={LEAF_STOPS[variant][0]} />
-                  <stop offset="100%" style={{ stopColor: 'var(--fv-leaf-tip)' }} stopOpacity={LEAF_STOPS[variant][1]} />
-                </linearGradient>
-              ))}
-              {[...art.tree.strokes, ...art.branch.strokes].map((stroke) => (
-                <mask key={stroke.id} id={`fv-intro-mask-${stroke.id}`} maskUnits="userSpaceOnUse" {...stroke.bounds}>
-                  <path
-                    className="fv-intro-grow"
-                    d={stroke.d}
-                    pathLength={1}
-                    stroke="#fff"
-                    strokeWidth={stroke.width + 8}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    style={{ '--delay': `${stroke.delay}s`, '--duration': `${stroke.duration}s` } as CSSProperties}
-                  />
-                </mask>
-              ))}
-            </defs>
+    <>
+      <div
+        className="fv-intro-stage fixed inset-0 z-[100] isolate overflow-hidden"
+        data-fv-intro="stage"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${t('onboarding.appName')}. ${t('intro.quote')}`}
+        style={{
+          '--melt-at': `${T.fadeOutAt}s`,
+          '--melt-duration': `${T.fadeOutDuration}s`,
+        } as CSSProperties}
+      >
+        <div className="fv-intro-scene relative flex h-[100dvh] w-full items-center justify-center px-3 sm:px-6">
+          <div className="flex w-full flex-col items-center">
+            <svg
+              className={stacked ? 'fv-intro-art fv-intro-art-stacked' : 'fv-intro-art'}
+              viewBox={art.viewBox}
+              fill="none"
+              aria-hidden="true"
+            >
+              <defs>
+                {(Object.keys(LEAF_STOPS) as LeafVariant[]).map((variant) => (
+                  <linearGradient key={variant} id={`fv-intro-leaf-${variant}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" style={{ stopColor: 'var(--fv-leaf-base)' }} stopOpacity={LEAF_STOPS[variant][0]} />
+                    <stop offset="100%" style={{ stopColor: 'var(--fv-leaf-tip)' }} stopOpacity={LEAF_STOPS[variant][1]} />
+                  </linearGradient>
+                ))}
+                {[...art.tree.strokes, ...art.branch.strokes].map((stroke) => (
+                  <mask key={stroke.id} id={`fv-intro-mask-${stroke.id}`} maskUnits="userSpaceOnUse" {...stroke.bounds}>
+                    <path
+                      className="fv-intro-grow"
+                      d={stroke.d}
+                      pathLength={1}
+                      stroke="#fff"
+                      strokeWidth={stroke.width + 8}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      style={{ '--delay': `${stroke.delay}s`, '--duration': `${stroke.duration}s` } as CSSProperties}
+                    />
+                  </mask>
+                ))}
+              </defs>
 
-            <g>
-              <PlantArt plant={art.tree} />
-            </g>
-            <g ref={branchRef} className="fv-intro-branch">
-              <PlantArt plant={art.branch} />
-            </g>
-          </svg>
-          </div>
+              <g>
+                <PlantArt plant={art.tree} />
+              </g>
+              <g>
+                <PlantArt plant={art.branch} />
+              </g>
+            </svg>
 
-          <div className="fv-intro-drop">
-          <p
-            className="fv-intro-quote max-w-2xl px-4 text-center font-display text-[19px] leading-snug text-navy sm:text-[26px] dark:text-ink"
-            style={{ '--delay': `${T.quoteAt}s` } as CSSProperties}
-          >
-            {t('intro.quote')}
-          </p>
+            <p
+              className="fv-intro-quote max-w-2xl px-4 text-center font-display text-[19px] leading-snug text-navy sm:text-[26px] dark:text-ink"
+              style={{ '--delay': `${T.quoteAt}s` } as CSSProperties}
+            >
+              {t('intro.quote')}
+            </p>
           </div>
         </div>
+        {soundBlocked && (
+          <span className="absolute bottom-5 right-5 text-muted opacity-70" aria-hidden="true">
+            <Volume2 size={22} />
+          </span>
+        )}
       </div>
-      {soundBlocked && (
-        <span className="absolute bottom-5 right-5 text-muted opacity-70" aria-hidden="true">
-          <Volume2 size={22} />
-        </span>
-      )}
-    </div>
+      <div
+        className="fv-intro-drips"
+        aria-hidden="true"
+        style={{
+          '--melt-at': `${T.fadeOutAt}s`,
+          '--melt-duration': `${T.fadeOutDuration}s`,
+        } as CSSProperties}
+      >
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+    </>
   )
 }

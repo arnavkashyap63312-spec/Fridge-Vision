@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Plus, X } from 'lucide-react'
 import { useAnimatedExit } from '../hooks/useAnimatedExit'
@@ -165,16 +166,16 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
     }
   }
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      className={`fv-modal-overlay fv-safe-pad fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
+      className={`fv-modal-overlay fv-sheet-overlay fv-safe-pad fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !saving) dismiss()
       }}
     >
-      <div className="fv-modal-panel relative my-8 w-full max-w-lg rounded-[16px] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-modal)] sm:p-6">
+      <div className="fv-modal-panel fv-sheet-panel relative my-8 w-full max-w-lg rounded-[16px] border border-line bg-surface p-5 text-ink shadow-[var(--shadow-modal)] sm:p-6">
         <div className="flex items-center justify-between border-b border-line pb-4">
           <h2 className="text-lg font-semibold text-navy">
             {isEditing ? t('recipeForm.editTitle') : t('recipeForm.createTitle')}
@@ -184,7 +185,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
             onClick={dismiss}
             disabled={saving}
             aria-label={t('recipeForm.closeAria')}
-            className="rounded-[10px] p-1.5 text-muted hover:bg-surface-subtle hover:text-ink cursor-pointer disabled:opacity-50"
+            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-muted hover:bg-surface-subtle hover:text-ink disabled:opacity-50"
           >
             <X size={18} />
           </button>
@@ -209,7 +210,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-muted">
                 {t('recipeForm.prepTimeLabel')}
@@ -242,7 +243,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-muted">{t('recipeForm.categoryLabel')}</label>
               <input
@@ -294,14 +295,14 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
 
             <div className="space-y-2">
               {ingredients.map((ing, idx) => (
-                <div key={idx} className="flex items-center gap-2">
+                <div key={idx} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                   <input
                     type="text"
                     required
                     placeholder={t('recipeForm.ingredientPlaceholder')}
                     value={ing.name}
                     onChange={(e) => handleIngredientChange(idx, 'name', e.target.value)}
-                    className="min-w-0 flex-1 rounded-[10px] border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-navy focus:outline-none"
+                    className="min-w-[8rem] flex-1 rounded-[10px] border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-navy focus:outline-none max-md:min-h-11"
                   />
                   <input
                     type="number"
@@ -316,14 +317,14 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                         e.target.value === '' ? null : parseFloat(e.target.value)
                       )
                     }
-                    className="w-16 rounded-[10px] border border-line bg-surface px-2 py-2 text-xs text-ink focus:border-navy focus:outline-none"
+                    className="w-16 rounded-[10px] border border-line bg-surface px-2 py-2 text-xs text-ink focus:border-navy focus:outline-none max-md:min-h-11"
                   />
                   <input
                     type="text"
                     placeholder={t('recipeForm.unitPlaceholder')}
                     value={ing.unit ?? ''}
                     onChange={(e) => handleIngredientChange(idx, 'unit', e.target.value)}
-                    className="w-16 rounded-[10px] border border-line bg-surface px-2 py-2 text-xs text-ink focus:border-navy focus:outline-none"
+                    className="w-16 rounded-[10px] border border-line bg-surface px-2 py-2 text-xs text-ink focus:border-navy focus:outline-none max-md:min-h-11"
                   />
                   <label className="flex shrink-0 items-center gap-1 text-[11px] text-muted select-none">
                     <input
@@ -342,7 +343,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                           prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev
                         )
                       }
-                      className="rounded p-1 text-muted hover:text-urgent cursor-pointer"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded p-1 text-muted hover:text-urgent cursor-pointer"
                       aria-label={t('recipeForm.removeIngredientAria')}
                     >
                       <X size={14} />
@@ -384,7 +385,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                         return copy
                       })
                     }
-                    className="flex-1 rounded-[10px] border border-line bg-surface p-2.5 text-xs text-ink focus:border-navy focus:outline-none"
+                    className="flex-1 rounded-[10px] border border-line bg-surface p-2.5 text-xs text-ink focus:border-navy focus:outline-none max-md:min-h-11"
                   />
                   {steps.length > 1 && (
                     <button
@@ -394,7 +395,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
                           prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev
                         )
                       }
-                      className="mt-2 rounded p-1 text-muted hover:text-urgent cursor-pointer"
+                      className="mt-1 inline-flex h-11 w-11 items-center justify-center rounded p-1 text-muted hover:text-urgent cursor-pointer"
                       aria-label={t('recipeForm.removeStepAria')}
                     >
                       <X size={14} />
@@ -419,6 +420,7 @@ export default function RecipeFormModal({ initial, isOpen, onClose, onSubmit }: 
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

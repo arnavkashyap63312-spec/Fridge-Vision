@@ -14,6 +14,7 @@ import type { FridgeItem, FridgeItemPayload } from '../api/types'
 import EstimateHowToTour from '../components/EstimateHowTo'
 import FoodIcon from '../components/FoodIcon'
 import HowToHelpButton from '../components/HowToHelpButton'
+import MobileSettingsButton from '../components/MobileSettingsButton'
 import { Button, Card, inputClassName } from '../components/ui'
 import { useSoundEffects } from '../context/useSoundEffects'
 import { usePageHowTo } from '../hooks/usePageHowTo'
@@ -33,6 +34,7 @@ export type ExpirationMode = 'all' | 'estimate'
 
 interface Props {
   initialMode?: ExpirationMode
+  onOpenSettings?: () => void
   onViewInventory?: () => void
 }
 
@@ -59,7 +61,7 @@ function itemToPayload(
   }
 }
 
-export default function ExpirationPage({ initialMode = 'all', onViewInventory }: Props) {
+export default function ExpirationPage({ initialMode = 'all', onOpenSettings, onViewInventory }: Props) {
   const { playSound } = useSoundEffects()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(ESTIMATE_HOWTO_STORAGE_KEY)
   const { t } = useTranslation()
@@ -161,28 +163,31 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
+          <h1 className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
             {t('expiration.title')}
           </h1>
-          <p className="mt-1.5 text-sm text-muted">
+          <p className="mt-1 text-xs text-muted sm:mt-1.5 sm:text-sm">
             {mode === 'all'
               ? t('expirationPage.subtitleAll')
               : t('expirationPage.subtitleEstimate')}
           </p>
         </div>
-        <HowToHelpButton
-          onClick={openHowTo}
-          label={t('expirationPage.replayGuide')}
-          className="mt-0.5"
-        />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <HowToHelpButton
+            onClick={openHowTo}
+            label={t('expirationPage.replayGuide')}
+            className="max-md:h-10 max-md:w-10"
+          />
+          <MobileSettingsButton onClick={onOpenSettings} />
+        </div>
       </div>
 
       {/* Two-option switch styled like Scan */}
-      <fieldset className="grid grid-cols-2 gap-2 rounded-[12px] border border-line bg-bg/70 p-1">
+      <fieldset className="grid grid-cols-2 gap-1.5 rounded-[12px] border border-line bg-surface-subtle/60 p-1">
         <legend className="sr-only">{t('expirationPage.viewLegend')}</legend>
         {(
           [
@@ -208,7 +213,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
               }}
               aria-pressed={active}
               className={[
-                'flex items-center justify-center gap-2 rounded-[9px] px-3 py-2 text-center text-xs font-medium transition-colors cursor-pointer sm:text-sm',
+                'flex max-md:min-h-10 items-center justify-center gap-2 rounded-[9px] px-3 py-2 text-center text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy sm:text-sm',
                 active
                   ? 'bg-primary text-primary-ink shadow-[var(--shadow-card)]'
                   : 'text-muted hover:text-ink',
@@ -264,10 +269,10 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
             </div>
           )}
 
-          {/* Same expiration filter chips as Inventory */}
+          {/* Same expiration filter chips as Inventory — single swipeable row on phones */}
           {!loading && items.length > 0 && (
             <div
-              className="flex flex-wrap items-center gap-2"
+              className="fv-scrollbar-none -mx-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0"
               role="group"
               aria-label={t('inventory.filterByExpiration')}
             >
@@ -282,7 +287,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
                     aria-pressed={active}
                     onClick={() => setSelectedBucket(active ? null : bucket)}
                     className={[
-                      'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                      'inline-flex shrink-0 max-md:min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors sm:gap-2 sm:px-3 sm:py-1.5',
                       active ? meta.chipActiveClass : meta.chipClass,
                     ].join(' ')}
                   >
@@ -299,7 +304,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
                 <button
                   type="button"
                   onClick={() => setSelectedBucket(null)}
-                  className="cursor-pointer px-2 py-1.5 text-xs font-medium text-navy hover:underline"
+                  className="shrink-0 cursor-pointer px-2 py-1 text-xs font-medium text-navy hover:underline"
                 >
                   {t('inventory.clear')}
                 </button>
@@ -314,7 +319,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
               ))}
             </div>
           ) : items.length === 0 ? (
-            <Card className="p-8 text-center">
+            <Card className="p-5 text-center sm:p-8">
               <p className="font-display text-xl font-semibold text-navy">
                 {t('inventory.emptyFridge')}
               </p>
@@ -328,7 +333,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
               )}
             </Card>
           ) : filteredItems.length === 0 ? (
-            <Card className="p-8 text-center">
+            <Card className="p-5 text-center sm:p-8">
               <p className="text-sm font-medium text-ink">
                 {t('expirationPage.noGroupItems')}
               </p>
@@ -407,7 +412,7 @@ export default function ExpirationPage({ initialMode = 'all', onViewInventory }:
                             onChange={(e) =>
                               setDraftDates((prev) => ({ ...prev, [item.id]: e.target.value }))
                             }
-                            className={`${inputClassName} flex-1 py-1.5 text-xs sm:w-[152px] sm:flex-none`}
+                            className={`${inputClassName} flex-1 py-1.5 text-xs sm:w-[152px] sm:flex-none max-md:min-h-11`}
                           />
                           {isDirty && (
                             <Button

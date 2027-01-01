@@ -34,6 +34,7 @@ import AddHowToTour from '../components/AddHowTo'
 import ConfidenceRing from '../components/ConfidenceRing'
 import FoodIcon from '../components/FoodIcon'
 import HowToHelpButton from '../components/HowToHelpButton'
+import MobileSettingsButton from '../components/MobileSettingsButton'
 import IconPicker from '../components/IconPicker'
 import ItemForm from '../components/ItemForm'
 import ScanUpload from '../components/ScanUpload'
@@ -49,6 +50,7 @@ export type AddMode = 'fridge_photo' | 'receipt' | 'manual'
 
 interface Props {
   initialMode?: AddMode
+  onOpenSettings?: () => void
   onViewInventory: () => void
 }
 
@@ -59,7 +61,7 @@ interface ReviewItem extends ExtractedFridgeItem {
   is_opened: boolean
 }
 
-export default function AddPage({ initialMode = 'fridge_photo', onViewInventory }: Props) {
+export default function AddPage({ initialMode = 'fridge_photo', onOpenSettings, onViewInventory }: Props) {
   const { t } = useTranslation()
   const { add } = useInventory()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(ADD_HOWTO_STORAGE_KEY)
@@ -197,23 +199,26 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
         : t('addPage.subtitleFridge')
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-4 sm:space-y-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">
+          <h1 className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
             {t('addPage.title')}
           </h1>
-          <p className="mt-1 text-sm text-muted">{subtitle}</p>
+          <p className="mt-1 text-xs text-muted sm:text-sm">{subtitle}</p>
         </div>
-        <HowToHelpButton
-          onClick={openHowTo}
-          label={t('addPage.howToLabel')}
-          className="mt-0.5"
-        />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <HowToHelpButton
+            onClick={openHowTo}
+            label={t('addPage.howToLabel')}
+            className="max-md:h-10 max-md:w-10"
+          />
+          <MobileSettingsButton onClick={onOpenSettings} />
+        </div>
       </div>
 
       {/* Three-option switch styled like Scan */}
-      <fieldset className="grid grid-cols-3 gap-1.5 rounded-[12px] border border-line bg-bg/70 p-1">
+      <fieldset className="grid grid-cols-3 gap-1.5 rounded-[12px] border border-line bg-surface-subtle/60 p-1">
         <legend className="sr-only">{t('addPage.methodLegend')}</legend>
         {(
           [
@@ -233,7 +238,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
               }}
               aria-pressed={active}
               className={[
-                'flex items-center justify-center gap-1.5 rounded-[9px] px-2 py-2 text-xs font-medium transition-colors cursor-pointer sm:gap-2 sm:px-3 sm:text-sm',
+                'flex max-md:min-h-10 items-center justify-center gap-1.5 rounded-[9px] px-2 py-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy sm:gap-2 sm:px-3 sm:text-sm',
                 active
                   ? 'bg-primary text-primary-ink shadow-[var(--shadow-card)]'
                   : 'text-muted hover:text-ink',
@@ -266,7 +271,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
             </div>
           )}
 
-          <Card className="p-5 sm:p-6">
+          <Card className="p-4 sm:p-6">
             <ItemForm
               submitLabel={t('addPage.addToInventory')}
               onSubmit={async (payload) => {
@@ -298,7 +303,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
             </div>
           )}
 
-          <Card className="p-5 sm:p-6">
+          <Card className="p-4 sm:p-6">
             <ScanUpload
               scanType={mode as ScanType}
               hideToggle
@@ -309,7 +314,7 @@ export default function AddPage({ initialMode = 'fridge_photo', onViewInventory 
           {reviewItems !== null && (
             <section className="animate-fade-in space-y-3">
               {/* Sticky header keeping Add all / Discard visible while scrolling */}
-              <div className="sticky top-2 z-20 rounded-[16px] border border-line bg-surface/95 p-3.5 shadow-[var(--shadow-float)] backdrop-blur-md md:top-20">
+              <div className="fv-sticky-subheader sticky z-20 rounded-[16px] border border-line bg-surface/95 p-3 shadow-[var(--shadow-float)] backdrop-blur-md sm:p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="text-base font-semibold text-navy sm:text-lg">

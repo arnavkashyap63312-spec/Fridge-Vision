@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useAnimatedExit } from '../hooks/useAnimatedExit'
 import { Button } from './ui'
@@ -41,17 +42,17 @@ export default function ConfirmDialog({
     }
   }
 
-  return (
+  return createPortal(
     <div
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
-      className={`fv-modal-overlay fv-safe-pad fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
+      className={`fv-modal-overlay fv-sheet-overlay fv-safe-pad fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) dismiss()
       }}
     >
-      <div className="fv-modal-panel w-full max-w-sm rounded-[16px] border border-line bg-surface p-5 shadow-[var(--shadow-modal)]">
+      <div className="fv-modal-panel fv-sheet-panel w-full max-w-sm rounded-[16px] border border-line bg-surface p-5 shadow-[var(--shadow-modal)]">
         <h2 id="confirm-dialog-title" className="text-base font-semibold text-navy">
           {title}
         </h2>
@@ -70,6 +71,7 @@ export default function ConfirmDialog({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -16,7 +16,8 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import ItemCard from '../components/ItemCard'
 import HowToHelpButton from '../components/HowToHelpButton'
 import InventoryHowToTour from '../components/InventoryHowTo'
-import { Button, selectClassName } from '../components/ui'
+import MobileSettingsButton from '../components/MobileSettingsButton'
+import { Badge, Button, inputClassName, selectClassName } from '../components/ui'
 import { useSoundEffects } from '../context/useSoundEffects'
 import { useInventory } from '../hooks/useInventory'
 import { useFlipLayout } from '../hooks/useFlipLayout'
@@ -42,6 +43,7 @@ import {
 } from '../utils/expiration'
 
 interface Props {
+  onOpenSettings?: () => void
   onNavigateToAdd?: () => void
   onNavigateToEstimate?: () => void
 }
@@ -58,7 +60,7 @@ interface ActionNotice {
   undo?: { itemId: string; snapshot: SpoilageUndoSnapshot | ConsumeUndoSnapshot }[]
 }
 
-export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }: Props) {
+export default function InventoryPage({ onOpenSettings, onNavigateToAdd, onNavigateToEstimate }: Props) {
   const {
     items,
     loading,
@@ -211,7 +213,9 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
     return groups
   }, [filteredItems])
 
-  const layoutRevision = `${loading}:${useFirstItems.map((item) => item.id).join(',')}:${filteredItems.map((item) => item.id).join(',')}:${Object.entries(collapsedCategories).map(([key, value]) => `${key}=${value}`).join(',')}`
+  const layoutRevision = loading
+    ? ''
+    : `${selectedBucket ?? 'all'}:${sortBy}:${filteredItems.map((item) => item.id).join(',')}`
   const inventoryLayoutRef = useFlipLayout<HTMLDivElement>(layoutRevision)
 
   const toggleCategoryCollapse = (cat: string) => {
@@ -281,31 +285,46 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
   const hasFilters = Boolean(selectedBucket || searchQuery.trim())
 
   return (
-    <div ref={inventoryLayoutRef} className="space-y-7">
+    <div ref={inventoryLayoutRef} className="space-y-3 sm:space-y-7">
       {/* Page header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
-            {t('inventory.title')}
-          </h1>
-          <p className="mt-2.5 text-base text-muted">
-            {loading ? (
-              t('inventory.loadingKitchenItems')
-            ) : (
-              <span className="font-display text-lg font-semibold text-ink tabular-nums">
-                {t('inventory.itemsInFridge', {
-                  count: normalizedItems.length,
-                  suffix: normalizedItems.length === 1 ? '' : 's',
-                })}
-              </span>
-            )}
-          </p>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
+              {t('inventory.title')}
+            </h1>
+            <p className="mt-1 text-xs text-muted sm:mt-2.5 sm:text-base">
+              {loading ? (
+                t('inventory.loadingKitchenItems')
+              ) : (
+                <span className="font-display text-sm font-semibold text-ink tabular-nums sm:text-lg">
+                  {t('inventory.itemsInFridge', {
+                    count: normalizedItems.length,
+                    suffix: normalizedItems.length === 1 ? '' : 's',
+                  })}
+                </span>
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 md:hidden">
+            <HowToHelpButton
+              onClick={openHowTo}
+              label={t('inventoryPage.replayGuide')}
+              className="h-10 w-10"
+            />
+            <MobileSettingsButton onClick={onOpenSettings} />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {onNavigateToEstimate && (
-            <Button variant="secondary" onClick={onNavigateToEstimate}>
-              <CalendarClock size={16} strokeWidth={1.9} />
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-h-10 px-3 sm:min-h-0 sm:px-4 sm:py-2.5 sm:text-sm"
+              onClick={onNavigateToEstimate}
+            >
+              <CalendarClock size={15} strokeWidth={1.9} />
               <span>{t('inventory.estimateDates')}</span>
               {!loading && undatedCount > 0 && (
                 <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary-soft px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-soft-ink tabular-nums">
@@ -315,20 +334,27 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
             </Button>
           )}
           {onNavigateToAdd && (
-            <Button variant="primary" onClick={onNavigateToAdd}>
-              <Plus size={16} strokeWidth={2} />
+            <Button
+              variant="primary"
+              size="sm"
+              className="min-h-10 px-3.5 sm:min-h-0 sm:px-4 sm:py-2.5 sm:text-sm"
+              onClick={onNavigateToAdd}
+            >
+              <Plus size={15} strokeWidth={2} />
               <span>{t('inventory.addItem')}</span>
             </Button>
           )}
-          <HowToHelpButton
-            onClick={openHowTo}
-            label={t('inventoryPage.replayGuide')}
-          />
+          <span className="hidden md:inline-flex">
+            <HowToHelpButton
+              onClick={openHowTo}
+              label={t('inventoryPage.replayGuide')}
+            />
+          </span>
         </div>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2.5 rounded-[12px] border border-urgent-border bg-urgent-soft px-4 py-3 text-sm text-urgent-soft-ink">
+        <div className="flex items-center gap-2.5 rounded-[12px] border border-urgent-border bg-urgent-soft px-4 py-3.5 text-sm text-urgent-soft-ink shadow-[var(--shadow-card)]">
           <AlertCircle size={16} className="shrink-0" />
           <span>{error}</span>
         </div>
@@ -338,7 +364,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
         <div
           role="status"
           aria-live="polite"
-          className="animate-fade-in flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-primary-border bg-primary-soft px-4 py-3 text-sm text-primary-soft-ink"
+          className="animate-fade-in flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-primary-border bg-primary-soft px-4 py-3.5 text-sm text-primary-soft-ink shadow-[var(--shadow-card)]"
         >
           <div className="flex min-w-0 items-center gap-2">
             <RotateCcw size={16} className="shrink-0" />
@@ -377,25 +403,25 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
               aria-expanded={checkOpen}
               aria-controls="check-this-panel"
               onClick={() => setCheckOpen((open) => !open)}
-              className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-[16px] border border-urgent-border bg-urgent-soft/45 px-4 py-3 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-urgent-soft/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+              className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[16px] border border-urgent-border bg-urgent-soft/45 px-4 py-3.5 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-urgent-soft/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
             >
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">
                 <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-urgent-border bg-urgent-soft text-urgent-soft-ink">
                   <AlertCircle size={15} strokeWidth={2} />
                 </span>
                 <span className="font-display text-base font-semibold tracking-[-0.01em] text-navy sm:text-lg">
                   {t('inventory.checkThis')}
                 </span>
-                <span className="inline-flex items-center rounded-full border border-urgent-border bg-surface/75 px-2.5 py-0.5 text-xs font-medium text-urgent-soft-ink">
+                <Badge className="border-urgent-border bg-surface text-urgent-soft-ink">
                   {t('inventory.pastDate', {
                     count: checkItems.length,
                     suffix: checkItems.length === 1 ? '' : 's',
                   })}
-                </span>
+                </Badge>
                 {highRiskCheckCount > 0 && (
-                  <span className="inline-flex items-center rounded-full border border-urgent-border bg-urgent-soft px-2.5 py-0.5 text-xs font-semibold text-urgent-soft-ink">
+                  <Badge className="border-urgent-border bg-urgent-soft font-semibold text-urgent-soft-ink">
                     {t('inventory.highRiskCount', { count: highRiskCheckCount })}
-                  </span>
+                  </Badge>
                 )}
               </span>
               <ChevronDown
@@ -425,11 +451,11 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
       {!loading &&
         activeItems.length > 0 &&
         (useFirstItems.length > 0 || checkItems.length < activeItems.length) && (
-        <section aria-labelledby="use-first-heading" className="space-y-3">
+        <section aria-labelledby="use-first-heading" className="space-y-2.5 sm:space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2
               id="use-first-heading"
-              className="font-display text-xl font-semibold tracking-[-0.01em] text-navy sm:text-2xl"
+              className="font-display text-lg font-semibold tracking-[-0.01em] text-navy sm:text-2xl"
             >
               {t('inventory.useTheseFirst')}
             </h2>
@@ -485,10 +511,10 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
         </section>
       )}
 
-      {/* Compact expiration filter chips */}
+      {/* Compact expiration filter chips — single swipeable row on phones */}
       {!loading && normalizedItems.length > 0 && (
         <div
-          className="flex flex-wrap items-center gap-2"
+          className="fv-scrollbar-none -mx-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0"
           role="group"
           aria-label={t('inventory.filterByExpiration')}
         >
@@ -503,7 +529,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
                 aria-pressed={active}
                 onClick={() => setSelectedBucket(active ? null : bucket)}
                 className={[
-                  'inline-flex max-md:min-h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                  'inline-flex shrink-0 max-md:min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors sm:gap-2 sm:px-3 sm:py-1.5',
                   active ? meta.chipActiveClass : meta.chipClass,
                 ].join(' ')}
               >
@@ -520,7 +546,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
             <button
               type="button"
               onClick={() => setSelectedBucket(null)}
-              className="inline-flex max-md:min-h-11 cursor-pointer items-center px-2 py-1.5 text-xs font-medium text-navy hover:underline"
+              className="inline-flex shrink-0 max-md:min-h-10 cursor-pointer items-center px-2 py-1 text-xs font-medium text-navy hover:underline"
             >
               {t('inventory.clear')}
             </button>
@@ -528,13 +554,13 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
         </div>
       )}
 
-      {/* Search & sort toolbar */}
+      {/* Search & sort toolbar — compact single row on phones */}
       {!loading && normalizedItems.length > 0 && (
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
+        <div className="flex flex-row items-center gap-2 sm:gap-2.5">
+          <div className="relative min-w-0 flex-1">
             <Search
-              size={16}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
+              size={15}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted sm:left-3.5"
             />
             <input
               type="search"
@@ -542,27 +568,27 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('inventory.searchPlaceholder')}
               aria-label={t('inventory.searchInventory')}
-              className="max-md:min-h-11 w-full rounded-[12px] border border-line bg-surface py-2.5 pl-10 pr-9 text-sm text-ink placeholder:text-muted transition-colors focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+              className={`${inputClassName} max-md:min-h-10 max-md:py-2 pl-9 pr-8 sm:pl-10 sm:pr-9`}
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label={t('inventory.clearSearch')}
-                className="absolute right-1 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted hover:text-ink"
+                className="absolute right-0.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted hover:text-ink"
               >
                 <X size={15} />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2 sm:w-48">
-            <ArrowUpDown size={15} className="shrink-0 text-muted" aria-hidden="true" />
+          <div className="flex shrink-0 items-center gap-1.5 sm:w-48 sm:gap-2">
+            <ArrowUpDown size={15} className="hidden shrink-0 text-muted sm:block" aria-hidden="true" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label={t('inventoryPage.sortItemsBy')}
-              className={selectClassName}
+              className={`${selectClassName} max-md:min-h-10 max-md:w-[7.5rem] max-md:px-2.5 max-md:py-2 max-md:text-xs`}
             >
               {(Object.keys(SORT_LABEL_KEYS) as SortOption[]).map((key) => (
                 <option key={key} value={key}>
@@ -582,8 +608,8 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
           ))}
         </div>
       ) : normalizedItems.length === 0 ? (
-        <div className="fv-fridge-shelf px-6 py-12 text-center">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-navy">
+        <div className="fv-fridge-shelf px-4 py-8 text-center sm:px-6 sm:py-12">
+          <h2 className="font-display text-xl font-semibold tracking-[-0.01em] text-navy sm:text-2xl">
             {t('inventory.emptyFridge')}
           </h2>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted">
@@ -597,8 +623,8 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
           )}
         </div>
       ) : filteredItems.length === 0 ? (
-        <div className="fv-fridge-shelf px-6 py-10 text-center">
-          <h2 className="font-display text-xl font-semibold tracking-[-0.01em] text-navy">
+        <div className="fv-fridge-shelf px-4 py-8 text-center sm:px-6 sm:py-10">
+          <h2 className="font-display text-lg font-semibold tracking-[-0.01em] text-navy sm:text-xl">
             {t('inventory.noItemsMatch')}
           </h2>
           <p className="mt-2 text-sm text-muted">
@@ -617,7 +643,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
           </Button>
         </div>
       ) : (
-        <div className="space-y-7">
+        <div className="space-y-4 sm:space-y-7">
           {hasFilters && (
             <p className="text-xs text-muted">
               {t('inventory.showingOf', {
@@ -636,18 +662,18 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
               return (
                 <section
                   key={category}
-                  className={`fv-fridge-shelf ${isCollapsed ? 'pb-5' : ''}`}
+                  className={`fv-fridge-shelf ${isCollapsed ? 'pb-2 sm:pb-3' : ''}`}
                 >
                   <button
                     type="button"
                     onClick={() => toggleCategoryCollapse(category)}
                     aria-expanded={!isCollapsed}
                     aria-controls={shelfId}
-                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-t-[23px] px-4 pb-2.5 pt-3.5 text-left transition-colors hover:bg-surface-hover/60 sm:px-5"
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-t-[23px] px-4 pb-2.5 pt-3.5 text-left transition-colors hover:bg-surface-hover/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-navy sm:px-5"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <CatIcon size={18} strokeWidth={1.8} className="shrink-0 text-primary-soft-ink" />
-                      <h2 className="truncate font-display text-xl font-semibold tracking-[-0.01em] text-navy sm:text-2xl">
+                      <h2 className="truncate font-display text-lg font-semibold tracking-[-0.01em] text-navy sm:text-2xl">
                         {getCategoryLabel(category)}
                       </h2>
                       <span className="font-display text-sm font-semibold text-muted tabular-nums">
@@ -656,7 +682,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
                     </div>
                     <ChevronDown
                       size={18}
-                      className={`shrink-0 text-muted transition-transform duration-200 ${
+                      className={`shrink-0 text-muted transition-transform duration-300 ease-out ${
                         isCollapsed ? '-rotate-90' : 'rotate-0'
                       }`}
                     />
@@ -666,19 +692,22 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
                     id={shelfId}
                     aria-hidden={isCollapsed}
                     inert={isCollapsed}
-                    className={`fv-collapse-panel grid transition-[grid-template-rows,opacity] duration-200 ease-out ${isCollapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'}`}
+                    data-open={isCollapsed ? 'false' : 'true'}
+                    className="fv-collapse-panel"
                   >
-                    <div className="min-h-0 overflow-hidden px-3.5 pb-8 pt-1 sm:px-4">
-                      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                        {catItems.map((item) => (
-                          <ItemCard
-                            key={item.id}
-                            item={item}
-                            onUpdate={handleUpdate}
-                            onConsume={handleConsume}
-                          />
-                        ))}
-                      </ul>
+                    <div className="fv-collapse-inner min-h-0 overflow-hidden">
+                      <div className="fv-collapse-content px-3.5 pb-5 pt-1 sm:px-4 sm:pb-8">
+                        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                          {catItems.map((item) => (
+                            <ItemCard
+                              key={item.id}
+                              item={item}
+                              onUpdate={handleUpdate}
+                              onConsume={handleConsume}
+                            />
+                          ))}
+                        </ul>
+                      </div>
                     </div>
                   </div>
                 </section>
@@ -686,7 +715,7 @@ export default function InventoryPage({ onNavigateToAdd, onNavigateToEstimate }:
             })
           ) : (
             <section
-              className="fv-fridge-shelf px-3.5 pb-8 pt-4 sm:px-4"
+              className="fv-fridge-shelf px-3.5 pb-5 pt-3 sm:px-4 sm:pb-8 sm:pt-4"
               aria-label={t('inventoryPage.allItems')}
             >
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

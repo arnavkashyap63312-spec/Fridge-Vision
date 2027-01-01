@@ -98,13 +98,13 @@ export default function HowToTour({
 
   return createPortal(
     <div
-      className={`fv-modal-overlay fixed inset-0 z-50 overflow-y-auto bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
+      className={`fv-modal-overlay fv-sheet-overlay fixed inset-0 z-50 overflow-y-auto bg-black/45 backdrop-blur-xs ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) finish()
       }}
     >
       <div
-        className="fv-safe-pad-sm flex min-h-full items-center justify-center"
+        className="fv-safe-pad-sm fv-sheet-host flex min-h-full items-center justify-center"
         onClick={(event) => {
           if (event.target === event.currentTarget) finish()
         }}
@@ -114,7 +114,7 @@ export default function HowToTour({
           aria-modal="true"
           aria-label={ariaLabel ?? t('howToUi.defaultAriaLabel')}
           data-howto-tour="active"
-          className="fv-howto-card relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[430px] flex-col overflow-y-auto rounded-[22px] border border-line bg-surface p-4 text-ink shadow-[var(--shadow-modal)] sm:p-6"
+          className="fv-howto-card fv-sheet-panel relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[430px] flex-col overflow-y-auto rounded-[22px] border border-line bg-surface p-4 text-ink shadow-[var(--shadow-modal)] sm:p-6"
         >
           <div className="flex shrink-0 items-center justify-end gap-1">
             <button

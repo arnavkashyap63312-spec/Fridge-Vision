@@ -13,7 +13,7 @@ export default function InstallTip() {
   return (
     <aside
       aria-label={t('pwa.installTitle')}
-      className="animate-fade-in mb-5 rounded-[16px] border border-primary-border bg-primary-soft px-4 py-3 text-primary-soft-ink shadow-[var(--shadow-card)]"
+      className="animate-fade-in mb-3 rounded-[16px] border border-primary-border bg-primary-soft px-3.5 py-2.5 text-primary-soft-ink shadow-[var(--shadow-card)] sm:mb-5 sm:px-4 sm:py-3"
     >
       <div className="flex items-start gap-3">
         <span

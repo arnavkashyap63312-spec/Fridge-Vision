@@ -101,7 +101,7 @@ export default function TourPlayer({ open, onClose }: Props) {
 
   return (
     <div
-      className={`fv-modal-overlay fv-tour-pad fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#151914]/75 backdrop-blur-sm ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
+      className={`fv-modal-overlay fv-sheet-overlay fv-tour-pad fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#151914]/75 backdrop-blur-sm ${closing ? 'fv-modal-exit pointer-events-none' : ''}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) closeTour()
       }}
@@ -109,7 +109,7 @@ export default function TourPlayer({ open, onClose }: Props) {
     >
       <section
         ref={playerRef}
-        className="fv-modal-panel fv-tour-panel w-full max-w-5xl overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-modal)]"
+        className="fv-modal-panel fv-sheet-panel fv-tour-panel w-full max-w-5xl overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow-modal)]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="tour-title"
@@ -119,7 +119,7 @@ export default function TourPlayer({ open, onClose }: Props) {
             <h2 id="tour-title" className="font-display text-lg font-semibold text-navy">{t('tourPlayer.title')}</h2>
             <p className="text-xs text-muted">{t('tourPlayer.subtitle')}</p>
           </div>
-          <button type="button" onClick={closeTour} aria-label={t('tourPlayer.closeTour')} className="rounded-full p-2 text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
+          <button type="button" onClick={closeTour} aria-label={t('tourPlayer.closeTour')} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-subtle hover:text-ink">
             <X size={19} />
           </button>
         </header>
@@ -141,7 +141,7 @@ export default function TourPlayer({ open, onClose }: Props) {
             onPause={() => setPlaying(false)}
             onEnded={() => setPlaying(false)}
           />
-          <div className="px-3 pb-3 pt-2 sm:px-5 sm:pb-4 sm:pt-3">
+          <div className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pt-2 sm:px-5 sm:pb-4 sm:pt-3">
             <input
               aria-label={t('tourPlayer.tourPosition')}
               type="range"

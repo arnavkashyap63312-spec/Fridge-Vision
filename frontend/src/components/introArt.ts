@@ -358,16 +358,3 @@ function build(stacked: boolean): IntroArt {
 
 export const INTRO_WIDE = build(false)
 export const INTRO_STACKED = build(true)
-
-export const INTRO_CUES = {
-  /** When each letter starts to sprout. */
-  letters: INTRO_WIDE.branch.strokes
-    .filter((stroke) => stroke.kind === 'letter' && stroke.id.endsWith('-0'))
-    .map((stroke) => stroke.delay),
-  quoteAt: T.quoteAt,
-  dropAt: T.dropAt,
-  branchImpactAt: T.dropAt + T.branchFall * 0.6,
-  treeAt: T.treeAt,
-  impactAt: T.treeAt + T.treeDuration * 0.55,
-  secondImpactAt: T.treeAt + T.treeDuration * 0.77,
-}

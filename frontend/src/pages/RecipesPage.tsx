@@ -21,10 +21,11 @@ import RecipeDetailView from '../components/RecipeDetailView'
 import RecipeFormModal from '../components/RecipeFormModal'
 import ConfirmDialog from '../components/ConfirmDialog'
 import HowToHelpButton from '../components/HowToHelpButton'
+import MobileSettingsButton from '../components/MobileSettingsButton'
 import RecipesHowToTour from '../components/RecipesHowTo'
 import { usePageHowTo } from '../hooks/usePageHowTo'
 import { RECIPES_HOWTO_STORAGE_KEY } from '../utils/howTo'
-import { Button, Card, selectClassName } from '../components/ui'
+import { Button, Card, inputClassName, selectClassName } from '../components/ui'
 import type { DietaryConflict, GeneratedRecipe, Recipe, RecipePayload } from '../api/types'
 import { useTranslation } from 'react-i18next'
 
@@ -73,7 +74,13 @@ const DIETARY_PREFS_KEY = 'fridge-vision.dietary-filters.v1'
 const parseCustomTerms = (raw: string): string[] =>
   raw.split(',').map((s) => s.trim()).filter(Boolean)
 
-export default function RecipesPage() {
+interface Props {
+  onOpenSettings?: () => void
+  /** Incremented when the Recipes nav item is tapped again, returning to the list. */
+  resetSignal?: number
+}
+
+export default function RecipesPage({ onOpenSettings, resetSignal = 0 }: Props) {
   const { recipes, loading, error, refresh, create, update, remove, toggleSave, choosePhoto, uploadPhoto } =
     useRecipes()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(RECIPES_HOWTO_STORAGE_KEY)
@@ -105,6 +112,18 @@ export default function RecipesPage() {
   const [pendingDelete, setPendingDelete] = useState<Recipe | null>(null)
   const [deletedRecipeId, setDeletedRecipeId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  // Tapping the Recipes nav item while viewing one recipe returns to the list.
+  const lastResetSignal = useRef(resetSignal)
+  useEffect(() => {
+    if (lastResetSignal.current === resetSignal) return
+    lastResetSignal.current = resetSignal
+    setViewingId(null)
+    setViewingDeletedRecipe(null)
+    setEditingRecipe(null)
+    setIsCreateOpen(false)
+    setPendingDelete(null)
+  }, [resetSignal])
 
   const [dietaryPrefs, setDietaryPrefs] = useState<{ filters: string[]; custom: string }>(
     () => {
@@ -376,21 +395,35 @@ export default function RecipesPage() {
   }
 
   return (
-    <div ref={recipeLayoutRef} className="space-y-6">
+    <div ref={recipeLayoutRef} className="space-y-3 sm:space-y-6">
       {/* Page header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">{t('recipesPage.title')}</h1>
-          <p className="mt-1 text-sm text-muted">
-            {loading
-              ? t('recipesPage.loadingRecipes')
-              : recipes.length === 1
-                ? t('recipesPage.recipeCountOne', { count: recipes.length })
-                : t('recipesPage.recipeCountOther', { count: recipes.length })}
-          </p>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] text-navy sm:text-3xl">{t('recipesPage.title')}</h1>
+            <p className="mt-1 text-xs text-muted sm:text-sm">
+              {loading
+                ? t('recipesPage.loadingRecipes')
+                : recipes.length === 1
+                  ? t('recipesPage.recipeCountOne', { count: recipes.length })
+                  : t('recipesPage.recipeCountOther', { count: recipes.length })}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+            <Button variant="secondary" size="sm" className="min-h-10 px-3" onClick={() => setIsCreateOpen(true)}>
+              <Plus size={15} />
+              <span>{t('recipesPage.addRecipe')}</span>
+            </Button>
+            <HowToHelpButton
+              onClick={openHowTo}
+              label={t('recipesPage.replayHowTo')}
+              className="h-10 w-10"
+            />
+            <MobileSettingsButton onClick={onOpenSettings} />
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="hidden items-center gap-2 md:flex">
           <Button variant="secondary" onClick={() => setIsCreateOpen(true)}>
             <Plus size={16} />
             <span>{t('recipesPage.addRecipe')}</span>
@@ -403,7 +436,7 @@ export default function RecipesPage() {
       </div>
 
       {/* Prompt bar + suggestion chips */}
-      <Card className="space-y-3 p-4 sm:p-5">
+      <Card className="space-y-2.5 p-3.5 sm:space-y-3 sm:p-5">
         <form onSubmit={handlePromptSubmit} className="flex flex-col gap-2.5 sm:flex-row">
           <input
             type="text"
@@ -412,7 +445,7 @@ export default function RecipesPage() {
             disabled={generating}
             placeholder={t('recipesPage.promptPlaceholder')}
             aria-label={t('recipesPage.promptAria')}
-            className="min-w-0 flex-1 rounded-[12px] border border-line bg-bg/60 px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:border-navy focus:bg-surface focus:outline-none focus:ring-2 focus:ring-navy/15"
+            className={`${inputClassName} min-w-0 flex-1 bg-bg/60 focus:bg-surface`}
           />
           <Button type="submit" variant="primary" disabled={generating} data-sound="none">
             {generating ? (
@@ -438,7 +471,7 @@ export default function RecipesPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="fv-scrollbar-none -mx-3.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-3.5 pb-0.5 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
           {SUGGESTION_CHIPS.map((chip) => {
             const label = t(chip.labelKey)
             return (
@@ -452,7 +485,7 @@ export default function RecipesPage() {
                   setPrompt(label)
                   void runGenerate(t(chip.promptKey), chip.meal_type)
                 }}
-                className="rounded-full border border-line bg-bg/60 px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-hover cursor-pointer disabled:opacity-50"
+                className="shrink-0 whitespace-nowrap max-md:min-h-10 rounded-full border border-line bg-bg/60 px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-hover cursor-pointer disabled:opacity-50 sm:px-3.5"
               >
                 {label}
               </button>
@@ -512,7 +545,7 @@ export default function RecipesPage() {
             )}
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="fv-scrollbar-none -mx-3.5 flex flex-nowrap gap-1.5 overflow-x-auto px-3.5 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
             {DIETARY_FILTER_OPTIONS.map((opt) => {
               const active = dietaryFilters.includes(opt.value)
               return (
@@ -522,7 +555,7 @@ export default function RecipesPage() {
                   aria-pressed={active}
                   onClick={() => toggleDietaryFilter(opt.value)}
                   className={[
-                    'rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors',
+                    'shrink-0 whitespace-nowrap max-md:min-h-10 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors',
                     active
                       ? 'border-primary bg-primary text-primary-ink'
                       : 'border-line bg-surface text-ink hover:bg-surface-hover',
@@ -541,7 +574,7 @@ export default function RecipesPage() {
               onChange={(e) => setDietaryPrefs((p) => ({ ...p, custom: e.target.value }))}
               placeholder={t('recipesPage.customExcludePlaceholder')}
               aria-label={t('recipesPage.customExcludeAria')}
-              className="w-full rounded-[12px] border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15 sm:max-w-md"
+              className={`${inputClassName} sm:max-w-md`}
             />
             <span className="text-[11px] text-muted sm:pl-2">
               {customTerms.length > 0
@@ -668,7 +701,7 @@ export default function RecipesPage() {
       {/* Tabs, search & meal filter */}
       {!loading && recipes.length > 0 && (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
+          <div className="fv-scrollbar-none -mx-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-line px-4 pb-3 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0">
             {(
               [
                 { id: 'all', label: t('recipesPage.tabAll'), count: counts.all },
@@ -685,7 +718,7 @@ export default function RecipesPage() {
                   aria-pressed={active}
                   onClick={() => setFilterTab(tab.id)}
                   className={[
-                    'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                    'inline-flex shrink-0 whitespace-nowrap max-md:min-h-10 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy',
                     active
                       ? 'border-primary bg-primary text-primary-ink'
                       : 'border-line bg-surface text-ink hover:bg-surface-hover',
@@ -705,25 +738,25 @@ export default function RecipesPage() {
             })}
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
+          <div className="flex flex-row items-center gap-2 sm:gap-2.5">
+            <div className="relative min-w-0 flex-1">
               <Search
-                size={16}
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
+                size={15}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted sm:left-3.5"
               />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('recipesPage.searchPlaceholder')}
-                className="w-full rounded-[12px] border border-line bg-surface py-2.5 pl-10 pr-9 text-sm text-ink placeholder:text-muted focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+                className={`${inputClassName} max-md:min-h-10 max-md:py-2 pl-9 pr-9 sm:pl-10`}
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label={t('recipesPage.clearSearchAria')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
+                  className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted hover:text-ink"
                 >
                   <X size={15} />
                 </button>
@@ -731,12 +764,12 @@ export default function RecipesPage() {
             </div>
 
             {mealTypes.length > 0 && (
-              <div className="sm:w-44">
+              <div className="shrink-0 sm:w-44">
                 <select
                   value={selectedMealType}
                   onChange={(e) => setSelectedMealType(e.target.value)}
                   aria-label={t('recipesPage.filterByMealAria')}
-                  className={selectClassName}
+                  className={`${selectClassName} max-md:min-h-10 max-md:w-[6.75rem] max-md:px-2.5 max-md:py-2 max-md:text-xs`}
                 >
                   <option value="all">{t('recipesPage.allMeals')}</option>
                   {mealTypes.map((mt) => (

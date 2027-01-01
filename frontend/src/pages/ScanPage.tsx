@@ -432,7 +432,7 @@ export default function ScanPage({ onViewInventory }: Props) {
                           />
                         </label>
 
-                        <div className="flex items-center justify-between gap-3 rounded-[12px] border border-line bg-bg/50 px-3.5 py-2.5 sm:col-span-2">
+                        <div className="flex items-center justify-between gap-3 rounded-[12px] border border-line bg-surface-subtle/60 px-3.5 py-2.5 sm:col-span-2">
                           <div>
                             <p className="text-[11px] font-medium text-ink">
                               {t('scanPage.alreadyOpened')}

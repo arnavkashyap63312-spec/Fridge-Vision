@@ -36,6 +36,7 @@ import DishEstimateCard, { type DishAddRow } from '../components/DishEstimateCar
 import ConsumeHowToTour from '../components/ConsumeHowTo'
 import FoodIcon from '../components/FoodIcon'
 import HowToHelpButton from '../components/HowToHelpButton'
+import MobileSettingsButton from '../components/MobileSettingsButton'
 import { Button, Card, inputClassName } from '../components/ui'
 import { useTranslation } from 'react-i18next'
 import { usePageHowTo } from '../hooks/usePageHowTo'
@@ -44,6 +45,7 @@ import { formatInventoryDisplay, formatQuantityUnit } from '../utils/format'
 import { CONSUME_HOWTO_STORAGE_KEY } from '../utils/howTo'
 
 interface Props {
+  onOpenSettings?: () => void
   onNavigateToAdd?: () => void
 }
 
@@ -308,7 +310,7 @@ function PillToggle({
       aria-pressed={active}
       onClick={onClick}
       className={[
-        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors',
+        'inline-flex max-md:min-h-11 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors',
         active
           ? 'border-[#AEB99A] bg-[#AEB99A] text-ink'
           : 'border-line bg-surface text-ink hover:bg-surface-hover',
@@ -320,7 +322,7 @@ function PillToggle({
   )
 }
 
-export default function ConsumePage({ onNavigateToAdd }: Props) {
+export default function ConsumePage({ onOpenSettings, onNavigateToAdd }: Props) {
   const { t, i18n } = useTranslation()
   const exampleText = t('consumePage.exampleText')
   const { playSound } = useSoundEffects()
@@ -976,23 +978,26 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
     inventoryLoaded && !inventoryError && inventory.length === 0
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-4 sm:space-y-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy">
+          <h1 className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
             {t('consumePage.title')}
           </h1>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 text-xs text-muted sm:text-sm">
             {dishMode
               ? t('consumePage.subtitleDish')
               : t('consumePage.subtitle')}
           </p>
         </div>
-        <HowToHelpButton
-          onClick={openHowTo}
-          label={t('consumePage.replayHowTo')}
-          className="mt-0.5"
-        />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <HowToHelpButton
+            onClick={openHowTo}
+            label={t('consumePage.replayHowTo')}
+            className="max-md:h-10 max-md:w-10"
+          />
+          <MobileSettingsButton onClick={onOpenSettings} />
+        </div>
       </div>
 
       {inventoryError && !confirmed && (
@@ -1015,7 +1020,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
 
       {confirmed ? (
         <Card className="animate-fade-in overflow-hidden">
-          <div className="space-y-4 p-5 sm:p-6">
+          <div className="space-y-3 p-4 sm:space-y-4 sm:p-6">
             <div className="flex items-start gap-3">
               <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-forest-border bg-forest-soft text-forest-soft-ink">
                 <CheckCircle2 size={22} />
@@ -1126,7 +1131,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
           </div>
         </Card>
       ) : inventoryIsEmpty ? (
-        <Card className="animate-fade-in p-6 text-center sm:p-8">
+        <Card className="animate-fade-in p-5 text-center sm:p-8">
           <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-line bg-bg text-muted">
             <Sparkles size={20} />
           </span>
@@ -1145,7 +1150,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
         </Card>
       ) : entries === null ? (
         <>
-          <Card className="p-5 sm:p-6">
+          <Card className="p-4 sm:p-6">
             <form onSubmit={handleSubmit} className="space-y-3">
               <div>
                 <label
@@ -1180,7 +1185,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
                     void handleMatch()
                   }
                 }}
-                className={`${inputClassName} min-h-[104px] resize-y leading-relaxed`}
+                className={`${inputClassName} min-h-[96px] resize-y leading-relaxed sm:min-h-[104px]`}
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1352,7 +1357,7 @@ export default function ConsumePage({ onNavigateToAdd }: Props) {
           )}
 
           {rows.length === 0 ? (
-            <Card className="animate-fade-in p-6 text-center sm:p-8">
+            <Card className="animate-fade-in p-5 text-center sm:p-8">
               <p className="text-sm font-medium text-ink">
                 {t('consumePage.nothingMatchedTitle')}
               </p>

@@ -315,11 +315,11 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
   }, [items, selectedIds])
 
   return (
-    <div className={embedded ? 'space-y-6' : 'mx-auto max-w-3xl space-y-6'}>
+    <div className={embedded ? 'space-y-4 sm:space-y-6' : 'mx-auto max-w-3xl space-y-4 sm:space-y-6'}>
       {!embedded && (
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h1 className="font-display text-3xl font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
+            <h1 className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] text-navy sm:text-4xl">
               {t('estimatePage.title')}
             </h1>
             <p className="mt-1.5 text-sm text-muted">
@@ -371,7 +371,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
           ))}
         </div>
       ) : items.length === 0 ? (
-        <Card className="animate-fade-in p-8 text-center">
+        <Card className="animate-fade-in p-5 text-center sm:p-8">
           <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-forest-border bg-forest-soft text-forest-soft-ink">
             <CalendarCheck size={22} />
           </span>
@@ -560,7 +560,7 @@ export default function EstimatePage({ onViewInventory, embedded = false }: Prop
 
                     {/* Previewed estimate section */}
                     {draft && (
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-line bg-bg/60 px-3.5 py-2.5">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-line bg-surface-subtle/60 px-3.5 py-2.5">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             {draft.expirationDate ? (

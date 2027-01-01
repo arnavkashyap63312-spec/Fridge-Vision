@@ -334,23 +334,28 @@ export default function RecipeDetailView({
       )}
 
       {/* Hero image */}
-      <div className="relative">
-        <RecipeImage
-          recipe={recipe}
-          aspectClass="aspect-[16/9] sm:aspect-[21/9]"
-          roundedClass="rounded-[16px]"
-          showCredit
-        />
-        <Button
-          size="sm"
-          variant="secondary"
-          data-sound="open"
-          onClick={() => setPhotoPickerOpen(true)}
-          className="absolute right-3 top-3 z-10 bg-surface/90 shadow-[var(--shadow-card)] backdrop-blur-sm"
-        >
-          <Camera size={14} />
-          <span>{t('recipeDetail.changePhoto')}</span>
-        </Button>
+      <div>
+        <div className="relative">
+          <RecipeImage
+            recipe={recipe}
+            aspectClass="aspect-[16/9] sm:aspect-[21/9]"
+            roundedClass="rounded-[16px]"
+            showCredit
+          />
+          <Button
+            size="sm"
+            variant="secondary"
+            data-sound="open"
+            onClick={() => setPhotoPickerOpen(true)}
+            className="absolute right-3 top-3 z-10 bg-surface/90 shadow-[var(--shadow-card)] backdrop-blur-sm"
+          >
+            <Camera size={14} />
+            <span>{t('recipeDetail.changePhoto')}</span>
+          </Button>
+        </div>
+        <p className="mt-2 px-1 text-[11px] leading-snug text-muted">
+          {t('recipeImage.disclaimer')}
+        </p>
       </div>
 
       {photoPickerOpen && (

@@ -261,7 +261,7 @@ dialog {
   transform: translateY(6px) scale(0.985);
   transition:
     opacity 180ms ease,
-    transform 220ms cubic-bezier(0.2, 0.72, 0.24, 1),
+    transform 220ms cubic-bezier(0.25, 0.9, 0.3, 1),
     display 220ms allow-discrete,
     overlay 220ms allow-discrete;
 }
@@ -313,7 +313,7 @@ dialog:not([open])::backdrop {
 }
 
 .fv-modal-panel {
-  animation: fv-modal-in 220ms cubic-bezier(0.2, 0.72, 0.24, 1) both;
+  animation: fv-modal-in 220ms cubic-bezier(0.25, 0.9, 0.3, 1) both;
 }
 
 .fv-tour-panel:fullscreen {
@@ -426,12 +426,13 @@ textarea {
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-/* Sliding active pill in floating nav */
+/* Sliding active pill in floating nav — crisp, zero overshoot clipping on phones */
 .fv-nav-pill {
   transition:
-    transform 0.42s cubic-bezier(0.22, 1.15, 0.36, 1),
-    width 0.42s cubic-bezier(0.22, 1.15, 0.36, 1),
-    opacity 0.18s ease;
+    transform 0.28s cubic-bezier(0.25, 0.9, 0.3, 1),
+    width 0.28s cubic-bezier(0.25, 0.9, 0.3, 1),
+    opacity 0.16s ease;
+  will-change: transform, width;
 }
 
 /* One-time first-load entrance. SVG geometry and fills stay in their original positions. */
@@ -456,11 +457,11 @@ textarea {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   Opening intro — living branch wordmark and gravity drop
+   Opening intro — living branch wordmark that fades away
    ───────────────────────────────────────────────────────────── */
 
 /* The app background and corner leaves stay visible behind the transparent
-   intro stage; only the page content is hidden until the plant drops away. */
+   intro stage; page content fades in underneath while the intro fades away. */
 .fv-app-content {
   opacity: 1;
   transition: opacity 0.45s ease-out;
@@ -469,6 +470,13 @@ textarea {
 .fv-app-awaiting-intro .fv-app-content {
   opacity: 0;
   pointer-events: none;
+  /* Appears as the melt starts, then stays behind the dissolving intro. */
+  animation: fv-intro-content-in 0.35s ease-out 4s forwards;
+}
+
+@keyframes fv-intro-content-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .fv-intro-stage {
@@ -477,6 +485,15 @@ textarea {
   --fv-bough: #7A846C;
   --fv-leaf-base: #6D775F;
   --fv-leaf-tip: #AEB89E;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 200' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 99C4 99 5 95 8 88C10 82 12 76 15 80C18 85 17 94 21 97C24 99 27 96 30 89C32 83 35 79 38 85C40 90 40 96 44 98C48 99 52 96 55 88C58 78 61 74 64 81C67 88 67 96 72 98C76 99 80 93 84 85C87 78 90 78 92 85C94 92 96 98 100 99L100 200L0 200Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 200' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 99C4 99 5 95 8 88C10 82 12 76 15 80C18 85 17 94 21 97C24 99 27 96 30 89C32 83 35 79 38 85C40 90 40 96 44 98C48 99 52 96 55 88C58 78 61 74 64 81C67 88 67 96 72 98C76 99 80 93 84 85C87 78 90 78 92 85C94 92 96 98 100 99L100 200L0 200Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 200%;
+  mask-size: 100% 200%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0% 100%;
+  mask-position: 0% 100%;
+  animation: fv-intro-melt var(--melt-duration, 1.05s) cubic-bezier(0.4, 0, 0.2, 1) var(--melt-at, 4s) forwards;
 }
 
 .dark .fv-intro-stage {
@@ -484,6 +501,22 @@ textarea {
   --fv-bough: #97A385;
   --fv-leaf-base: #AEB99A;
   --fv-leaf-tip: #6D775F;
+}
+
+/* At melt time a matching sheet forms behind the scene so the reveal is opaque
+   and clean instead of ghosting over the app content underneath. */
+.fv-intro-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg);
+  opacity: 0;
+  animation: fv-intro-sheet-in 0.18s ease-out var(--melt-at, 4s) forwards;
+}
+
+@keyframes fv-intro-sheet-in {
+  to { opacity: 1; }
 }
 
 .fv-intro-art {
@@ -497,50 +530,94 @@ textarea {
   width: min(100%, 520px, 62vh);
 }
 
-/* Branches, leaves and quote share one wrapper so they fall as one piece. */
-.fv-intro-drop {
-  will-change: transform;
-  animation: fv-intro-gravity var(--branch-fall, 1.2s) linear var(--drop-delay, 4.45s) both;
+/* The scene settles gently downward while the wavy liquid mask passes through it. */
+.fv-intro-scene {
+  will-change: transform, opacity;
+  animation:
+    fv-intro-fade-in 0.45s ease-out both,
+    fv-intro-sag var(--melt-duration, 1.05s) cubic-bezier(0.4, 0, 0.2, 1) var(--melt-at, 4s) forwards;
 }
 
-/* A small lift, then an accelerating fall straight off the screen. */
-@keyframes fv-intro-gravity {
-  0% { transform: translate3d(0, 0, 0); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
-  20% { transform: translate3d(0, -18px, 0); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6); }
+@keyframes fv-intro-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fv-intro-melt {
+  0% {
+    -webkit-mask-position: 0% 100%;
+    mask-position: 0% 100%;
+    opacity: 1;
+  }
+  78% { opacity: 1; }
   100% {
-    transform: translate3d(0, calc(100vh + 120px), 0);
-    transform: translate3d(0, calc(100dvh + 120px), 0);
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+    opacity: 0;
   }
 }
 
-/* The branch snaps, falls and hits the bottom edge first. */
-.fv-intro-branch {
-  transform-box: fill-box;
-  transform-origin: center bottom;
-  animation: fv-intro-snap var(--branch-fall, 1.2s) linear var(--drop-delay, 4.4s) both;
+@keyframes fv-intro-sag {
+  from {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(0, 9vh, 0) scale(0.99, 1.07);
+    opacity: 0.7;
+  }
 }
 
-@keyframes fv-intro-snap {
-  0% { transform: translateY(0) rotate(0deg); animation-timing-function: ease-out; }
-  18% { transform: translateY(8px) rotate(4deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6); }
-  60% { transform: translateY(var(--land, 200px)) rotate(5deg); animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1); }
-  72% { transform: translateY(calc(var(--land, 200px) - 26px)) rotate(7deg); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
-  100% { transform: translateY(1500px) rotate(12deg); }
+/* A few viscous drops trail down the screen as the intro melts away. */
+.fv-intro-drips {
+  position: fixed;
+  inset: 0;
+  z-index: 101;
+  overflow: hidden;
+  pointer-events: none;
+  --drip-a: #6D775F;
+  --drip-b: #AEB89E;
+  --drip-c: #E8ECE1;
 }
 
-/* Then the tree follows, lands with a heavier thud and drops out of sight. */
-.fv-intro-fall {
-  transform-origin: 30% 100%;
-  animation: fv-intro-fall var(--tree-duration, 1.4s) linear var(--tree-at, 5.3s) both;
+.dark .fv-intro-drips {
+  --drip-a: #97A385;
+  --drip-b: #6D775F;
+  --drip-c: #C4CEB4;
 }
 
-@keyframes fv-intro-fall {
-  0% { transform: translateY(0) rotate(0deg); animation-timing-function: ease-out; }
-  16% { transform: translateY(-6px) rotate(-3deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6); }
-  55% { transform: translateY(var(--land, 20vh)) rotate(4deg); animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1); }
-  66% { transform: translateY(calc(var(--land, 20vh) - 30px)) rotate(6deg); animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
-  77% { transform: translateY(var(--land, 20vh)) rotate(7deg); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.7); }
-  100% { transform: translateY(calc(var(--land, 20vh) + 100vh)) rotate(12deg); }
+.fv-intro-drips span {
+  position: absolute;
+  top: -18vh;
+  display: block;
+  width: 14px;
+  height: 16vh;
+  border-radius: 999px 999px 46% 46% / 72% 72% 28% 28%;
+  background: linear-gradient(180deg, transparent 0%, var(--drip-a) 24%, var(--drip-b) 58%, var(--drip-c) 100%);
+  box-shadow: inset 2px 0 0 rgba(255, 255, 255, 0.2);
+  opacity: 0;
+  transform-origin: 50% 0%;
+  animation: fv-intro-drip var(--drip-duration, 0.82s) cubic-bezier(0.4, 0.05, 0.55, 0.95) calc(var(--melt-at, 4s) + var(--drip-delay, 0s)) forwards;
+}
+
+.fv-intro-drips span:nth-child(1) { left: 13%; width: 18px; height: 18vh; --drip-delay: 0.02s; --drip-duration: 0.86s; }
+.fv-intro-drips span:nth-child(2) { left: 35%; width: 12px; height: 14vh; --drip-delay: 0.12s; --drip-duration: 0.8s; }
+.fv-intro-drips span:nth-child(3) { left: 57%; width: 22px; height: 20vh; --drip-delay: 0s; --drip-duration: 0.9s; }
+.fv-intro-drips span:nth-child(4) { left: 78%; width: 13px; height: 15vh; --drip-delay: 0.08s; --drip-duration: 0.78s; }
+.fv-intro-drips span:nth-child(5) { left: 47%; width: 9px; height: 12vh; --drip-delay: 0.18s; --drip-duration: 0.76s; }
+.fv-intro-drips span:nth-child(6) { left: 88%; width: 11px; height: 16vh; --drip-delay: 0.14s; --drip-duration: 0.82s; }
+
+@keyframes fv-intro-drip {
+  0% {
+    transform: translate3d(0, -24vh, 0) scale(0.7, 0.55);
+    opacity: 0;
+  }
+  18% { opacity: 0.85; }
+  70% { opacity: 0.75; }
+  100% {
+    transform: translate3d(0, 132vh, 0) scale(0.9, 1.2);
+    opacity: 0;
+  }
 }
 
 /* Each vine is revealed along its centre line. */
@@ -588,14 +665,55 @@ textarea {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Subtle fade-in for page switches & collapsible content */
+/* Category accordion: height + fade for the panel, gentle settle for its cards. */
+.fv-collapse-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease-out;
+}
+
+.fv-collapse-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease-out 40ms;
+}
+
+.fv-collapse-panel > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fv-collapse-content {
+  transform: translate3d(0, -8px, 0) scale(0.985);
+  transform-origin: top center;
+  opacity: 0;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease-in;
+}
+
+.fv-collapse-panel[data-open='true'] .fv-collapse-content {
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1) 20ms,
+    opacity 240ms ease-out 50ms;
+}
+
+/* Subtle fade-in for page switches & collapsible content.
+   Uses backwards fill (no persistent transform stacking context on iOS Safari). */
 @keyframes calm-fade-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 .animate-fade-in {
-  animation: calm-fade-in 0.2s ease-out both;
+  animation: calm-fade-in 0.16s ease-out backwards;
 }
 
 /* Subtle directional transition for onboarding steps */
@@ -1506,7 +1624,9 @@ textarea {
   .fv-modal-panel,
   .fv-modal-exit,
   .fv-modal-exit .fv-modal-panel,
-  .fv-modal-exit .fv-howto-card {
+  .fv-modal-exit .fv-howto-card,
+  .fv-sheet-panel,
+  dialog {
     animation: none !important;
   }
 
@@ -1514,7 +1634,8 @@ textarea {
     animation: none !important;
   }
 
-  .fv-collapse-panel {
+  .fv-collapse-panel,
+  .fv-collapse-panel .fv-collapse-content {
     transition: none !important;
   }
 
@@ -1525,6 +1646,7 @@ textarea {
   .fv-app-awaiting-intro .fv-app-content {
     opacity: 1 !important;
     pointer-events: auto !important;
+    animation: none !important;
   }
 
   .fv-intro-stage,
@@ -1533,16 +1655,28 @@ textarea {
     transition: none !important;
   }
 
+  .fv-intro-stage {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+
+  .fv-intro-stage::before {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+
+  .fv-intro-drips {
+    display: none !important;
+  }
+
   .fv-intro-stage [mask] {
     mask: none !important;
   }
 
+  .fv-intro-stage .fv-intro-scene,
   .fv-intro-stage .fv-intro-leaf,
   .fv-intro-stage .fv-intro-olive,
-  .fv-intro-stage .fv-intro-quote,
-  .fv-intro-stage .fv-intro-fall,
-  .fv-intro-stage .fv-intro-branch,
-  .fv-intro-stage .fv-intro-drop {
+  .fv-intro-stage .fv-intro-quote {
     opacity: 1 !important;
     transform: none !important;
   }
@@ -1742,9 +1876,13 @@ textarea {
   }
 }
 
+.fv-app-shell {
+  min-height: 100dvh;
+}
+
 .fv-main {
-  padding-top: 1.25rem;
-  padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
+  padding-top: max(0.85rem, calc(env(safe-area-inset-top, 0px) + 0.5rem));
+  padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 768px) {
@@ -1754,14 +1892,147 @@ textarea {
   }
 }
 
+/* Rounded, elevated app-style bottom dock. Fully opaque so page content never
+   shows through or below it; safe-area padding clears the home indicator. */
 .fv-mobile-nav {
-  left: calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
-  bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
-  width: min(
-    calc(100% - 0.75rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)),
-    32rem
-  );
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  border-radius: 24px 24px 0 0;
+  padding:
+    0.5rem
+    max(0.5rem, env(safe-area-inset-right, 0px))
+    max(0.55rem, env(safe-area-inset-bottom, 0px))
+    max(0.5rem, env(safe-area-inset-left, 0px));
+  background-color: var(--surface);
+  border-top: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  box-shadow:
+    0 -10px 30px rgba(46, 51, 42, 0.1),
+    0 -2px 8px rgba(46, 51, 42, 0.04);
+}
+
+.dark .fv-mobile-nav {
+  border-top-color: color-mix(in srgb, var(--border-strong) 55%, transparent);
+  box-shadow:
+    0 -12px 34px rgba(0, 0, 0, 0.45),
+    0 -2px 8px rgba(0, 0, 0, 0.25);
+}
+
+/* Hide scrollbars cleanly for swipeable mobile filter rows. */
+.fv-scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.fv-scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Phone layout: subtle botanicals, compact rhythm, bottom-sheet overlays. */
+@keyframes fv-sheet-in {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fv-sheet-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(26px); }
+}
+
+@media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Keep the botanical corner art gentle so it never competes with text. */
+  .fv-corner svg {
+    opacity: 0.14 !important;
+  }
+  .dark .fv-corner svg {
+    opacity: 0.085 !important;
+  }
+  .fv-corner-tl {
+    width: 100px !important;
+  }
+  .fv-corner-tr {
+    width: 112px !important;
+  }
+  .fv-corner-bl {
+    width: 96px !important;
+  }
+
+  /* Shared modal overlays become phone bottom sheets. */
+  .fv-sheet-overlay {
+    align-items: flex-end !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .fv-sheet-host {
+    align-items: flex-end !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    min-height: 100dvh;
+  }
+
+  .fv-sheet-panel:not(:fullscreen) {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border-radius: 22px 22px 0 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 0 !important;
+    max-height: calc(100dvh - max(0.75rem, env(safe-area-inset-top, 0px))) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    will-change: transform, opacity;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px)) !important;
+    animation: fv-sheet-in 240ms cubic-bezier(0.25, 0.9, 0.3, 1) both !important;
+  }
+
+  .fv-sheet-panel.fv-tour-panel:not(:fullscreen) {
+    padding-bottom: 0 !important;
+  }
+
+  .fv-modal-exit .fv-sheet-panel,
+  .fv-modal-exit.fv-sheet-panel {
+    animation: fv-sheet-out 180ms ease-in both !important;
+  }
+
+  /* Native item dialogs follow the same bottom-sheet pattern. */
+  dialog {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(100dvh - max(0.75rem, env(safe-area-inset-top, 0px))) !important;
+    border-radius: 22px 22px 0 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+    transform: translateY(0) !important;
+    transition: none !important;
+    animation: fv-sheet-in 260ms cubic-bezier(0.2, 0.72, 0.24, 1) both;
+  }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .fv-sheet-panel:not(:fullscreen),
+  .fv-sheet-panel.fv-tour-panel:not(:fullscreen),
+  .fv-modal-exit .fv-sheet-panel,
+  .fv-modal-exit.fv-sheet-panel,
+  dialog {
+    animation: none !important;
+  }
 }
 
 .fv-onboarding-x {
@@ -1810,6 +2081,17 @@ textarea {
     padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
     padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
     padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+  }
+}
+
+/* Safe sub-headers inside pages sit just under the notch safe area on phones. */
+.fv-sticky-subheader {
+  top: max(0.5rem, env(safe-area-inset-top, 0px));
+}
+
+@media (min-width: 768px) {
+  .fv-sticky-subheader {
+    top: 5rem;
   }
 }
 

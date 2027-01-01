@@ -201,6 +201,7 @@ export const recipesUi = {
   },
   recipeImage: {
     credit: 'Photo from Pixabay',
+    disclaimer: 'Recipe photos are found online (from Pixabay or the original source) and may not match the dish.',
   },
   recipesHowTo: {
     tourAria: 'Recipes how-to guide',

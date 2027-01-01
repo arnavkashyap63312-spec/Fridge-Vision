@@ -4,14 +4,39 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#F7F4ED" />
+    <link id="fv-manifest" rel="manifest" href="/manifest.webmanifest" />
+    <link id="fv-favicon" rel="icon" type="image/png" sizes="128x128" href="/favicon-fv.png" />
+    <link id="fv-apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="/icons/fv-icon-180.png" />
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('fv_theme_mode');
+          var dark =
+            mode === 'dark' ||
+            (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) ||
+            (!mode && localStorage.getItem('fv_dark_mode') === 'true');
+          var bg = dark ? '#171B18' : '#F7F4ED';
+          if (dark) document.documentElement.classList.add('dark');
+          document.documentElement.style.backgroundColor = bg;
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+          var setHref = function (id, href) {
+            var el = document.getElementById(id);
+            if (el) el.setAttribute('href', href);
+          };
+          setHref('fv-manifest', dark ? '/manifest-dark.webmanifest' : '/manifest.webmanifest');
+          setHref('fv-favicon', dark ? '/favicon-fv-dark.png' : '/favicon-fv.png');
+          setHref('fv-apple-touch-icon', dark ? '/icons/fv-icon-180-dark.png' : '/icons/fv-icon-180.png');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', bg);
+        } catch (e) {}
+      })();
+    </script>
     <meta name="description" content="Track what is in your fridge, what is about to expire, and what to cook next." />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Fridge Vision" />
     <title>Fridge Vision</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
   </head>
   <body>
     <div id="root"></div>

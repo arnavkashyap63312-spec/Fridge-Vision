@@ -495,8 +495,8 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
     <div className="fv-onboarding flex min-h-[100dvh] flex-col overflow-x-hidden bg-bg text-ink transition-colors duration-200">
       <header className="fv-onboarding-header fv-onboarding-x mx-auto flex w-full max-w-5xl shrink-0 items-center justify-between gap-2 pb-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] sm:gap-3 sm:pb-4 sm:pt-[max(1rem,env(safe-area-inset-top,0px))]">
         <div className="flex shrink-0 items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-primary text-primary-ink">
-            <BrandMark className="h-8 w-8" />
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[11px] border border-primary-border bg-surface shadow-[var(--shadow-card)]">
+            <BrandMark className="h-full w-full object-cover" />
           </span>
           <span className="hidden text-[15px] font-semibold tracking-tight text-navy sm:inline">
             Fridge Vision
@@ -552,8 +552,8 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
                 aria-hidden="true"
                 className="absolute -inset-4 rounded-[32px] bg-primary-soft"
               />
-              <span className="relative inline-flex h-20 w-20 items-center justify-center rounded-[24px] border border-primary-border bg-primary shadow-[var(--shadow-soft)]">
-                <BrandMark className="h-[76px] w-[76px]" />
+              <span className="relative inline-flex h-20 w-20 items-center justify-center overflow-hidden rounded-[24px] border border-primary-border bg-surface shadow-[var(--shadow-soft)]">
+                <BrandMark className="h-full w-full object-cover" />
               </span>
             </div>
             <p className="text-sm font-medium text-muted">

@@ -1,8 +1,13 @@
+import { useSettings } from '../context/useSettings'
+
 interface BrandMarkProps {
   className?: string
   title?: string
 }
 
 export default function BrandMark({ className, title = 'Fridge Vision' }: BrandMarkProps) {
-  return <img className={className} src="/brand/fridge-vision.svg" alt={title} draggable={false} />
+  const { darkMode } = useSettings()
+  const src = darkMode ? '/brand/fridge-vision-mark-dark.png' : '/brand/fridge-vision-mark.png'
+
+  return <img className={className} src={src} alt={title} draggable={false} />
 }

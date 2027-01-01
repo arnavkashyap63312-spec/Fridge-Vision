@@ -1,4 +1,4 @@
-import { INTRO_CUES } from '../components/introArt'
+import { INTRO_TIMELINE } from '../utils/introTimeline'
 
 export type SoundName =
   | 'tap'
@@ -31,7 +31,7 @@ export const SOUND_PREVIEWS: { name: SoundName; label: string; detail: string }[
   { name: 'scanDone', label: 'Scan complete', detail: 'Three rising kalimba plucks' },
   { name: 'recipe', label: 'Generate recipes', detail: 'Irregular bubbles in a low pot' },
   { name: 'recipeDone', label: 'Recipes ready', detail: 'A cheerful four-note marimba phrase' },
-  { name: 'intro', label: 'Branch intro', detail: 'Wooden knocks, a cracking trunk and a heavy thud' },
+  { name: 'intro', label: 'Fade intro', detail: 'A soft chime and airy pad that gently fade away' },
   { name: 'error', label: 'Error', detail: 'Two hollow, low wooden knocks' },
 ]
 
@@ -103,7 +103,7 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
   const pitch = 1 + (Math.random() - 0.5) * 0.045
   const gain = context.createGain()
   // The intro is layered from very soft parts, so it gets extra level.
-  gain.gain.value = name === 'intro' ? 4 : 0.58
+  gain.gain.value = name === 'intro' ? 2.4 : 0.9
   gain.connect(output)
   const sources: AudioScheduledSourceNode[] = []
   let duration = 0.14
@@ -211,45 +211,60 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
       duration = 1.08
       break
     case 'intro': {
-      const { letters, quoteAt, dropAt, branchImpactAt, treeAt, impactAt, secondImpactAt } = INTRO_CUES
-      // A thud has a deep body plus a higher knock that small speakers can play.
-      const thud = (at: number, power: number) => {
-        tone(at, 0.42, 105, 38, 0.3 * power)
-        tone(at, 0.16, 210, 82, 0.17 * power, 'triangle')
-        noise(at, 0.2, 520, 90, 0.26 * power, 'lowpass')
+      const { quoteAt, fadeOutAt, fadeOutDuration } = INTRO_TIMELINE
+      const fadeEnd = fadeOutAt + fadeOutDuration
+      if (skip >= fadeEnd) {
+        gain.gain.value = 0
+        duration = 0.05
+        break
       }
 
-      // The trunk shoves up out of the ground.
-      thud(0.05, 0.3)
-      thud(0.36, 0.38)
-      thud(0.68, 0.46)
+      // Fade the whole intro voice out in step with the visual fade-away.
+      const fadeStart = Math.max(0, fadeOutAt - skip)
+      gain.gain.setValueAtTime(2.4, now + fadeStart)
+      gain.gain.linearRampToValueAtTime(0.0001, now + Math.max(fadeStart + 0.05, fadeEnd - skip))
 
-      // One hollow wooden knock per letter, climbing as the name appears.
-      letters.forEach((at, index) => {
-        const hz = 230 + index * 17
-        tone(at + 0.12, 0.09, hz, hz * 0.82, 0.085)
-        tone(at + 0.12, 0.035, hz * 2.7, hz * 2.3, 0.03)
-      })
+      // A soft, slowly breathing pad that holds underneath the wordmark.
+      const pad = (offset: number, length: number, hz: number, amount: number) => {
+        const end = offset + length - skip
+        if (end <= 0) return
+        const start = Math.max(0, offset - skip)
+        const dur = end - start
+        const oscillator = context.createOscillator()
+        const envelope = context.createGain()
+        oscillator.type = 'sine'
+        oscillator.frequency.setValueAtTime(hz * pitch, now + start)
+        envelope.gain.setValueAtTime(0.0001, now + start)
+        envelope.gain.linearRampToValueAtTime(amount, now + start + Math.min(0.5, dur * 0.5))
+        oscillator.connect(envelope).connect(gain)
+        oscillator.start(now + start)
+        oscillator.stop(now + end + 0.02)
+        sources.push(oscillator)
+        duration = Math.max(duration, end)
+      }
+      pad(0.05, fadeEnd - 0.05, 196.0, 0.018)
+      pad(0.3, fadeEnd - 0.3, 293.66, 0.014)
+      pad(0.55, fadeEnd - 0.55, 392.0, 0.01)
+      pad(0.8, fadeEnd - 0.8, 587.33, 0.005)
 
-      // A breath of wind while the quote is on screen.
-      noise(quoteAt, 1.3, 380, 950, 0.03)
+      // Airy leaf-like swells carry the scene in and out instead of knocks.
+      noise(0.08, 1.6, 340, 760, 0.012)
+      noise(1.3, 1.7, 520, 1050, 0.01)
+      noise(fadeOutAt, fadeOutDuration, 1300, 420, 0.022)
 
-      // The branch splinters off, rushes down and hits first.
-      ;[0, 0.055, 0.09, 0.17].forEach((offset, index) => {
-        noise(dropAt + offset, 0.03, 2400 - index * 350, 800, 0.2 - index * 0.025)
-        tone(dropAt + offset, 0.04, 640 - index * 90, 260, 0.06, 'square')
-      })
-      noise(dropAt + 0.25, branchImpactAt - dropAt - 0.25, 2200, 500, 0.06)
-      thud(branchImpactAt, 0.6)
-      noise(branchImpactAt + 0.03, 0.25, 4200, 1800, 0.04, 'highpass')
+      // Warm, glassy chimes land as the wordmark and quote appear.
+      const chime = (at: number, hz: number, amount: number, length = 1.25) => {
+        tone(at, length, hz, hz * 0.99, amount, 'sine')
+        tone(at, length * 0.72, hz * 2.01, hz * 1.97, amount * 0.28, 'sine')
+      }
+      chime(0.25, 392.0, 0.038)
+      chime(0.3, 587.33, 0.022, 1.4)
+      chime(1.2, 440.0, 0.034)
+      chime(1.25, 659.25, 0.019, 1.45)
+      chime(quoteAt, 493.88, 0.036, 1.5)
+      chime(quoteAt + 0.05, 783.99, 0.018, 1.35)
 
-      // Then the trunk groans, tips and lands much harder.
-      tone(treeAt, 0.34, 150, 86, 0.08, 'sawtooth')
-      noise(treeAt + 0.2, impactAt - treeAt - 0.2, 1200, 220, 0.09)
-      thud(impactAt, 1)
-      noise(impactAt + 0.03, 0.45, 4200, 1500, 0.05, 'highpass')
-      thud(secondImpactAt, 0.5)
-      duration = secondImpactAt + 0.45
+      duration = Math.max(duration, fadeEnd - skip + 0.1)
       break
     }
     case 'error':

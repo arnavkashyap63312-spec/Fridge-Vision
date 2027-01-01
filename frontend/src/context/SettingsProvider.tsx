@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from 'react'
+import { useState, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { SettingsContext, type ThemeMode } from './context'
 
 function readInitialTheme(): ThemeMode {
@@ -14,6 +14,11 @@ function resolveIsDark(mode: ThemeMode): boolean {
   if (mode === 'dark') return true
   if (mode === 'light') return false
   return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
+function setAssetHref(id: string, href: string) {
+  const el = document.getElementById(id)
+  if (el && el.getAttribute('href') !== href) el.setAttribute('href', href)
 }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
@@ -36,16 +41,27 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', onChange)
   }, [theme])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const bg = darkMode ? '#171B18' : '#F7F4ED'
     if (darkMode) {
       document.documentElement.classList.add('dark')
     } else {
       document.documentElement.classList.remove('dark')
     }
+    document.documentElement.style.backgroundColor = bg
+    document.documentElement.style.colorScheme = darkMode ? 'dark' : 'light'
+    document.body.style.backgroundColor = bg
     localStorage.setItem('fv_theme_mode', theme)
     localStorage.setItem('fv_dark_mode', String(darkMode))
-    const themeColorMeta = document.querySelector('meta[name="theme-color"]')
-    themeColorMeta?.setAttribute('content', darkMode ? '#171B18' : '#F7F4ED')
+    document.querySelectorAll('meta[name="theme-color"]').forEach((el) => {
+      el.setAttribute('content', bg)
+    })
+    setAssetHref('fv-manifest', darkMode ? '/manifest-dark.webmanifest' : '/manifest.webmanifest')
+    setAssetHref('fv-favicon', darkMode ? '/favicon-fv-dark.png' : '/favicon-fv.png')
+    setAssetHref(
+      'fv-apple-touch-icon',
+      darkMode ? '/icons/fv-icon-180-dark.png' : '/icons/fv-icon-180.png'
+    )
   }, [theme, darkMode])
 
   const setTheme = (val: ThemeMode) => setThemeState(val)
