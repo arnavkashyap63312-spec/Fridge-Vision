@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Volume2 } from 'lucide-react'
 import { useSoundEffects } from '../context/useSoundEffects'
-import { INTRO_TIMELINE as T } from '../utils/introTimeline'
+import { INTRO_DRIPS, INTRO_TIMELINE as T } from '../utils/introTimeline'
 import { INTRO_STACKED, INTRO_WIDE, LEAF_PATH, LEAF_VEIN, type LeafVariant, type Plant } from './introArt'
 
 const STACKED_QUERY = '(max-aspect-ratio: 1/1)'
@@ -78,9 +78,15 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
     const trySound = () => {
       if (!enabled || soundStarted.current || document.hidden) return
       const elapsed = (performance.now() - startedAt.current) / 1000
-      // The last argument stops two quick events from both starting the sound.
-      const claim = () => !soundStarted.current && (soundStarted.current = true)
-      void playSoundIfAllowed('intro', elapsed < 0.15 ? 0 : elapsed, claim).then(() => {
+      const skip = elapsed < 0.15 ? 0 : elapsed
+      // Drop a stale blocked-mount attempt once the user has tapped later on,
+      // and stop two quick events from both starting the sound.
+      const claim = () => {
+        const current = (performance.now() - startedAt.current) / 1000
+        if (Math.abs(current - skip) > 0.25) return false
+        return !soundStarted.current && (soundStarted.current = true)
+      }
+      void playSoundIfAllowed('intro', skip, claim).then(() => {
         if (active) setSoundBlocked(!soundStarted.current)
       })
     }
@@ -188,12 +194,18 @@ export default function IntroAnimation({ onDone }: { onDone: () => void }) {
           '--melt-duration': `${T.fadeOutDuration}s`,
         } as CSSProperties}
       >
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
+        {INTRO_DRIPS.map((drip, index) => (
+          <span
+            key={index}
+            style={{
+              left: drip.left,
+              width: `${drip.width}px`,
+              height: `${drip.height}vh`,
+              '--drip-delay': `${drip.delay}s`,
+              '--drip-duration': `${drip.duration}s`,
+            } as CSSProperties}
+          />
+        ))}
       </div>
     </>
   )

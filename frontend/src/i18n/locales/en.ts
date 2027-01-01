@@ -27,6 +27,13 @@ export const en = {
     offlineBody: 'Fridge Vision needs a connection to load and save your kitchen. It will reconnect automatically when you’re back online.',
     serverTitle: 'Can’t reach the server',
     serverBody: 'Fridge Vision can’t reach its server right now. Check your connection or try again in a moment.',
+    appIconSection: 'App icon',
+    appIcon: 'Home screen icon',
+    appIconDesc: 'Choose the icon used when you add Fridge Vision to your Home Screen.',
+    appIconLight: 'Light',
+    appIconDark: 'Dark',
+    appIconPickerLabel: 'Home screen icon style',
+    appIconIosNote: 'On iPhone, an icon already on your Home Screen won’t change by itself. Remove it and add it again to use the new icon.',
   },
   common: {
     loading: 'Loading…',

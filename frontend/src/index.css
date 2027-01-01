@@ -600,13 +600,6 @@ textarea {
   animation: fv-intro-drip var(--drip-duration, 0.82s) cubic-bezier(0.4, 0.05, 0.55, 0.95) calc(var(--melt-at, 4s) + var(--drip-delay, 0s)) forwards;
 }
 
-.fv-intro-drips span:nth-child(1) { left: 13%; width: 18px; height: 18vh; --drip-delay: 0.02s; --drip-duration: 0.86s; }
-.fv-intro-drips span:nth-child(2) { left: 35%; width: 12px; height: 14vh; --drip-delay: 0.12s; --drip-duration: 0.8s; }
-.fv-intro-drips span:nth-child(3) { left: 57%; width: 22px; height: 20vh; --drip-delay: 0s; --drip-duration: 0.9s; }
-.fv-intro-drips span:nth-child(4) { left: 78%; width: 13px; height: 15vh; --drip-delay: 0.08s; --drip-duration: 0.78s; }
-.fv-intro-drips span:nth-child(5) { left: 47%; width: 9px; height: 12vh; --drip-delay: 0.18s; --drip-duration: 0.76s; }
-.fv-intro-drips span:nth-child(6) { left: 88%; width: 11px; height: 16vh; --drip-delay: 0.14s; --drip-duration: 0.82s; }
-
 @keyframes fv-intro-drip {
   0% {
     transform: translate3d(0, -24vh, 0) scale(0.7, 0.55);
@@ -663,6 +656,26 @@ textarea {
 @keyframes fv-intro-quote-in {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* Category header: a subtle rounded highlight aligned to the card grid.
+   Hover is only applied to true hover pointers so it cannot stick on touch. */
+.fv-category-header {
+  -webkit-tap-highlight-color: transparent;
+  background-color: transparent;
+  transition: background-color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fv-category-header:hover {
+    background-color: var(--surface-hover);
+    background-color: color-mix(in srgb, var(--surface-hover) 55%, transparent);
+  }
+}
+
+.fv-category-header:active {
+  background-color: var(--surface-hover);
+  background-color: color-mix(in srgb, var(--surface-hover) 70%, transparent);
 }
 
 /* Category accordion: height + fade for the panel, gentle settle for its cards. */
@@ -1635,7 +1648,8 @@ textarea {
   }
 
   .fv-collapse-panel,
-  .fv-collapse-panel .fv-collapse-content {
+  .fv-collapse-panel .fv-collapse-content,
+  .fv-category-header {
     transition: none !important;
   }
 

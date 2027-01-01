@@ -27,6 +27,13 @@ export const zh = {
     offlineBody: 'Fridge Vision 需要网络连接才能加载和保存你的厨房数据。恢复网络后会自动重新连接。',
     serverTitle: '无法连接服务器',
     serverBody: 'Fridge Vision 目前无法连接到服务器。请检查网络连接，或稍后再试。',
+    appIconSection: '应用图标',
+    appIcon: '主屏幕图标',
+    appIconDesc: '选择将 Fridge Vision 添加到主屏幕时使用的图标。',
+    appIconLight: '浅色',
+    appIconDark: '深色',
+    appIconPickerLabel: '主屏幕图标样式',
+    appIconIosNote: '在 iPhone 上，主屏幕上已有的图标不会自动更改。请将其移除后重新添加，以使用新图标。',
   },
   common: {
     loading: '加载中…',

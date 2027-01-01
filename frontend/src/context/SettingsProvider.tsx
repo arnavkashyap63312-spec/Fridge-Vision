@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, type ReactNode } from 'react'
-import { SettingsContext, type ThemeMode } from './context'
+import { SettingsContext, type AppIcon, type ThemeMode } from './context'
 
 function readInitialTheme(): ThemeMode {
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('tourDemo')) return 'light'
@@ -21,8 +21,17 @@ function setAssetHref(id: string, href: string) {
   if (el && el.getAttribute('href') !== href) el.setAttribute('href', href)
 }
 
+function readInitialAppIcon(): AppIcon {
+  try {
+    return localStorage.getItem('fv_app_icon') === 'dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>(readInitialTheme)
+  const [appIcon, setAppIconState] = useState<AppIcon>(readInitialAppIcon)
   const [systemDark, setSystemDark] = useState<boolean>(() => resolveIsDark('system'))
 
   const [sortByCategory, setSortByCategoryState] = useState<boolean>(() => {
@@ -56,14 +65,22 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     document.querySelectorAll('meta[name="theme-color"]').forEach((el) => {
       el.setAttribute('content', bg)
     })
-    setAssetHref('fv-manifest', darkMode ? '/manifest-dark.webmanifest' : '/manifest.webmanifest')
-    setAssetHref('fv-favicon', darkMode ? '/favicon-fv-dark.png' : '/favicon-fv.png')
-    setAssetHref(
-      'fv-apple-touch-icon',
-      darkMode ? '/icons/fv-icon-180-dark.png' : '/icons/fv-icon-180.png'
-    )
   }, [theme, darkMode])
 
+  useLayoutEffect(() => {
+    const iconDark = appIcon === 'dark'
+    try {
+      localStorage.setItem('fv_app_icon', appIcon)
+    } catch { /* The picker still works for this visit if storage is unavailable. */ }
+    setAssetHref('fv-manifest', iconDark ? '/manifest-dark.webmanifest' : '/manifest.webmanifest')
+    setAssetHref('fv-favicon', iconDark ? '/favicon-fv-dark.png' : '/favicon-fv.png')
+    setAssetHref(
+      'fv-apple-touch-icon',
+      iconDark ? '/icons/fv-icon-180-dark.png' : '/icons/fv-icon-180.png'
+    )
+  }, [appIcon])
+
+  const setAppIcon = (val: AppIcon) => setAppIconState(val)
   const setTheme = (val: ThemeMode) => setThemeState(val)
   const setDarkMode = (val: boolean) => setThemeState(val ? 'dark' : 'light')
   const toggleDarkMode = () => setThemeState((prev) => (resolveIsDark(prev) ? 'light' : 'dark'))
@@ -122,6 +139,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         darkMode,
         setDarkMode,
         toggleDarkMode,
+        appIcon,
+        setAppIcon,
         sortByCategory,
         setSortByCategory,
         toggleSortByCategory,

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Monitor, Moon, Play, Sun, Volume2, VolumeX } from 'lucide-react'
 import { useSettings } from '../context/useSettings'
 import { useInventory } from '../hooks/useInventory'
@@ -12,16 +12,27 @@ import HowToHelpButton from '../components/HowToHelpButton'
 import MobileSettingsButton from '../components/MobileSettingsButton'
 import SettingsHowToTour from '../components/SettingsHowTo'
 import InstallAppCard from '../components/InstallAppCard'
+import AppIconPicker from '../components/AppIconPicker'
 import type { ThemeMode } from '../context/context'
 import { useTranslation } from 'react-i18next'
 import { SUPPORTED_LANGUAGES } from '../i18n'
 import { useSoundEffects } from '../context/useSoundEffects'
+import type { AudioCheckResult, AudioStatusState } from '../context/soundContext'
 
 const THEME_OPTIONS: { id: ThemeMode; labelKey: string; icon: typeof Sun }[] = [
   { id: 'light', labelKey: 'settings.themeLight', icon: Sun },
   { id: 'dark', labelKey: 'settings.themeDark', icon: Moon },
   { id: 'system', labelKey: 'settings.themeSystem', icon: Monitor },
 ]
+
+const AUDIO_STATE_KEYS: Record<AudioStatusState, string> = {
+  running: 'settingsExtra.soundCheckAudioRunning',
+  suspended: 'settingsExtra.soundCheckAudioSuspended',
+  interrupted: 'settingsExtra.soundCheckAudioInterrupted',
+  closed: 'settingsExtra.soundCheckAudioClosed',
+  'not-started': 'settingsExtra.soundCheckAudioNotStarted',
+  unsupported: 'settingsExtra.soundCheckAudioUnsupported',
+}
 
 interface Props {
   onOpenSettings?: () => void
@@ -43,9 +54,37 @@ export default function SettingsPage({ onOpenSettings, onShowOnboarding, onWatch
   } = useSettings()
 
   const { items } = useInventory()
-  const { enabled: soundsEnabled, setEnabled: setSoundsEnabled, volume: soundVolume, setVolume: setSoundVolume } = useSoundEffects()
+  const {
+    enabled: soundsEnabled,
+    setEnabled: setSoundsEnabled,
+    volume: soundVolume,
+    setVolume: setSoundVolume,
+    playSoundCheck,
+    getAudioStatus,
+  } = useSoundEffects()
   const { showHowTo, openHowTo, closeHowTo } = usePageHowTo(SETTINGS_HOWTO_STORAGE_KEY)
   const [howTosReset, setHowTosReset] = useState(false)
+  const [soundCheckChecking, setSoundCheckChecking] = useState(false)
+  const [soundCheckResult, setSoundCheckResult] = useState<AudioCheckResult | null>(null)
+  const hasSoundCheckResult = soundCheckResult !== null
+
+  const handleSoundCheck = async () => {
+    setSoundCheckChecking(true)
+    try {
+      const result = await playSoundCheck()
+      setSoundCheckResult(result)
+    } finally {
+      setSoundCheckChecking(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!hasSoundCheckResult) return
+    const timer = window.setInterval(() => {
+      setSoundCheckResult((prev) => (prev ? { ...getAudioStatus(), played: prev.played } : prev))
+    }, 800)
+    return () => window.clearInterval(timer)
+  }, [hasSoundCheckResult, getAudioStatus])
 
   const handleResetHowTos = () => {
     resetAllHowTos()
@@ -129,6 +168,23 @@ export default function SettingsPage({ onOpenSettings, onShowOnboarding, onWatch
         </Card>
       </section>
 
+      {/* Home screen app icon */}
+      <section className="space-y-2">
+        <h2 className="px-1 text-[13px] font-semibold text-muted">
+          {t('pwa.appIconSection')}
+        </h2>
+        <Card className="px-4 py-3.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">{t('pwa.appIcon')}</p>
+              <p className="text-xs text-muted">{t('pwa.appIconDesc')}</p>
+              <p className="mt-1 text-xs text-muted">{t('pwa.appIconIosNote')}</p>
+            </div>
+            <AppIconPicker className="shrink-0 self-start sm:self-center" />
+          </div>
+        </Card>
+      </section>
+
       {/* Language */}
       <section className="space-y-2">
         <h2 className="px-1 text-[13px] font-semibold text-muted">
@@ -188,6 +244,63 @@ export default function SettingsPage({ onOpenSettings, onShowOnboarding, onWatch
             />
             <span className="w-9 text-right text-xs tabular-nums text-muted">{Math.round(soundVolume * 100)}%</span>
           </label>
+          <div className="space-y-3 px-4 py-3.5">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-medium text-ink">{t('settingsExtra.soundCheck')}</p>
+                <p className="text-xs text-muted">{t('settingsExtra.soundCheckDesc')}</p>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                data-sound="none"
+                disabled={soundCheckChecking}
+                onClick={() => void handleSoundCheck()}
+                className="min-h-11 shrink-0 sm:min-h-0"
+              >
+                <Volume2 size={14} />
+                <span>
+                  {soundCheckChecking
+                    ? t('settingsExtra.soundCheckChecking')
+                    : t('settingsExtra.soundCheckButton')}
+                </span>
+              </Button>
+            </div>
+            {soundCheckResult && (
+              <div
+                role="status"
+                className="space-y-1 rounded-[12px] border border-line bg-bg/60 px-3 py-2.5 text-xs leading-relaxed text-muted"
+              >
+                <p className={soundCheckResult.savedEnabled ? 'font-medium text-ink' : 'font-medium text-urgent-soft-ink'}>
+                  {t('settingsExtra.soundCheckSaved', {
+                    status: soundCheckResult.savedEnabled
+                      ? t('settingsExtra.soundCheckOn')
+                      : t('settingsExtra.soundCheckOff'),
+                  })}
+                </p>
+                {!soundCheckResult.savedEnabled && (
+                  <p className="text-urgent-soft-ink">{t('settingsExtra.soundCheckSavedOff')}</p>
+                )}
+                <p>{t('settingsExtra.soundCheckVolume', { percent: Math.round(soundCheckResult.volume * 100) })}</p>
+                <p>
+                  {t('settingsExtra.soundCheckAudio', {
+                    state: t(AUDIO_STATE_KEYS[soundCheckResult.state]),
+                  })}
+                  {soundCheckResult.sampleRate
+                    ? ` · ${t('settingsExtra.soundCheckSampleRate', { rate: Math.round(soundCheckResult.sampleRate) })}`
+                    : ''}
+                </p>
+                <p className={soundCheckResult.played ? '' : 'font-medium text-urgent-soft-ink'}>
+                  {t(
+                    soundCheckResult.played
+                      ? 'settingsExtra.soundCheckPlayed'
+                      : 'settingsExtra.soundCheckFailed'
+                  )}
+                </p>
+                <p className="pt-0.5">{t('settingsExtra.soundCheckSilentNote')}</p>
+              </div>
+            )}
+          </div>
         </Card>
       </section>
 

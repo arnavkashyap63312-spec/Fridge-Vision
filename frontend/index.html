@@ -23,9 +23,10 @@
             var el = document.getElementById(id);
             if (el) el.setAttribute('href', href);
           };
-          setHref('fv-manifest', dark ? '/manifest-dark.webmanifest' : '/manifest.webmanifest');
-          setHref('fv-favicon', dark ? '/favicon-fv-dark.png' : '/favicon-fv.png');
-          setHref('fv-apple-touch-icon', dark ? '/icons/fv-icon-180-dark.png' : '/icons/fv-icon-180.png');
+          var iconDark = localStorage.getItem('fv_app_icon') === 'dark';
+          setHref('fv-manifest', iconDark ? '/manifest-dark.webmanifest' : '/manifest.webmanifest');
+          setHref('fv-favicon', iconDark ? '/favicon-fv-dark.png' : '/favicon-fv.png');
+          setHref('fv-apple-touch-icon', iconDark ? '/icons/fv-icon-180-dark.png' : '/icons/fv-icon-180.png');
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', bg);
         } catch (e) {}

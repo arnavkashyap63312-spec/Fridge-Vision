@@ -27,6 +27,13 @@ export const fr = {
     offlineBody: 'Fridge Vision a besoin d’une connexion pour charger et enregistrer votre cuisine. La connexion reviendra automatiquement dès que vous serez de nouveau en ligne.',
     serverTitle: 'Serveur inaccessible',
     serverBody: 'Fridge Vision ne parvient pas à joindre son serveur pour le moment. Vérifiez votre connexion ou réessayez dans un instant.',
+    appIconSection: 'Icône de l’app',
+    appIcon: 'Icône de l’écran d’accueil',
+    appIconDesc: 'Choisissez l’icône utilisée lorsque vous ajoutez Fridge Vision à l’écran d’accueil.',
+    appIconLight: 'Clair',
+    appIconDark: 'Sombre',
+    appIconPickerLabel: 'Style de l’icône de l’écran d’accueil',
+    appIconIosNote: 'Sur iPhone, une icône déjà présente sur l’écran d’accueil ne change pas toute seule. Supprimez-la et ajoutez-la de nouveau pour utiliser la nouvelle icône.',
   },
   common: {
     loading: 'Chargement…',

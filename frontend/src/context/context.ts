@@ -1,6 +1,7 @@
 import { createContext } from 'react'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
+export type AppIcon = 'light' | 'dark'
 
 export interface SettingsContextType {
   theme: ThemeMode
@@ -8,6 +9,8 @@ export interface SettingsContextType {
   darkMode: boolean
   setDarkMode: (value: boolean) => void
   toggleDarkMode: () => void
+  appIcon: AppIcon
+  setAppIcon: (value: AppIcon) => void
   sortByCategory: boolean
   setSortByCategory: (value: boolean) => void
   toggleSortByCategory: () => void

@@ -660,33 +660,32 @@ export default function InventoryPage({ onOpenSettings, onNavigateToAdd, onNavig
               const CatIcon = getCategoryIconComponent(category)
               const shelfId = `shelf-${category.toLowerCase()}`
               return (
-                <section
-                  key={category}
-                  className={`fv-fridge-shelf ${isCollapsed ? 'pb-2 sm:pb-3' : ''}`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleCategoryCollapse(category)}
-                    aria-expanded={!isCollapsed}
-                    aria-controls={shelfId}
-                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-t-[23px] px-4 pb-2.5 pt-3.5 text-left transition-colors hover:bg-surface-hover/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-navy sm:px-5"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <CatIcon size={18} strokeWidth={1.8} className="shrink-0 text-primary-soft-ink" />
-                      <h2 className="truncate font-display text-lg font-semibold tracking-[-0.01em] text-navy sm:text-2xl">
-                        {getCategoryLabel(category)}
-                      </h2>
-                      <span className="font-display text-sm font-semibold text-muted tabular-nums">
-                        {catItems.length}
-                      </span>
-                    </div>
-                    <ChevronDown
-                      size={18}
-                      className={`shrink-0 text-muted transition-transform duration-300 ease-out ${
-                        isCollapsed ? '-rotate-90' : 'rotate-0'
-                      }`}
-                    />
-                  </button>
+                <section key={category} className="fv-fridge-shelf">
+                  <div className="px-3.5 sm:px-4">
+                    <button
+                      type="button"
+                      onClick={() => toggleCategoryCollapse(category)}
+                      aria-expanded={!isCollapsed}
+                      aria-controls={shelfId}
+                      className="fv-category-header flex w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy sm:px-3.5 sm:py-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <CatIcon size={18} strokeWidth={1.8} className="shrink-0 text-primary-soft-ink" />
+                        <h2 className="truncate font-display text-lg font-semibold tracking-[-0.01em] text-navy sm:text-2xl">
+                          {getCategoryLabel(category)}
+                        </h2>
+                        <span className="font-display text-sm font-semibold text-muted tabular-nums">
+                          {catItems.length}
+                        </span>
+                      </div>
+                      <ChevronDown
+                        size={18}
+                        className={`shrink-0 text-muted transition-transform duration-300 ease-out ${
+                          isCollapsed ? '-rotate-90' : 'rotate-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
 
                   <div
                     id={shelfId}
@@ -696,7 +695,7 @@ export default function InventoryPage({ onOpenSettings, onNavigateToAdd, onNavig
                     className="fv-collapse-panel"
                   >
                     <div className="fv-collapse-inner min-h-0 overflow-hidden">
-                      <div className="fv-collapse-content px-3.5 pb-5 pt-1 sm:px-4 sm:pb-8">
+                      <div className="fv-collapse-content px-3.5 pb-4 pt-2 sm:px-4 sm:pb-6 sm:pt-2.5">
                         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                           {catItems.map((item) => (
                             <ItemCard

@@ -1,4 +1,4 @@
-import { INTRO_TIMELINE } from '../utils/introTimeline'
+import { INTRO_DRIPS, INTRO_TIMELINE } from '../utils/introTimeline'
 
 export type SoundName =
   | 'tap'
@@ -15,6 +15,7 @@ export type SoundName =
   | 'recipe'
   | 'recipeDone'
   | 'intro'
+  | 'soundCheck'
   | 'error'
 
 export const SOUND_PREVIEWS: { name: SoundName; label: string; detail: string }[] = [
@@ -32,6 +33,7 @@ export const SOUND_PREVIEWS: { name: SoundName; label: string; detail: string }[
   { name: 'recipe', label: 'Generate recipes', detail: 'Irregular bubbles in a low pot' },
   { name: 'recipeDone', label: 'Recipes ready', detail: 'A cheerful four-note marimba phrase' },
   { name: 'intro', label: 'Fade intro', detail: 'A soft chime and airy pad that gently fade away' },
+  { name: 'soundCheck', label: 'Sound check', detail: 'A loud, clear test beep' },
   { name: 'error', label: 'Error', detail: 'Two hollow, low wooden knocks' },
 ]
 
@@ -80,21 +82,34 @@ function makeTone(
   endFrequency: number,
   amount: number,
   type: OscillatorType = 'sine',
-) {
-  const oscillator = context.createOscillator()
-  const envelope = context.createGain()
-  oscillator.type = type
-  oscillator.frequency.setValueAtTime(frequency, start)
-  if (endFrequency !== frequency) {
-    oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), start + duration)
+): AudioScheduledSourceNode[] {
+  const created: AudioScheduledSourceNode[] = []
+  const add = (mult: number, level: number, oscType: OscillatorType) => {
+    const oscillator = context.createOscillator()
+    const envelope = context.createGain()
+    oscillator.type = oscType
+    const from = frequency * mult
+    const to = endFrequency * mult
+    oscillator.frequency.setValueAtTime(from, start)
+    if (to !== from) {
+      oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, to), start + duration)
+    }
+    envelope.gain.setValueAtTime(0.0001, start)
+    envelope.gain.linearRampToValueAtTime(amount * level, start + Math.min(0.012, duration / 4))
+    envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration)
+    oscillator.connect(envelope).connect(destination)
+    oscillator.start(start)
+    oscillator.stop(start + duration + 0.02)
+    created.push(oscillator)
   }
-  envelope.gain.setValueAtTime(0.0001, start)
-  envelope.gain.linearRampToValueAtTime(amount, start + Math.min(0.012, duration / 4))
-  envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration)
-  oscillator.connect(envelope).connect(destination)
-  oscillator.start(start)
-  oscillator.stop(start + duration + 0.02)
-  return oscillator
+  add(1, 1, type)
+  // Phone speakers roll off low notes, so low tones get upper harmonics.
+  const lowest = Math.min(frequency, endFrequency)
+  if ((type === 'sine' || type === 'triangle') && lowest < 420) {
+    add(2, 0.32, 'triangle')
+    if (lowest < 260) add(3, 0.16, 'triangle')
+  }
+  return created
 }
 
 /** Small procedural, non-stock kitchen and botanical sounds. */
@@ -102,14 +117,15 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
   const now = context.currentTime + 0.008
   const pitch = 1 + (Math.random() - 0.5) * 0.045
   const gain = context.createGain()
-  // The intro is layered from very soft parts, so it gets extra level.
-  gain.gain.value = name === 'intro' ? 2.4 : 0.9
+  // Level the effects for small phone speakers while keeping the intro balanced.
+  gain.gain.value = name === 'intro' ? 1.9 : name === 'soundCheck' ? 2.8 : 2.4
   gain.connect(output)
+  let meltGain: GainNode | null = null
   const sources: AudioScheduledSourceNode[] = []
   let duration = 0.14
   const tone = (offset: number, length: number, hz: number, to: number, amount: number, type: OscillatorType = 'sine') => {
     if (offset < skip) return
-    sources.push(makeTone(context, gain, now + offset - skip, length, hz * pitch, to * pitch, amount, type))
+    sources.push(...makeTone(context, gain, now + offset - skip, length, hz * pitch, to * pitch, amount, type))
     duration = Math.max(duration, offset + length)
   }
   const noise = (offset: number, length: number, low: number, high: number, amount: number, filter: BiquadFilterType = 'bandpass') => {
@@ -164,12 +180,13 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
       duration = 0.76
       break
     case 'open':
-      noise(0, 0.39, 520, 2800, 0.065, 'bandpass')
-      noise(0.075, 0.29, 2600, 820, 0.045, 'lowpass')
+      noise(0, 0.39, 520, 2800, 0.11, 'bandpass')
+      noise(0.075, 0.29, 2600, 820, 0.075, 'lowpass')
       duration = 0.42
       break
     case 'close':
       noise(0, 0.105, 360, 95, 0.105, 'lowpass')
+      noise(0, 0.075, 1400, 430, 0.048, 'bandpass')
       tone(0, 0.19, 118, 52, 0.12, 'sine')
       tone(0.016, 0.11, 205, 82, 0.045, 'triangle')
       break
@@ -221,7 +238,7 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
 
       // Fade the whole intro voice out in step with the visual fade-away.
       const fadeStart = Math.max(0, fadeOutAt - skip)
-      gain.gain.setValueAtTime(2.4, now + fadeStart)
+      gain.gain.setValueAtTime(1.9, now + fadeStart)
       gain.gain.linearRampToValueAtTime(0.0001, now + Math.max(fadeStart + 0.05, fadeEnd - skip))
 
       // A soft, slowly breathing pad that holds underneath the wordmark.
@@ -264,7 +281,177 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
       chime(quoteAt, 493.88, 0.036, 1.5)
       chime(quoteAt + 0.05, 783.99, 0.018, 1.35)
 
+      // The melt gets its own gain so the old intro fade never silences it.
+      // It has an independent schedule so it joins in mid-melt after an iOS tap.
+      if (skip < fadeEnd) {
+        const meltOutput = context.createGain()
+        meltOutput.gain.value = 3.1
+        meltOutput.connect(output)
+        meltGain = meltOutput
+
+        const addMeltHarmonics = (startTime: number, dur: number, hz: number, toHz: number, amount: number) => {
+          const base = Math.min(hz, toHz) * pitch
+          if (base >= 420) return
+          const parts: [number, number, OscillatorType][] = [[2, 0.34, 'triangle'], [3, 0.18, 'triangle']]
+          for (const [mult, level, oscType] of parts) {
+            if (base * mult > 4200) continue
+            const osc = context.createOscillator()
+            const env = context.createGain()
+            osc.type = oscType
+            osc.frequency.setValueAtTime(hz * mult * pitch, startTime)
+            if (toHz !== hz) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, toHz * mult * pitch), startTime + dur)
+            }
+            env.gain.setValueAtTime(0.0001, startTime)
+            env.gain.linearRampToValueAtTime(amount * level, startTime + Math.min(0.014, dur * 0.3))
+            env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur)
+            osc.connect(env).connect(meltOutput)
+            osc.start(startTime)
+            osc.stop(startTime + dur + 0.02)
+            sources.push(osc)
+          }
+        }
+
+        const meltTone = (at: number, len: number, hz: number, to: number, amount: number, type: OscillatorType = 'sine') => {
+          const meltAt = fadeOutAt + at
+          const end = meltAt + len
+          if (end <= skip) return
+          const start = Math.max(meltAt, skip)
+          const dur = end - start
+          const frac = len > 0 ? (start - meltAt) / len : 0
+          const f0 = hz * Math.pow(to / hz, frac) * pitch
+          const f1 = to * pitch
+          const startTime = now + start - skip
+          const osc = context.createOscillator()
+          const env = context.createGain()
+          osc.type = type
+          osc.frequency.setValueAtTime(f0, startTime)
+          if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), startTime + dur)
+          env.gain.setValueAtTime(0.0001, startTime)
+          env.gain.linearRampToValueAtTime(amount, startTime + Math.min(0.014, dur * 0.3))
+          env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur)
+          osc.connect(env).connect(meltOutput)
+          osc.start(startTime)
+          osc.stop(startTime + dur + 0.02)
+          sources.push(osc)
+          if (type === 'sine' || type === 'triangle') addMeltHarmonics(startTime, dur, f0 / pitch, f1 / pitch, amount)
+          duration = Math.max(duration, end - skip)
+        }
+
+        const meltNoise = (
+          at: number,
+          len: number,
+          fromHz: number,
+          toHz: number,
+          amount: number,
+          filterType: BiquadFilterType = 'bandpass',
+          q = 0.8,
+          shape: 'burst' | 'pour' = 'burst',
+        ) => {
+          const meltAt = fadeOutAt + at
+          const end = meltAt + len
+          if (end <= skip) return
+          const start = Math.max(meltAt, skip)
+          const dur = end - start
+          const frac = len > 0 ? (start - meltAt) / len : 0
+          const startTime = now + start - skip
+          const frames = Math.max(1, Math.floor(context.sampleRate * dur))
+          const buffer = context.createBuffer(1, frames, context.sampleRate)
+          const channel = buffer.getChannelData(0)
+          for (let i = 0; i < frames; i += 1) {
+            const t = i / frames
+            const shapeFade = shape === 'burst' ? (1 - t) * (1 - t) : 0.65 + Math.sin(t * Math.PI) * 0.35
+            channel[i] = (Math.random() * 2 - 1) * shapeFade
+          }
+          const src = context.createBufferSource()
+          src.buffer = buffer
+          const filter = context.createBiquadFilter()
+          filter.type = filterType
+          filter.Q.value = q
+          const f0 = fromHz * Math.pow(toHz / fromHz, frac) * pitch
+          const f1 = toHz * pitch
+          filter.frequency.setValueAtTime(Math.max(20, f0), startTime)
+          if (f1 !== f0) filter.frequency.exponentialRampToValueAtTime(Math.max(20, f1), startTime + dur)
+          const env = context.createGain()
+          env.gain.setValueAtTime(0.0001, startTime)
+          if (shape === 'burst') {
+            env.gain.linearRampToValueAtTime(amount, startTime + Math.min(0.014, dur * 0.3))
+            env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur)
+          } else {
+            env.gain.linearRampToValueAtTime(amount, startTime + Math.min(0.1, dur * 0.3))
+            env.gain.setValueAtTime(amount, startTime + dur * 0.6)
+            env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur)
+          }
+          src.connect(filter).connect(env).connect(meltOutput)
+          src.start(startTime)
+          src.stop(startTime + dur + 0.015)
+          sources.push(src)
+          duration = Math.max(duration, end - skip)
+        }
+
+        // Gooey pour: wet band-limited stream + low viscous body and soft glugs.
+        meltNoise(0, fadeOutDuration, 540, 210, 0.085, 'bandpass', 1.1, 'pour')
+        meltNoise(0.02, fadeOutDuration * 0.95, 1500, 520, 0.055, 'bandpass', 0.8, 'pour')
+        meltNoise(0, fadeOutDuration, 300, 120, 0.08, 'lowpass', 0.7, 'pour')
+        ;[
+          { at: 0.03, len: 0.22, hz: 250, to: 118, amount: 0.095 },
+          { at: 0.21, len: 0.2, hz: 188, to: 90, amount: 0.085 },
+          { at: 0.4, len: 0.22, hz: 232, to: 104, amount: 0.088 },
+          { at: 0.58, len: 0.2, hz: 174, to: 84, amount: 0.078 },
+          { at: 0.76, len: 0.21, hz: 206, to: 94, amount: 0.074 },
+        ].forEach(({ at, len, hz, to, amount }) => meltTone(at, len, hz, to, amount))
+        ;[
+          { at: 0.12, len: 0.15, from: 980, to: 460, amount: 0.038 },
+          { at: 0.47, len: 0.17, from: 820, to: 380, amount: 0.034 },
+          { at: 0.8, len: 0.16, from: 700, to: 320, amount: 0.03 },
+        ].forEach(({ at, len, from, to, amount }) => {
+          meltNoise(at, len, from, to, amount, 'bandpass', 1.6, 'burst')
+        })
+
+        // Separate drip chirps and plops matched to the six visible drips.
+        const dripPitches = [1050, 880, 1250, 760, 1400, 960]
+        INTRO_DRIPS.forEach((drip, index) => {
+          const dropAt = drip.delay + drip.duration * 0.3 + index * 0.012
+          const dropHz = dripPitches[index]
+          meltTone(dropAt, 0.12, dropHz, dropHz * 0.44, 0.07)
+          meltNoise(dropAt, 0.07, 2600, 1150, 0.032, 'bandpass', 1.5, 'burst')
+          const plopAt = drip.delay + drip.duration * 0.8 + (index % 3) * 0.028
+          const plopHz = dropHz * 0.52
+          meltTone(plopAt, 0.085, plopHz, plopHz * 1.85, 0.068)
+          meltNoise(plopAt, 0.06, 760, 260, 0.04, 'lowpass', 0.9, 'burst')
+        })
+
+        // Soft final splash right as the app underneath finishes revealing.
+        const splashAt = fadeOutDuration - 0.24
+        meltNoise(splashAt, 0.26, 2100, 420, 0.09, 'bandpass', 0.75, 'burst')
+        meltNoise(splashAt, 0.23, 640, 170, 0.07, 'lowpass', 0.7, 'burst')
+        meltTone(splashAt, 0.25, 310, 128, 0.07)
+        meltTone(splashAt + 0.012, 0.17, 1150, 580, 0.027)
+      }
+
       duration = Math.max(duration, fadeEnd - skip + 0.1)
+      break
+    }
+    case 'soundCheck': {
+      // A loud, sustained beep with harmonics in the phone-speaker sweet spot.
+      const beep = (hz: number, amount: number, length: number, type: OscillatorType = 'sine') => {
+        const oscillator = context.createOscillator()
+        const envelope = context.createGain()
+        oscillator.type = type
+        oscillator.frequency.setValueAtTime(hz, now)
+        envelope.gain.setValueAtTime(0.0001, now)
+        envelope.gain.linearRampToValueAtTime(amount, now + 0.012)
+        envelope.gain.setValueAtTime(amount, now + length - 0.06)
+        envelope.gain.exponentialRampToValueAtTime(0.0001, now + length)
+        oscillator.connect(envelope).connect(gain)
+        oscillator.start(now)
+        oscillator.stop(now + length + 0.02)
+        sources.push(oscillator)
+      }
+      beep(880, 0.24, 0.46)
+      beep(1760, 0.075, 0.46)
+      beep(2640, 0.018, 0.44, 'triangle')
+      duration = 0.5
       break
     }
     case 'error':
@@ -277,7 +464,10 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
   }
 
   const durationMs = (duration + 0.15) * 1000
-  const timer = window.setTimeout(() => gain.disconnect(), durationMs)
+  const timer = window.setTimeout(() => {
+    gain.disconnect()
+    meltGain?.disconnect()
+  }, durationMs)
   return {
     stop: () => {
       window.clearTimeout(timer)
@@ -286,6 +476,7 @@ export function synthesizeSound(context: AudioContext, output: AudioNode, name: 
         try { source.stop(stopAt) } catch { /* already stopped */ }
       }
       gain.disconnect()
+      meltGain?.disconnect()
     },
     durationMs,
   }

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { Button } from './ui'
 import BrandMark from './BrandMark'
+import AppIconPicker from './AppIconPicker'
 import { useTranslation } from 'react-i18next'
 import { SUPPORTED_LANGUAGES } from '../i18n'
 import { useSoundEffects } from '../context/useSoundEffects'
@@ -665,7 +666,13 @@ export default function Onboarding({ onComplete, onWatchTour }: Props) {
             <p className="mt-3 max-w-md text-base leading-relaxed text-muted">
               {t('onboarding.finishBody')}
             </p>
-            <div className="mt-8 flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
+            <div className="mt-6 w-full max-w-md rounded-[18px] border border-line bg-surface px-4 py-3 text-left shadow-[var(--shadow-card)]">
+              <p className="text-sm font-medium text-ink">{t('pwa.appIcon')}</p>
+              <p className="mt-0.5 text-xs text-muted">{t('pwa.appIconDesc')}</p>
+              <AppIconPicker className="mt-2.5" />
+              <p className="mt-2 text-xs leading-relaxed text-muted">{t('pwa.appIconIosNote')}</p>
+            </div>
+            <div className="mt-6 flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
               <Button
                 variant="primary"
                 data-sound="none"
